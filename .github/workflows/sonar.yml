@@ -121,7 +121,7 @@ jobs:
       #
       # Kanonisk form: [quality]s QUALITY-GATES.md (4ef962b), samme moenster
       # som auth#131 og permissions#98.
-      - uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
 
       # Ikke pynt: uden den er et groent check paa en Dependabot-PR
