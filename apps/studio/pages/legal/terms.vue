@@ -61,7 +61,7 @@
          og knaekker builden. -->
     <GTAlert v-if="langNotice" variant="info" class="my-2">
       {{ langNotice }}
-      <a href="mailto:privacy@klanghaus.dk" class="text-primary">privacy@klanghaus.dk</a>.
+      <a href="mailto:privacy@30blackbirds.com" class="text-primary">privacy@30blackbirds.com</a>.
     </GTAlert>
 
     <section v-for="s in SECTIONS" :key="s.n" class="flex flex-col gap-2">

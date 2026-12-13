@@ -22,7 +22,7 @@
     <p>
       {{ t('privacy.s1controller') }}
       {{ t('privacy.s1contactLabel') }}
-      <a href="mailto:privacy@klanghaus.dk" class="text-primary">privacy@klanghaus.dk</a>.
+      <a href="mailto:privacy@30blackbirds.com" class="text-primary">privacy@30blackbirds.com</a>.
     </p>
     <p class="text-tertiary text-sm">{{ t('privacy.s1dpoNote') }}</p>
 
@@ -83,7 +83,7 @@
     <p>{{ t('privacy.s8rights') }}</p>
     <p>
       {{ t('privacy.s8selfService') }}
-      <a href="mailto:privacy@klanghaus.dk" class="text-primary">privacy@klanghaus.dk</a>.
+      <a href="mailto:privacy@30blackbirds.com" class="text-primary">privacy@30blackbirds.com</a>.
       {{ t('privacy.s8responseTime') }}
     </p>
     <p>{{ t('privacy.s8noAutomated') }}</p>
