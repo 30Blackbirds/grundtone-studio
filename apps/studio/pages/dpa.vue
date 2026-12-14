@@ -46,8 +46,7 @@
       {{ t('dpa.subProcessors') }}
       <NuxtLink to="/sub-processors" class="text-primary">{{
         t('privacy.subProcessorsLink')
-      }}</NuxtLink
-      >.
+      }}</NuxtLink>.
     </p>
 
     <h2 class="font-heading text-2xl mt-6 mb-3">5. {{ t('dpa.terminationHeading') }}</h2>
