@@ -57,8 +57,7 @@
       {{ t('privacy.s6currentList') }}
       <NuxtLink to="/sub-processors" class="text-primary">{{
         t('privacy.subProcessorsLink')
-      }}</NuxtLink
-      >.
+      }}</NuxtLink>.
     </p>
 
     <h2 class="font-heading text-2xl mt-6 mb-3">7. {{ t('privacy.s7h') }}</h2>

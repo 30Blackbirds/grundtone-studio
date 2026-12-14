@@ -47,8 +47,7 @@
       {{ t('legalIndex.fontLicensesTermsRef') }}
       <NuxtLink to="/legal/terms" class="text-primary">{{
         t('legalIndex.fontLicensesTermsLink')
-      }}</NuxtLink
-      >.
+      }}</NuxtLink>.
     </p>
   </article>
 </template>
