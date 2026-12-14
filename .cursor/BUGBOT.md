@@ -10,8 +10,7 @@ Worker-ejer: **[grundtone]** (prompt: `30blackbirds/.orchestration/prompts/grund
 - **INGEN `Co-Authored-By`** i commits eller PR-bodies (org-konvention).
 - **Conventional commits** + commitlint scope-enum. Type-enum låst i
   `@klanghaus/quality-config/commitlint`. Scope-enum udvides pr. repo i `commitlint.config.mjs`.
-- **Issue-first (Beslutning M):** PR-body skal indeholde `Closes #N`. Branch-navn:
-  `<type>/<issue#>-<slug>`. Soft-block-grace ind til 2026-06-26 derefter required-check.
+- **Branch names:** `<type>/<slug>`. No issue number or riff id is required.
 - **No `--no-verify`.** Pre-commit/pre-push hooks må IKKE bypasses.
 - **Secrets:** ingen `.env`-filer committet. Brug 1Password vault `ops` + `op run -- <kommando>`.
 - **Merge-gate:** grøn CI + Bugbot-verdict + [review]-verdict + Allan merger. Workers åbner PRs, men
