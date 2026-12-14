@@ -44,7 +44,7 @@ describe('the SonarQube for IDE binding', () => {
 
   it('points at our self-hosted server over https', () => {
     const binding = JSON.parse(read('.sonarlint/connectedMode.json'))
-    expect(binding.sonarQubeUri).toBe('https://sonar.klanghaus.dk')
+    expect(binding.sonarQubeUri).toBe('https://sonar.30blackbirds.com')
   })
 
   // 🔴 The binding is committed, so it must never carry a credential. Each
