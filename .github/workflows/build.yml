@@ -396,13 +396,13 @@ jobs:
       # `cosign` paa PATH er 3.0.6. Signeren kaldes ved absolut sti.
       - name: Install cosign for SIGNING (2.5.2 — bevidst gammel, se over)
         if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@d58896d6a1865668819e1d91763c7751a165e159 # v3.9.2
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v2.5.2
           install-dir: ${{ runner.temp }}/cosign-signer
       - name: Install cosign for VERIFICATION (3.0.6)
         if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the pushed digest
         id: sign
         if: github.event_name != 'pull_request'
@@ -597,7 +597,7 @@ jobs:
       # naar der intet er at verificere. Det daekker ikke signerings-stien.
       - name: Install cosign (PR)
         if: github.event_name == 'pull_request' && steps.gate.outputs.relevant == 'true'
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Cosign fails closed on an unsigned reference (PR)
         if: github.event_name == 'pull_request' && steps.gate.outputs.relevant == 'true'
         env:
