@@ -5,7 +5,7 @@ import { magicLinkClient, organizationClient } from 'better-auth/client/plugins'
 // studio's OWN origin (BFF): NUXT_PUBLIC_AUTH_URL=https://studio.grundtone.com
 // so every auth call hits /api/auth/** here, which server/api/auth/[...].ts
 // proxies to the auth deployment. That keeps the session cookie FIRST-party on
-// grundtone.com — calling api.klanghaus.dk directly makes it a third-party
+// grundtone.com — calling auth.30blackbirds.com directly makes it a third-party
 // cookie that browsers reject (SameSite=Lax cross-site). Locally, Tilt points
 // this straight at the auth container's URL (same-site on localhost, no proxy
 // needed). Studio no longer runs Better Auth server-side.

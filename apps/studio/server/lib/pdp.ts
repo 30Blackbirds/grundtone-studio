@@ -146,7 +146,7 @@ function failureVerdict(err: unknown, helper: string): 'denied' | 'unavailable' 
 // Egen env-var (ikke ACCOUNT_S2S_TOKEN): tokenet har en anden audience, og at
 // dele én vaerdi mellem to modtagere goer en kompromittering bredere end noedigt.
 //
-// 🔴 `aud` = `klanghaus-pdp`. Vi laeser og saetter den IKKE her — tokenet baerer
+// 🔴 `aud` = `blackbirds-pdp`. Vi laeser og saetter den IKKE her — tokenet baerer
 // den fra mintningen, og #90 asserterer ikke paa den. Vaerdien staar alligevel
 // skrevet, fordi konsekvensen af at gaette forkert er ubehagelig: mintes med én
 // vaerdi og asserteres senere paa en anden, fejler ALLE skrivninger paa én gang,

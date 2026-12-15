@@ -6,7 +6,7 @@ import { isOrgWriteAuthPath, ORG_WRITE_CREDENTIAL_HEADER } from '~~/server/lib/o
 
 // BFF-proxy for central auth (domæne-arkitekturen: login = BFF).
 //
-// Studio (studio.grundtone.com) og central-auth (api.klanghaus.dk) er FORSKELLIGE
+// Studio (studio.grundtone.com) og central-auth (auth.30blackbirds.com) er FORSKELLIGE
 // registrerbare domæner. Kalder browseren auth-origin direkte, er Better Auths
 // session-cookie en third-party-cookie i studio-kontekst — SameSite=Lax afvises
 // cross-site, og Safari/Firefox blokerer den uanset attributter. Login "lykkes"
@@ -23,7 +23,7 @@ import { isOrgWriteAuthPath, ORG_WRITE_CREDENTIAL_HEADER } from '~~/server/lib/o
 //          proxy, og Tilt-opsætningen er uændret)
 //
 // h3's proxyRequest udelader indgående `Host` (getProxyRequestHeaders), så
-// upstream ser Host = api.klanghaus.dk fra target-URL'en — det matcher Caddy-
+// upstream ser Host = auth.30blackbirds.com fra target-URL'en — det matcher Caddy-
 // vhosten. Origin/Cookie forwardes urørt; studio-origin er i auths
 // TRUSTED_ORIGINS, så CSRF-checket består.
 function authProxyTarget(): string | undefined {
