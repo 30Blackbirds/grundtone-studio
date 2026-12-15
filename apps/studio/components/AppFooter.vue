@@ -10,8 +10,8 @@
     <NuxtLink to="/changelog" class="no-underline text-inherit">
       {{ t('changelog.title') }}
     </NuxtLink>
-    <!-- Jura-krav studio-beta-1.0 pkt. 8: vilkårene (og dermed aftaleparten
-         Asp Productions ApS) skal være ét klik væk fra prissiden — footeren
+    <!-- Jura-krav studio-beta-1.0 pkt. 8: vilkårene (og dermed aftaleparten)
+         skal være ét klik væk fra prissiden — footeren
          linkede privacy/dpa/sub-processors, men ikke vilkårene. -->
     <NuxtLink to="/legal/terms" class="no-underline text-inherit">
       {{ t('footer.terms') }}
