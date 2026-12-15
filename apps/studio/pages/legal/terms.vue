@@ -80,8 +80,7 @@
           <!-- §12.4 henviser til databehandleraftalen; kildens repo-sti er
                erstattet af et link til den publicerede side. -->
           <template v-if="s.n === 12 && para.p === '4'">
-            Se <NuxtLink to="/dpa" class="text-primary">{{ t('terms.dpaLinkText') }}</NuxtLink
-            >.
+            Se <NuxtLink to="/dpa" class="text-primary">{{ t('terms.dpaLinkText') }}</NuxtLink>.
           </template>
         </p>
         <ul v-if="para.subs" class="pl-6 flex flex-col gap-1">

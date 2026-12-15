@@ -62,9 +62,11 @@
 //    catalog did not cover it", found under time pressure by someone who does
 //    not know the reasoning.
 
-@Library('klanghaus') _
+// Loaded under the library's 30blackbirds name (step D.3 of the KlangHaus removal). The same
+// library and the same pinned SHA as 'klanghaus'; blackbirdsPipeline forwards to klanghausPipeline.
+@Library('blackbirds') _
 
-klanghausPipeline(
+blackbirdsPipeline(
   repo: 'KlangHaus/grundtone-studio',
 
   // Required by the library's sonar gate and by the `schedule` assertion.
