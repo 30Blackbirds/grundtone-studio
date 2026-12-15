@@ -43,19 +43,19 @@ describe('/api/auth/[...] BFF-proxy', () => {
 
   it('proxies to AUTH_ISSUER preserving path and query', async () => {
     vi.stubEnv('AUTH_INTERNAL_URL', '')
-    vi.stubEnv('AUTH_ISSUER', 'https://api.klanghaus.dk')
+    vi.stubEnv('AUTH_ISSUER', 'https://auth.30blackbirds.com')
     const event = { path: '/api/auth/sign-in/email?redirect=%2Fdashboard' }
     await handler(event)
     expect(proxyRequestMock).toHaveBeenCalledWith(
       event,
-      'https://api.klanghaus.dk/api/auth/sign-in/email?redirect=%2Fdashboard',
+      'https://auth.30blackbirds.com/api/auth/sign-in/email?redirect=%2Fdashboard',
       expect.anything(),
     )
   })
 
   it('prefers AUTH_INTERNAL_URL over AUTH_ISSUER (container-net i Tilt)', async () => {
     vi.stubEnv('AUTH_INTERNAL_URL', 'http://auth:3000')
-    vi.stubEnv('AUTH_ISSUER', 'https://api.klanghaus.dk')
+    vi.stubEnv('AUTH_ISSUER', 'https://auth.30blackbirds.com')
     await handler({ path: '/api/auth/get-session' })
     expect(proxyRequestMock).toHaveBeenCalledWith(
       expect.anything(),

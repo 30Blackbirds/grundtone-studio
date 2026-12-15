@@ -21,7 +21,7 @@ services:
       NITRO_HOST: 0.0.0.0
       # Egen dedikeret database i samme Postgres-instans
       DATABASE_URL: postgres://klanghaus:localdev@postgres:5432/grundtone_studio
-      # Central auth (Beslutning D) via API-gateway'en (lokal api.klanghaus.dk-
+      # Central auth (Beslutning D) via API-gateway'en (lokal auth.30blackbirds.com-
       # stand-in, http://localhost:8000). iss/aud-claim + browser-auth-client
       # peger på gateway-origin; studios server henter JWKS + token-exchange via
       # den interne container-adresse (auth:3000) — server-til-server, ingen CORS.
@@ -37,7 +37,7 @@ services:
       # permissions service runs with JWT verification DISABLED (no
       # PERMISSIONS_JWT_ISSUER/JWKS_URL), so any non-empty value passes here.
       # DEV-ONLY placeholder, not a credential: prod mints a real token with
-      # auth's mint-s2s CLI (sub=service:grundtone-studio, aud=klanghaus-pdp).
+      # auth's mint-s2s CLI (sub=service:grundtone-studio, aud=blackbirds-pdp).
       PDP_S2S_TOKEN: tilt-local-placeholder-not-a-credential
       # S3 → MinIO i backing-infra
       S3_ENDPOINT: http://minio:9000
