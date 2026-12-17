@@ -41,7 +41,7 @@ describe('vendored @klanghaus packages', () => {
     expect(localProblems(join(VENDOR_ROOT, name))).toEqual([])
   })
 
-  it.each([['permissions-client', '@klanghaus/permissions-client', 3]])(
+  it.each([['permissions-client', 'blackbirds.permissions.v1', 2]])(
     '%s: the manifest names %s and covers %i files from one commit',
     (name, pkg, count) => {
       const dir = join(VENDOR_ROOT, name)
@@ -55,18 +55,20 @@ describe('vendored @klanghaus packages', () => {
 
   it('CONTROL: a one-byte edit is reported as changed', () => {
     const dir = copy('permissions-client')
-    const file = join(dir, 'src/connect.ts')
+    const file = join(dir, 'blackbirds/permissions/v1/permissions_connect.ts')
     writeFileSync(file, readFileSync(file, 'utf8') + ' ')
-    expect(localProblems(dir)).toEqual([expect.stringMatching(/^changed: src\/connect\.ts /)])
+    expect(localProblems(dir)).toEqual([
+      expect.stringMatching(/^changed: blackbirds\/permissions\/v1\/permissions_connect\.ts /),
+    ])
   })
 
   it('CONTROL: an extra file and a missing file are both reported', () => {
     const dir = copy('permissions-client')
-    writeFileSync(join(dir, 'src/extra.ts'), 'export {}\n')
-    rmSync(join(dir, 'src/connect.ts'))
+    writeFileSync(join(dir, 'blackbirds/extra.ts'), 'export {}\n')
+    rmSync(join(dir, 'blackbirds/permissions/v1/permissions_connect.ts'))
     expect(localProblems(dir).sort()).toEqual([
-      'missing: src/connect.ts',
-      'not in manifest: src/extra.ts',
+      'missing: blackbirds/permissions/v1/permissions_connect.ts',
+      'not in manifest: blackbirds/extra.ts',
     ])
   })
 
