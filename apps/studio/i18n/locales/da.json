@@ -270,6 +270,8 @@
     "saveDraft": "Gem kladde",
     "publish": "Publicér",
     "discard": "Kassér ændringer",
+    "unsavedFirst": "Du har ændringer, der ikke er gemt. Gem eller kassér dem først.",
+    "reloadFailed": "De gemte værdier kunne ikke hentes. Genindlæs siden, før du ændrer noget.",
     "tabComponents": "Komponenter"
   },
   "projectMembers": {

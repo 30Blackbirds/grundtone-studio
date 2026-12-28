@@ -19,6 +19,7 @@ vi.mock('drizzle-orm', () => ({
 }))
 
 let draftRow: Record<string, unknown> | undefined
+let activeRow: Record<string, unknown> | undefined
 vi.mock('~~/server/db', () => ({
   db: {
     select: () => ({
@@ -26,12 +27,14 @@ vi.mock('~~/server/db', () => ({
         where: () => ({
           orderBy: () => ({ limit: () => Promise.resolve(draftRow ? [draftRow] : []) }),
         }),
+        innerJoin: () => ({ where: () => Promise.resolve(activeRow ? [activeRow] : []) }),
       }),
     }),
   },
 }))
 vi.mock('~~/server/db/schema', () => ({
   configVersion: { projectId: 'projectId', status: 'status', createdAt: 'createdAt' },
+  activeVersion: { projectId: 'projectId', configVersionId: 'configVersionId' },
 }))
 
 const saveDraft = vi.fn()
@@ -64,6 +67,7 @@ const imp = (body: unknown) => handler(fakeEvent({ params: { projectId: PROJECT.
 
 beforeEach(() => {
   draftRow = undefined
+  activeRow = undefined
   saveDraft.mockReset()
   saveDraft.mockResolvedValue({ id: 'cv-9', version: 3 })
   requireProjectAccess.mockReset()
@@ -157,6 +161,36 @@ describe('🔴 a foreign document may not produce a 500', () => {
     expect((dry.report as { parseErrors: unknown[] }).parseErrors.length).toBeGreaterThan(0)
     await expect(imp({ base: broken, dryRun: false })).rejects.toMatchObject({ statusCode: 400 })
     expect(saveDraft).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the file is merged into', () => {
+  const published = {
+    tokensJson: { colors: { secondary: '#222222' }, spacing: { md: '20px' } },
+  }
+  const saved = () => saveDraft.mock.calls[0]![3] as Record<string, unknown>
+
+  it('uses the published version when there is no draft, as the editor does', async () => {
+    activeRow = published
+    await imp({ base: dtcg('primary'), dryRun: false })
+    expect(saved()).toMatchObject({
+      colors: { primary: expect.any(String), secondary: '#222222' },
+      spacing: { md: '20px' },
+    })
+  })
+
+  it('reports a published value the file would replace', async () => {
+    activeRow = published
+    const res = await imp({ base: dtcg('secondary'), dryRun: true })
+    expect(res.report).toMatchObject({ overwritten: 1 })
+  })
+
+  it('uses the draft, not the published version, when both exist', async () => {
+    draftRow = { tokensJson: { spacing: { md: '8px' } } }
+    activeRow = published
+    await imp({ base: dtcg('primary'), dryRun: false })
+    expect(saved()).toMatchObject({ spacing: { md: '8px' } })
+    expect(saved().colors).not.toHaveProperty('secondary')
   })
 })
 

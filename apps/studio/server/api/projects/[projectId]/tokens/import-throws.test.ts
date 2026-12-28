@@ -37,7 +37,10 @@ vi.mock('@grundtone-studio/dtcg', () => ({
 vi.mock('~~/server/db', () => ({
   db: {
     select: () => ({
-      from: () => ({ where: () => ({ orderBy: () => ({ limit: () => Promise.resolve([]) }) }) }),
+      from: () => ({
+        where: () => ({ orderBy: () => ({ limit: () => Promise.resolve([]) }) }),
+        innerJoin: () => ({ where: () => Promise.resolve([]) }),
+      }),
     }),
     update: () => ({
       set: (s: Record<string, unknown>) => {
@@ -53,7 +56,10 @@ vi.mock('~~/server/db', () => ({
     }),
   },
 }))
-vi.mock('~~/server/db/schema', () => ({ configVersion: { _: { name: 'config_version' } } }))
+vi.mock('~~/server/db/schema', () => ({
+  configVersion: { _: { name: 'config_version' } },
+  activeVersion: { _: { name: 'active_version' } },
+}))
 
 const auditEvents: unknown[] = []
 vi.mock('~~/server/lib/audit', () => ({

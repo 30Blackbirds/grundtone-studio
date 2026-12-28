@@ -118,6 +118,17 @@
     initialTokens.value = JSON.stringify(tokens.value)
   }
 
+  // Import and go-back change the tokens on the server. The editor holds its own
+  // copy, so it has to take the new ones, or the next save writes the old back.
+  async function reloadEditor() {
+    await refreshConfig()
+    if (!config.value) {
+      error.value = t('project.reloadFailed')
+      return
+    }
+    discardChanges()
+  }
+
   // Editor mode drives the live preview: in dark mode the preview renders the
   // EFFECTIVE tokens (base with dark.colors merged) — mirrors the server-side
   // resolveMode without pulling that (zod-adjacent) module into the client.
@@ -285,7 +296,17 @@
       </GTTabPanel>
 
       <GTTabPanel id="versions">
-        <VersionHistory :project-id="project.id" :can-manage="canEdit" @activated="refreshConfig" />
+        <GTAlert
+          v-if="isDirty && canEdit"
+          variant="info"
+          :heading="t('project.unsavedFirst')"
+          class="mb-4"
+        />
+        <VersionHistory
+          :project-id="project.id"
+          :can-manage="canEdit && !isDirty"
+          @activated="reloadEditor"
+        />
       </GTTabPanel>
 
       <GTTabPanel id="members">
@@ -295,14 +316,16 @@
 
     <!-- Import: upload → report → save as draft, in a modal for the same reason
          as export — the report is the point, and it is read without leaving the
-         project (KH-1044 I11). A save refreshes the page's config so the draft
-         it just wrote is the one on screen. -->
+         project (KH-1044 I11). A save reloads the editor, so the draft it just
+         wrote is the one on screen. The report compares with what is stored, so
+         unsaved changes have to be saved or discarded first. -->
     <GTModal :open="showImport" :title="t('dtcgImport.title')" @update:open="showImport = $event">
+      <GTAlert v-if="isDirty" variant="info" :heading="t('project.unsavedFirst')" />
       <DtcgImport
-        v-if="project"
+        v-else-if="project"
         :project-id="project.id"
         :can-edit="canEdit"
-        @saved="() => refreshConfig()"
+        @saved="reloadEditor"
       />
     </GTModal>
 

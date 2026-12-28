@@ -36,3 +36,13 @@ user-facing change rather than a single release tag. The companion SDK
   rank. Owners are the only ones who can manage other owners.
 - Migration `0003_sentry_style_org_roles.sql` renames existing org `admin` members to `manager` so
   their "admin on every project" semantics survive the five-tier rollout.
+
+### Fixed
+
+- **Import and version history** — the token editor now shows the new values right after a DTCG
+  import or a switch to an older version. Before, it kept the old values, and the next save wrote
+  them back.
+- **DTCG import into a published project** — the file is now merged with the published version when
+  there is no draft. Before, anything the file did not contain, such as logo and fonts, was missing
+  from the new draft.
+- Import and switching version ask you to save or discard unsaved changes first.

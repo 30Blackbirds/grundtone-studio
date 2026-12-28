@@ -270,6 +270,8 @@
     "saveDraft": "Save draft",
     "publish": "Publish",
     "discard": "Discard changes",
+    "unsavedFirst": "You have unsaved changes. Save or discard them first.",
+    "reloadFailed": "The saved values could not be loaded. Reload the page before you change anything.",
     "tabComponents": "Components"
   },
   "projectMembers": {
