@@ -139,6 +139,19 @@ describe.skipIf(!DATABASE_URL)('oidc-mode org operations (real Postgres)', () =>
       ).toBe(409)
     })
 
+    it('🔴 a machine key never creates an organisation, even when users may', async () => {
+      const machine = { id: `machine:${randomUUID()}`, email: '' }
+      const slug = `mk-${randomUUID().slice(0, 8)}`
+      expect(
+        await status(
+          ops.createOrganization(await deps(machine), ev(machine), machine.id, { name: 'X', slug }),
+        ),
+      ).toBe(403)
+      expect(
+        await db.select().from(schema.organization).where(eq(schema.organization.slug, slug)),
+      ).toEqual([])
+    })
+
     it('an unauthenticated caller is 401', async () => {
       expect(
         await status(
