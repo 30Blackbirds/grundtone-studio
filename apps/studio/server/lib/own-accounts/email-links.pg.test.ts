@@ -28,7 +28,7 @@ vi.mock('../email', async (original) => ({
 }))
 
 const PASSWORD = 'i-love-rock-n-roll'
-const NEW_PASSWORD = 'bad-reputation-1980'
+const NEW_PASSWORD = 'bad-reputation-again'
 
 let db: typeof import('~~/server/db').db
 let schema: typeof import('~~/server/db/schema')

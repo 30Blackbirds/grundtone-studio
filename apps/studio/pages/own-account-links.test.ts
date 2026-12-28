@@ -180,7 +180,7 @@ describe('/reset-password', () => {
     open('/reset-password#token=abc')
     const w = mount(ResetPassword, { global })
     await flushPromises()
-    for (const field of w.findAll('input')) await field.setValue('bad-reputation-1980')
+    for (const field of w.findAll('input')) await field.setValue('bad-reputation-again')
     await w.find('form').trigger('submit')
     await flushPromises()
     return w
@@ -188,7 +188,7 @@ describe('/reset-password', () => {
 
   it('sends the token from the fragment', async () => {
     const w = await submit(ok)
-    expect(resetMock).toHaveBeenCalledWith({ newPassword: 'bad-reputation-1980', token: 'abc' })
+    expect(resetMock).toHaveBeenCalledWith({ newPassword: 'bad-reputation-again', token: 'abc' })
     expect(w.text()).toContain('auth.resetPassword.success')
   })
 
