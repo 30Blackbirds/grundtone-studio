@@ -205,6 +205,13 @@
         "sentBody": "We've sent a login link to {email}. It expires in 5 minutes.",
         "emailRequired": "Enter your email first and we'll send the link there.",
         "error": "Could not send the login link"
+      },
+      "errors": {
+        "invalid_credentials": "Wrong email or password.",
+        "email_unverified": "Your email address is not confirmed yet. Ask the person who runs this Studio.",
+        "account_disabled": "This account is disabled. Ask the person who runs this Studio.",
+        "too_many_attempts": "Too many attempts. Wait 15 minutes and try again.",
+        "unavailable": "Sign-in does not work right now. Try again in a moment."
       }
     },
     "signup": {
@@ -505,7 +512,10 @@
       "borderInverse": "Border, inverse",
       "focus": "Focus",
       "focusRing": "Focus ring",
-      "neutral": "Neutral"
+      "neutral": "Neutral",
+      "desk": "Desktop background",
+      "deskDot": "Desktop background, dots",
+      "titlebarStripe": "Window title bar, stripes"
     },
     "font": {
       "base": "Body font family",
@@ -917,7 +927,8 @@
       "soleOwner": "You are the sole owner of {org}",
       "error": "Could not delete account"
     },
-    "idpManaged": "Your name, e-mail address and password are managed at your identity provider."
+    "idpManaged": "Your name, e-mail address and password are managed at your identity provider.",
+    "ownAccounts": "Your name, email address and password cannot be changed here yet."
   },
   "orgSettings": {
     "title": "Organization settings",

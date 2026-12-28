@@ -2,7 +2,7 @@ import type { ColorSlot } from '~~/server/lib/tokens'
 
 // Gruppering af core's farveslots til TokenEditor — [designer]s forlæg
 // docs/design/grundtone/brand/token-editor-grouping.md (2026-08-19).
-// Princip: 39 felter må aldrig vises som 39 felter. Brugeren træffer ~9
+// Princip: 42 felter må aldrig vises som 42 felter. Brugeren træffer ~9
 // beslutninger (base); resten er "afledte" bag en toggle pr. gruppe.
 //
 // 🔴 "Afledt" betyder i dag IKKE "beregnet": @grundtone/core's createTheme
@@ -78,7 +78,7 @@ export const COLOR_SLOT_GROUPS: readonly ColorSlotGroup[] = [
   {
     key: 'neutral',
     base: [],
-    derived: ['neutral'],
+    derived: ['neutral', 'desk', 'deskDot', 'titlebarStripe'],
   },
 ] as const
 

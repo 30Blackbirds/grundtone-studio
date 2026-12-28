@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ownsIdentity } from '~~/lib/account-identity'
   import { signUp } from '~~/lib/auth-client'
   import { solveAltchaChallenge } from '~~/composables/useAltcha'
 
@@ -6,8 +7,8 @@
 
   const { t } = useI18n()
   const authMode = useAuthMode()
-  // Accounts are created at the identity provider; the first sign-in creates the Studio user.
-  watch(authMode, (m) => m === 'oidc' && navigateTo('/login'), { immediate: true })
+  // oidc: accounts are created at the identity provider. local: nobody can sign up yet.
+  watch(authMode, (m) => ownsIdentity(m) && navigateTo('/login'), { immediate: true })
   const name = ref('')
   const email = ref('')
   const password = ref('')

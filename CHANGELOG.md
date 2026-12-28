@@ -11,6 +11,11 @@ user-facing change rather than a single release tag. The companion SDK
 - **Audit log** — append-only `/orgs/[slug]/audit` page for managers and owners. Captures member
   invitations, role changes, project creations, API-key actions, publishes, and activations with
   before/after data. Cursor-paginated, filterable by action.
+- **Own accounts, first part (not ready for use).** With `AUTH_MODE=local` people sign in and out
+  with an e-mail address and a password that Studio keeps itself, with no other service. Accounts
+  cannot be created yet. The mode is off unless chosen; `oidc` and `better-auth` are unchanged.
+- **Less data to Sentry.** When Sentry is on, the server no longer sends request and response
+  bodies, local variables or the values in database queries.
 - **Five-tier organization roles** — `billing → member → admin → manager → owner` following the
   Sentry model. Owner is granted automatically to whoever creates the org. Dedicated member-detail
   page at `/orgs/[slug]/members/[memberId]` with role radio list, hierarchical assignment guard, and
@@ -32,8 +37,17 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Changed
 
+- **Secret and provisioning keys work without a sign-in service.** With `AUTHORIZER=local` Studio
+  checks `sk_…` and `prov_…` keys against its own database. Before, every such key was answered with
+  401 unless a separate auth service was running. `AUTHORIZER=pdp` still uses the auth service.
+- **Clearer limits for API keys.** The requests-per-minute limit shown on a secret key is now
+  applied. Member lists, organisation actions and the account export are for people only. Deleting
+  an organisation revokes its keys.
 - **Member-management hierarchy** — actors can only assign or change roles strictly below their own
   rank. Owners are the only ones who can manage other owners.
+- **One rule for both kinds of invitation.** With `AUTH_MODE=oidc`, project invitations now ask for
+  an e-mail address the identity provider has confirmed, like organisation invitations do.
+  `OIDC_REQUIRE_EMAIL_VERIFIED=false` turns it off for both.
 - Migration `0003_sentry_style_org_roles.sql` renames existing org `admin` members to `manager` so
   their "admin on every project" semantics survive the five-tier rollout.
 

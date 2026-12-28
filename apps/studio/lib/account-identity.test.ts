@@ -19,6 +19,15 @@ describe('resolveAccountIdentity', () => {
     })
   })
 
+  it('local mode reads the session Studio answers itself, and no IdP owns the address', () => {
+    const id = resolveAccountIdentity({
+      mode: 'local',
+      betterAuth: { user: { email: 'a@example.com', emailVerified: true } },
+      oidc: { loaded: false },
+    })
+    expect(id).toMatchObject({ mode: 'local', email: 'a@example.com', managedByIdp: false })
+  })
+
   it('oidc mode reads the stored claim and ignores the Better Auth session', () => {
     const id = resolveAccountIdentity({
       mode: 'oidc',

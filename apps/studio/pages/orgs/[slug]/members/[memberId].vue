@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ownsIdentity } from '~~/lib/account-identity'
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
   import {
@@ -20,10 +21,10 @@
 
   const { activeOrg, role: actorRole, refreshActiveMember } = useOrgContext()
   const authMode = useAuthMode()
-  // oidc mode only: ownership lives in Studio, and an owner may hand it over.
+  // Not in better-auth mode: ownership lives in Studio, and an owner may hand it over.
   const canTransfer = computed(
     () =>
-      authMode.value === 'oidc' &&
+      ownsIdentity(authMode.value) &&
       actorRole.value === 'owner' &&
       !!currentRole.value &&
       currentRole.value !== 'owner',
