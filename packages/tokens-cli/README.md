@@ -12,8 +12,8 @@ one in Studio:
 POST /api/projects/{projectId}/api-keys  { "keyType": "secret" }
 ```
 
-The plaintext is shown once. The key's editor grant is a PDP `machine:{keyId}` tuple (single source
-of truth — revoking the key deletes the tuple).
+The plaintext is shown once. The key can edit and publish that one project and nothing else. Revoke
+it in Studio and the next request with it is refused.
 
 ## Config
 

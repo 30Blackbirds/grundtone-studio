@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { project, projectInvitation } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
+import { assertInvitee } from '~~/server/lib/invitee'
 
 defineRouteMeta({
   openAPI: {
@@ -34,9 +35,7 @@ export default defineEventHandler(async (event) => {
 
   // Same invitee gate as accept: only the addressed email may act on the
   // invitation — link possession alone is not authority.
-  if (actor.email.toLowerCase() !== invite.email.toLowerCase()) {
-    throw createError({ statusCode: 403, statusMessage: 'Invitation is for a different email' })
-  }
+  await assertInvitee(actor, invite.email)
 
   await db
     .update(projectInvitation)

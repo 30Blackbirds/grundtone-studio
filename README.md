@@ -110,13 +110,13 @@ Studio is a Nuxt 3 (Nitro) app. It stores data in **PostgreSQL** (Drizzle ORM; m
 automatically when the container starts) and files in **S3-compatible object storage**. It is
 deliberately thin on identity and access:
 
-| Concern              | How Studio does it                                                                                                                                                                                                                                                                                                                                       | Self-hoster's choice                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Authentication**   | Two modes, chosen with `AUTH_MODE`. `oidc`: Studio signs people in with any OpenID Connect provider and keeps its own users, sessions and organisations. `better-auth` (the default): a separate Better Auth service owns users and organisations, and Studio verifies its tokens. Studio never stores passwords. See [Authentication](#authentication). | Use `AUTH_MODE=oidc` with the identity provider you already run.                                      |
-| **Permissions**      | Every access decision goes through one interface (`server/lib/authorizer.ts`). `AUTHORIZER=local` decides from Studio's own database (`org_member`, `project_member`, `project_machine_grant`). `AUTHORIZER=pdp` asks an external permissions service over Connect-RPC (`PERMISSIONS_URL`, `PDP_S2S_TOKEN`). See [Permissions](#permissions).            | Use `AUTHORIZER=local`. It needs nothing beyond PostgreSQL, and `AUTH_MODE=oidc` requires it.         |
-| **Notifications**    | Studio sends one kind of e-mail: invitations to organisations and projects, over SMTP with nodemailer. With `SMTP_HOST` empty, they are printed to the server log instead of sent. Signing in never needs e-mail from Studio; account e-mails (verification, password reset) are the identity provider's or auth service's job.                          | Point `SMTP_*` at any SMTP relay, or leave it empty and copy invitation links from the log.           |
-| **Plans and limits** | Studio has no billing. Every organisation has every feature; `STUDIO_LIMIT_BRANDS` and `STUDIO_LIMIT_PROJECTS` cap active brands and projects per organisation (unset = unlimited). A Nuxt layer can install its own entitlements provider (`server/lib/entitlements.ts`).                                                                               | Leave the limits unset, or set them to cap usage.                                                     |
-| **CDN**              | Studio serves published tokens itself under `/k/...` and `/client/...`. If `BUNNY_PURGE_API_KEY` is set it purges a Bunny.net CDN on publish; empty disables this.                                                                                                                                                                                       | Leave `BUNNY_PURGE_API_KEY` empty, or put your own CDN in front and set `NUXT_PUBLIC_CDN_BASE` to it. |
+| Concern              | How Studio does it                                                                                                                                                                                                                                                                                                                                                                | Self-hoster's choice                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Authentication**   | Chosen with `AUTH_MODE`. `oidc`: Studio signs people in with any OpenID Connect provider and keeps its own users, sessions and organisations. `better-auth` (the default): a separate Better Auth service owns users and organisations, and Studio verifies its tokens. A third mode, `local` (accounts in Studio itself), is being built. See [Authentication](#authentication). | Use `AUTH_MODE=oidc` with the identity provider you already run.                                      |
+| **Permissions**      | Every access decision goes through one interface (`server/lib/authorizer.ts`). `AUTHORIZER=local` decides from Studio's own database (`org_member`, `project_member`, `project_machine_grant`). `AUTHORIZER=pdp` asks an external permissions service over Connect-RPC (`PERMISSIONS_URL`, `PDP_S2S_TOKEN`). See [Permissions](#permissions).                                     | Use `AUTHORIZER=local`. It needs nothing beyond PostgreSQL, and `AUTH_MODE=oidc` requires it.         |
+| **Notifications**    | Studio sends one kind of e-mail: invitations to organisations and projects, over SMTP with nodemailer. With `SMTP_HOST` empty, they are printed to the server log instead of sent. Signing in never needs e-mail from Studio; account e-mails (verification, password reset) are the identity provider's or auth service's job.                                                   | Point `SMTP_*` at any SMTP relay, or leave it empty and copy invitation links from the log.           |
+| **Plans and limits** | Studio has no billing. Every organisation has every feature; `STUDIO_LIMIT_BRANDS` and `STUDIO_LIMIT_PROJECTS` cap active brands and projects per organisation (unset = unlimited). A Nuxt layer can install its own entitlements provider (`server/lib/entitlements.ts`).                                                                                                        | Leave the limits unset, or set them to cap usage.                                                     |
+| **CDN**              | Studio serves published tokens itself under `/k/...` and `/client/...`. If `BUNNY_PURGE_API_KEY` is set it purges a Bunny.net CDN on publish; empty disables this.                                                                                                                                                                                                                | Leave `BUNNY_PURGE_API_KEY` empty, or put your own CDN in front and set `NUXT_PUBLIC_CDN_BASE` to it. |
 
 > **Fully self-contained:** `AUTH_MODE=oidc` and `AUTHORIZER=local` need nothing beyond PostgreSQL,
 > S3-compatible storage and an OpenID Connect provider. SMTP is optional.
@@ -202,6 +202,25 @@ Restore by loading the dump into an empty database and restoring the bucket.
 `AUTH_MODE` picks where people sign in. In `oidc` mode Studio checks its settings at startup and
 refuses to start when one is missing or invalid.
 
+### Studio's own accounts (`AUTH_MODE=local`, not ready for use)
+
+People sign in with an e-mail address and a password that Studio keeps itself; no other service is
+needed. **Only signing in and out works so far.** There is no way to create an account, reset a
+password or change one yet, so do not choose this mode for a real installation. The plan is in
+[docs/design/own-accounts.md](docs/design/own-accounts.md).
+
+| Variable      | Default  | Notes                                                            |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `AUTH_SECRET` | required | At least 32 characters. Make one with `openssl rand -base64 32`. |
+
+`AUTHORIZER=local` and `NUXT_PUBLIC_APP_URL` are required too. Sign-in is limited to 10 tries per
+e-mail address and 60 per network address in 15 minutes. The count is kept in memory, so each
+process counts for itself. Behind a reverse proxy on a private address, Studio counts by the last
+entry in `X-Forwarded-For`; with two proxies in a row that is the outer proxy, and its visitors
+share one count. Put a reverse proxy in front, also on an internal network: without one, a visitor
+on a private address can write that header and avoid the network limit. IPv6 visitors are counted by
+network (/64).
+
 ### Standalone: any OpenID Connect provider (`AUTH_MODE=oidc`)
 
 Studio signs people in with the authorization code flow and PKCE, and keeps its own users, sessions,
@@ -262,10 +281,10 @@ organisations and roles in PostgreSQL. The identity provider (IdP) only proves w
 **E-mail verification.** Studio sends no verification e-mail; it trusts the IdP's `email_verified`
 claim. Studio uses an address for two things: matching an invitation to the person accepting it, and
 `OIDC_ALLOWED_EMAIL_DOMAINS`. With `OIDC_REQUIRE_EMAIL_VERIFIED=true`, an unverified address never
-matches an invitation. Setting it to `false` means that **anyone who can register an address at your
-IdP can accept a pending invitation sent to that address.** Do that only with an IdP whose sign-up
-is closed or controlled. Studio never links two sign-ins because their e-mail addresses match: a
-person is identified by issuer and subject.
+matches an invitation, to an organisation or to a project. Setting it to `false` means that **anyone
+who can register an address at your IdP can accept a pending invitation sent to that address.** Do
+that only with an IdP whose sign-up is closed or controlled. Studio never links two sign-ins because
+their e-mail addresses match: a person is identified by issuer and subject.
 
 **Signing out.** The sign-out in Studio's menu ends Studio's session only. Your IdP's own session
 stays, so the IdP may sign the person straight back in. Studio's logout route,
@@ -287,6 +306,10 @@ user id), or `--email` (refused when several users share the address). The last 
 organisation cannot be disabled: make someone else owner first. `enable` with the same options lets
 them back in; they sign in anew to get their roles back. Each change is recorded in the audit log of
 every organisation the user belongs to.
+
+API keys belong to the project or organisation, not to the person who made them, so they keep
+working when that person is removed or disabled. If the person may have kept a copy, revoke those
+keys too.
 
 **Roles from the IdP (optional, off by default).** Set both `OIDC_ROLE_CLAIM` (for example `groups`)
 and `OIDC_ROLE_MAP`, a comma-separated list of `value=org-slug:role`:
@@ -355,7 +378,12 @@ organisation role gives: owner and manager give `admin`, admin and member give `
 gives nothing.
 
 **Machine keys** (`sk_…`) belong to one project and are at most `editor`. They never hold an
-organisation role and cannot raise their own rights.
+organisation role and cannot raise their own rights. With `AUTHORIZER=local` Studio checks them
+itself, on every request, so a revoked key stops working at once and no other service is involved.
+Every key has its own limit of requests per minute, and is answered with 429 above it. With
+`AUTHORIZER=pdp` Studio exchanges the key for a short-lived token at the auth service, which needs
+`AUTH_INTERNAL_URL` (or `AUTH_ISSUER`) and `MACHINE_TOKEN_SERVICE_SECRET`; without them every
+machine key is answered with 401.
 
 Unknown role values grant nothing, and a database error is answered with 503, never with access.
 
@@ -421,8 +449,9 @@ Events go only to the DSN you configure. Nothing is sent to the maintainers of t
 - **Session Replay and profiling are not enabled.**
 
 Events include what the SDK normally records, such as stack traces, the request URL and browser
-information. Studio's CDN URLs contain the project key (`/k/<key>/...`), so if that matters to you,
-use Sentry's data-scrubbing rules for your project.
+information. The server leaves out request and response bodies, local variables and the values in
+database queries. Studio's CDN URLs contain the project key (`/k/<key>/...`), so if that matters to
+you, use Sentry's data-scrubbing rules for your project.
 
 ### Source maps (build time, optional)
 

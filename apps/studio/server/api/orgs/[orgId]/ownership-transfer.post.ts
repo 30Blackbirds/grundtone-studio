@@ -2,7 +2,7 @@ import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { assertSameOrigin, parseBody } from '~~/server/lib/org-membership-input'
 import { membershipDeps, transferOwnership } from '~~/server/lib/org-membership'
-import { authMode } from '~~/server/lib/oidc/config'
+import { ownsIdentity } from '~~/server/lib/oidc/config'
 
 defineRouteMeta({
   openAPI: {
@@ -18,7 +18,7 @@ const bodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   // In better-auth mode ownership lives in the auth service; this route does not exist there.
-  if (authMode() !== 'oidc') throw createError({ statusCode: 404 })
+  if (!ownsIdentity()) throw createError({ statusCode: 404 })
   assertSameOrigin(event)
   if (!event.context.auth) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   const orgId = getRouterParam(event, 'orgId')

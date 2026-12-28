@@ -3,6 +3,7 @@ import { db } from '~~/server/db'
 import { projectInvitation, projectMember } from '~~/server/db/schema'
 import { lookupOrgById } from '~~/server/lib/org-lookup'
 import { requireProjectAccess } from '~~/server/lib/project-access'
+import { requirePerson } from '~~/server/lib/require-person'
 
 defineRouteMeta({
   openAPI: {
@@ -18,6 +19,7 @@ export default defineEventHandler(async (event) => {
   const projectId = getRouterParam(event, 'projectId')
   if (!projectId) throw createError({ statusCode: 400, statusMessage: 'projectId required' })
 
+  requirePerson(event)
   const access = await requireProjectAccess(event, projectId)
 
   // Inherited org members come from the central auth org API (Better Auth's

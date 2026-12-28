@@ -2,13 +2,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 // In AUTH_MODE=oidc the middleware resolves Studio's own session, never calls
 // the Better Auth token exchange, and still lets machine keys through.
-const authenticateOidcSession = vi.fn()
+const authenticateStudioSession = vi.fn()
 const authenticateMachineKey = vi.fn()
 const authenticateProvisioningKey = vi.fn()
 const exchange = vi.fn()
 
 vi.mock('~~/server/lib/oidc/request', () => ({
-  authenticateOidcSession: (...a: unknown[]) => authenticateOidcSession(...a),
+  authenticateStudioSession: (...a: unknown[]) => authenticateStudioSession(...a),
 }))
 vi.mock('~~/server/lib/machine-auth', () => ({
   authenticateMachineKey: (...a: unknown[]) => authenticateMachineKey(...a),
@@ -44,7 +44,7 @@ afterEach(() => vi.unstubAllEnvs())
 
 describe('auth middleware in AUTH_MODE=oidc', () => {
   it('sets the actor from the Studio session', async () => {
-    authenticateOidcSession.mockResolvedValue({ sub: 'u1', tenant: null, email: 'a@example.com' })
+    authenticateStudioSession.mockResolvedValue({ sub: 'u1', tenant: null, email: 'a@example.com' })
     const event: Event = { context: {} }
     await handler(event)
     expect(event.context.auth).toEqual({ sub: 'u1', tenant: null, email: 'a@example.com' })
@@ -52,7 +52,7 @@ describe('auth middleware in AUTH_MODE=oidc', () => {
   })
 
   it('never uses the Better Auth cookie exchange, even with that cookie present', async () => {
-    authenticateOidcSession.mockResolvedValue(null)
+    authenticateStudioSession.mockResolvedValue(null)
     const event: Event = { context: {} }
     await handler(event)
     expect(exchange).not.toHaveBeenCalled()
@@ -60,7 +60,7 @@ describe('auth middleware in AUTH_MODE=oidc', () => {
   })
 
   it('without a session still tries machine and provisioning keys', async () => {
-    authenticateOidcSession.mockResolvedValue(null)
+    authenticateStudioSession.mockResolvedValue(null)
     await handler({ context: {} })
     expect(authenticateMachineKey).toHaveBeenCalledOnce()
     expect(authenticateProvisioningKey).toHaveBeenCalledOnce()
@@ -70,6 +70,6 @@ describe('auth middleware in AUTH_MODE=oidc', () => {
     vi.stubEnv('AUTH_MODE', '')
     exchange.mockResolvedValue({})
     await handler({ context: {} })
-    expect(authenticateOidcSession).not.toHaveBeenCalled()
+    expect(authenticateStudioSession).not.toHaveBeenCalled()
   })
 })

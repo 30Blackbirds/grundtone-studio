@@ -5,8 +5,13 @@
 //   oidc         the claim Studio stored at login (app_user.email_verified),
 //                refreshed at every login. Verifying the address is the IdP's
 //                job, so there is no "resend" and no change-email form here.
+//   local        Studio's own account, read through the same session call as
+//                better-auth (Studio answers it itself)
 
-export type AuthMode = 'better-auth' | 'oidc'
+export type AuthMode = 'better-auth' | 'oidc' | 'local'
+
+/** Studio's own database holds the people and teams; no separate service does. */
+export const ownsIdentity = (mode: AuthMode) => mode !== 'better-auth'
 
 interface SessionUserLike {
   email?: string | null
@@ -40,7 +45,7 @@ export function resolveAccountIdentity(input: {
   }
   const u = input.betterAuth.user
   return {
-    mode: 'better-auth',
+    mode: input.mode,
     loaded: input.betterAuth.pending !== true,
     email: u?.email ?? '',
     emailVerified: u?.emailVerified === true,

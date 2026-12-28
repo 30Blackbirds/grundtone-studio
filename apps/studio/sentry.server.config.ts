@@ -12,4 +12,7 @@ Sentry.init({
   environment: process.env.NUXT_PUBLIC_SENTRY_ENVIRONMENT ?? env,
   enabled: Boolean(process.env.NUXT_PUBLIC_SENTRY_DSN),
   tracesSampleRate: env === 'production' ? 0.1 : 1.0,
+  // The SDK collects all three unless told not to, and they can carry what
+  // people type: passwords, e-mail addresses and invitation links.
+  dataCollection: { httpBodies: [], stackFrameVariables: false, databaseQueryData: false },
 })

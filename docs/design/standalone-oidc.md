@@ -48,6 +48,7 @@ no Better Auth organization API behind it.
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `better-auth` | Today's behaviour, unchanged. **Default when `AUTH_MODE` is unset and `AUTH_ISSUER` is set**, so existing deployments need no change.                            |
 | `oidc`        | Generic OIDC login, Studio-owned sessions, Studio-owned organisations and membership. Requires `AUTHORIZER=local` (Studio refuses to start with `pdp` + `oidc`). |
+| `local`       | Accounts in Studio itself. Being built; see [own-accounts.md](own-accounts.md).                                                                                  |
 
 `AUTH_MODE=oidc` does not touch the Better Auth code path; the two are selected at boot and covered
 by separate tests. Cost of keeping Better Auth as a provider: low for login (the code is not
@@ -213,7 +214,9 @@ project admin, or org owner/manager; `can_edit` = project editor, or `can_admin`
 project viewer, or `can_edit`, or org admin/member. Effective role is the maximum.
 
 **Machine principals** (`project_machine_grant`): per-project secret keys, **editor only** (database
-check constraint); never an org role; cannot raise their own rights.
+check constraint); never an org role; cannot raise their own rights. Studio looks the key up on
+every request and reads its grant from this table; no token is issued and no other service is called
+(`server/lib/machine-principal.ts`, `server/lib/machine-keys.pg.test.ts`).
 
 Denial semantics to preserve: unknown role strings grant nothing (`org_member_role_known`
 constraint), a malformed project id is denied, a database error is `unavailable` (503), never

@@ -4,6 +4,7 @@ import { db } from '~~/server/db'
 import { project, projectInvitation, projectMember } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { grantProjectRole } from '~~/server/lib/authorizer'
+import { assertInvitee } from '~~/server/lib/invitee'
 import { PROJECT_ROLES, type ProjectRole } from '~~/server/lib/project-access'
 
 function asProjectRole(role: string): ProjectRole {
@@ -44,9 +45,7 @@ export default defineEventHandler(async (event) => {
   // The signed-in user's email (from the verified JWT) must match the invitee's
   // — otherwise anyone holding the invite link could redeem it for their own
   // account.
-  if (actor.email.toLowerCase() !== invite.email.toLowerCase()) {
-    throw createError({ statusCode: 403, statusMessage: 'Invitation is for a different email' })
-  }
+  await assertInvitee(actor, invite.email)
 
   const role = asProjectRole(invite.role)
 

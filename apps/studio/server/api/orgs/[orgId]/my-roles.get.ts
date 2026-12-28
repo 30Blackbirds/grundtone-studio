@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, getRouterParam, setResponseHeader } from 'h3'
 import { db } from '~~/server/db'
 import { myRolesLocal } from '~~/server/lib/org-membership-local'
-import { authMode } from '~~/server/lib/oidc/config'
+import { ownsIdentity } from '~~/server/lib/oidc/config'
 
 defineRouteMeta({
   openAPI: {
@@ -11,7 +11,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-  if (authMode() !== 'oidc') throw createError({ statusCode: 404 })
+  if (!ownsIdentity()) throw createError({ statusCode: 404 })
   if (!event.context.auth) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   const orgId = getRouterParam(event, 'orgId')
   if (!orgId) throw createError({ statusCode: 400, statusMessage: 'orgId required' })
