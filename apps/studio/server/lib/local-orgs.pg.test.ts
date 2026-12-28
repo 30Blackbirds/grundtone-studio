@@ -379,14 +379,28 @@ describe.skipIf(!DATABASE_URL)('local organisations (real Postgres)', () => {
       expect(results.sort()).toEqual(['ok', 'slug_taken'])
     })
 
-    it('deleting needs an owner, refuses while projects exist, then removes members', async () => {
+    it('deleting needs an owner, refuses while projects exist, then removes members and revokes keys', async () => {
       const o = await org(['manager'])
       expect(await code(deleteOrganization(db, o.members.manager!, o.org.id))).toBe('forbidden')
       await db.insert(schema.project).values({ organizationId: o.org.id, slug: 'p', name: 'P' })
       expect(await code(deleteOrganization(db, o.owner, o.org.id))).toBe('org_not_empty')
       await db.delete(schema.project).where(eq(schema.project.organizationId, o.org.id))
+      const [key] = await db
+        .insert(schema.apiKey)
+        .values({
+          organizationId: o.org.id,
+          keyHash: `h-${randomUUID()}`,
+          keyPrefix: 'prov_',
+          keyType: 'provisioning',
+          createdBy: o.owner.id,
+        })
+        .returning({ id: schema.apiKey.id })
       await deleteOrganization(db, o.owner, o.org.id)
       expect(await getOrganization(db, o.owner.id, { id: o.org.id })).toBeNull()
+      // Its keys end with it: nobody is left who could revoke them.
+      const [after] = await db.select().from(schema.apiKey).where(eq(schema.apiKey.id, key!.id))
+      expect(after!.revokedAt).not.toBeNull()
+      await db.delete(schema.apiKey).where(eq(schema.apiKey.id, key!.id))
       expect(
         await db
           .select()

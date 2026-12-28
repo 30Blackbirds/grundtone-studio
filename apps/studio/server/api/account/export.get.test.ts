@@ -65,6 +65,11 @@ describe('GET /api/account/export', () => {
     await expect(handler(fakeEvent({ context: {} }))).rejects.toMatchObject({ statusCode: 401 })
   })
 
+  it('403s for an API key: the export is a person’s own data', async () => {
+    const event = fakeEvent({ context: { auth: { sub: 'machine:key-1', tenant: 'org-1' } } })
+    await expect(handler(event)).rejects.toMatchObject({ statusCode: 403 })
+  })
+
   it('429s when the rate limit is exceeded', async () => {
     checkOk = false
     await expect(handler(authedEvent())).rejects.toMatchObject({ statusCode: 429 })

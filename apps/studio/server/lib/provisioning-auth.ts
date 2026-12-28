@@ -1,11 +1,12 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { createError, getRequestHeader, setHeader, type H3Event } from 'h3'
+import { getRequestHeader, type H3Event } from 'h3'
 import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
 import { hashApiKey } from './api-keys'
 import { requireProvisioningFeature } from './entitlements'
+import { enforceKeyRateLimit } from './key-rate-limit'
 import { recordKeyUse } from './key-usage'
-import { SlidingWindowRateLimiter } from './rate-limit'
+import { actAsMachine } from './machine-principal'
 
 // Authenticate an ORG-scoped provisioning key (KH-964).
 //
@@ -24,11 +25,6 @@ const PROVISIONING_BEARER_PREFIX = 'Bearer prov_'
 // stored limit was enforced on NO path it could use — armed against nothing by
 // construction, while `provisioning_key.created` recorded `rateLimit` in the
 // audit event as if it bound something.
-//
-// 60 s window, same as the CDN route, so "rateLimit" means the same thing on
-// both paths rather than two units sharing a column name.
-const WINDOW_MS = 60_000
-const provisioningLimiter = new SlidingWindowRateLimiter(WINDOW_MS)
 
 export interface ProvisioningPrincipal {
   keyId: string
@@ -84,18 +80,7 @@ export async function authenticateProvisioningKey(event: H3Event): Promise<void>
   // and fire-and-forget; never awaited.
   recordKeyUse(keyHash)
 
-  // Keyed on the HASH, not the plaintext — the plaintext has no business
-  // outliving this function, and the hash is what every other per-key record
-  // here is keyed on.
-  const limit = provisioningLimiter.check(keyHash, row.rateLimit)
-  if (!limit.ok) {
-    setHeader(event, 'Retry-After', Math.ceil((limit.resetAt - Date.now()) / 1000))
-    throw createError({
-      statusCode: 429,
-      statusMessage: 'Rate limit exceeded',
-      data: { code: 'rate_limit_exceeded', limit: row.rateLimit },
-    })
-  }
+  enforceKeyRateLimit(event, keyHash, row.rateLimit)
 
   // 🔴 THE PLAN GATE SITS HERE, AT AUTHENTICATION, FOR THE SAME REASON THE RATE
   // LIMIT DOES: it is a property of the ORG the key belongs to, and this is the
@@ -110,32 +95,17 @@ export async function authenticateProvisioningKey(event: H3Event): Promise<void>
     organizationId: row.organizationId,
   } satisfies ProvisioningPrincipal
 
-  // 🔴 ALSO a machine principal, for the same reason `sk_` is one: the PDP is
-  // what enforces least privilege, and it can only do that if it is asked. With
-  // `auth` set, the existing editor-gated endpoints (write tokens, publish,
-  // activate) work unchanged, and the PDP refuses this key on every project it
-  // holds no tuple for — which is every project it did not create — and on
-  // every `project.admin` operation (AC-D2/AC-D4). Hiding the principal from
+  // 🔴 ALSO a machine principal, for the same reason `sk_` is one: the
+  // authorizer is what enforces least privilege, and it can only do that if it is
+  // asked. With `auth` set, the existing editor-gated endpoints (write tokens,
+  // publish, activate) work unchanged, and the authorizer refuses this key on
+  // every project it holds no grant for — which is every project it did not
+  // create — and on every `project.admin` operation (AC-D2/AC-D4). Hiding the principal from
   // those call sites instead would have meant duplicating each endpoint, and a
   // second copy of an authorisation path is how the two drift.
   //
-  // Minted PER REQUEST and never stored: the token's own lifetime is then
-  // irrelevant to revocation, which is what AC-A3 is about. An exchange that
-  // cannot be reached leaves `auth` unset and the route answers 401 — the key
-  // is still recorded as used, because it WAS presented and accepted.
-  const authUrl = process.env.AUTH_INTERNAL_URL ?? process.env.AUTH_ISSUER
-  const serviceSecret = process.env.MACHINE_TOKEN_SERVICE_SECRET
-  if (!authUrl || !serviceSecret) return
-
-  try {
-    const res = await $fetch<{ token: string }>(`${authUrl}/api/auth/machine-token`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${serviceSecret}` },
-      body: { keyId: row.id, org: row.organizationId },
-    })
-    event.context.authToken = res.token
-    event.context.auth = { sub: `machine:${row.id}`, tenant: row.organizationId }
-  } catch {
-    // Exchange unreachable/failed — leave unauthenticated; the guard 401s.
-  }
+  // Done PER REQUEST and never stored, which is what AC-A3 is about. If the
+  // actor cannot be established `auth` stays unset and the route answers 401 —
+  // the key is still recorded as used, because it WAS presented and accepted.
+  await actAsMachine(event, { id: row.id, organizationId: row.organizationId })
 }

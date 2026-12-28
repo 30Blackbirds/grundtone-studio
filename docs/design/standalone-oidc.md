@@ -213,7 +213,9 @@ project admin, or org owner/manager; `can_edit` = project editor, or `can_admin`
 project viewer, or `can_edit`, or org admin/member. Effective role is the maximum.
 
 **Machine principals** (`project_machine_grant`): per-project secret keys, **editor only** (database
-check constraint); never an org role; cannot raise their own rights.
+check constraint); never an org role; cannot raise their own rights. Studio looks the key up on
+every request and reads its grant from this table; no token is issued and no other service is called
+(`server/lib/machine-principal.ts`, `server/lib/machine-keys.pg.test.ts`).
 
 Denial semantics to preserve: unknown role strings grant nothing (`org_member_role_known`
 constraint), a malformed project id is denied, a database error is `unavailable` (503), never

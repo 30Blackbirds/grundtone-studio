@@ -32,6 +32,12 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Changed
 
+- **Secret and provisioning keys work without a sign-in service.** With `AUTHORIZER=local` Studio
+  checks `sk_…` and `prov_…` keys against its own database. Before, every such key was answered with
+  401 unless a separate auth service was running. `AUTHORIZER=pdp` still uses the auth service.
+- **Clearer limits for API keys.** The requests-per-minute limit shown on a secret key is now
+  applied. Member lists, organisation actions and the account export are for people only. Deleting
+  an organisation revokes its keys.
 - **Member-management hierarchy** — actors can only assign or change roles strictly below their own
   rank. Owners are the only ones who can manage other owners.
 - **One rule for both kinds of invitation.** With `AUTH_MODE=oidc`, project invitations now ask for
