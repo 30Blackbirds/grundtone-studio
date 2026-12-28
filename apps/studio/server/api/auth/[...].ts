@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, proxyRequest } from 'h3'
 import { devAuthBypassEnabled } from '~~/server/lib/dev-auth-bypass'
 import { DEV_AUTH_STUB_ROUTES, stubKeyFor, unstubbedGroup } from '~~/server/lib/dev-auth-stub'
-import { authMode } from '~~/server/lib/oidc/config'
+import { ownsIdentity } from '~~/server/lib/oidc/config'
 import { isOrgWriteAuthPath, ORG_WRITE_CREDENTIAL_HEADER } from '~~/server/lib/org-membership-input'
 
 // BFF-proxy for central auth (domæne-arkitekturen: login = BFF).
@@ -34,11 +34,11 @@ function authProxyTarget(): string | undefined {
 }
 
 export default defineEventHandler((event) => {
-  // AUTH_MODE=oidc: there is no auth service behind this path. The browser's
+  // AUTH_MODE oidc or local: there is no auth service behind this path. The browser's
   // session and organisation reads are answered from Studio's own tables, and
   // nothing is proxied anywhere.
-  if (authMode() === 'oidc') {
-    return import('~~/server/lib/oidc/auth-compat').then((m) => m.answerOidcAuthPath(event))
+  if (ownsIdentity()) {
+    return import('~~/server/lib/oidc/auth-compat').then((m) => m.answerAuthPath(event))
   }
 
   // 🔴 ORG MEMBERSHIP IS WRITTEN THROUGH STUDIO'S OWN ROUTES (server/api/orgs/**,

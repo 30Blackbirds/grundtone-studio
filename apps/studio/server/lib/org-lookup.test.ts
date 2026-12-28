@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // not fire it, or the hosted service would announce orgs nobody uses.
 
 const mode = vi.hoisted(() => ({ value: 'better-auth' as 'better-auth' | 'oidc' }))
-vi.mock('./oidc/config', () => ({ authMode: () => mode.value }))
+vi.mock('./oidc/config', () => ({ ownsIdentity: () => mode.value !== 'better-auth' }))
 vi.mock('./dev-auth-bypass', () => ({
   DEV_BYPASS_ORG: { id: 'dev-org', name: 'Dev', slug: 'dev' },
   DEV_BYPASS_USER: { id: 'dev-user' },

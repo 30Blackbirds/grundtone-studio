@@ -113,8 +113,8 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
   it('refuses paths it does not answer, and never proxies', async () => {
     const u = await user()
     for (const p of ['sign-in/email', 'change-password', 'delete-user', 'organization/leave'])
-      expect(await status(compat.answerOidcAuthPath(ev(u, 'POST', p)))).toBe(501)
-    expect(await status(compat.answerOidcAuthPath(ev(u, 'POST', 'get-session')))).toBe(501)
+      expect(await status(compat.answerAuthPath(ev(u, 'POST', p)))).toBe(501)
+    expect(await status(compat.answerAuthPath(ev(u, 'POST', 'get-session')))).toBe(501)
   })
 
   it('anonymous callers get 401 on org reads and null for the session', async () => {
@@ -123,13 +123,13 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
       'organization/list-members',
       'organization/get-full-organization',
     ])
-      expect(await status(compat.answerOidcAuthPath(ev(null, 'GET', p)))).toBe(401)
-    expect(await compat.answerOidcAuthPath(ev(null, 'GET', 'get-session'))).toBeNull()
+      expect(await status(compat.answerAuthPath(ev(null, 'GET', p)))).toBe(401)
+    expect(await compat.answerAuthPath(ev(null, 'GET', 'get-session'))).toBeNull()
   })
 
   it('a machine principal is not a browser user', async () => {
     const m = { id: 'machine:abc', email: '' }
-    expect(await status(compat.answerOidcAuthPath(ev(m, 'GET', 'organization/list')))).toBe(401)
+    expect(await status(compat.answerAuthPath(ev(m, 'GET', 'organization/list')))).toBe(401)
   })
 
   it('members read their org; an outsider gets 404 and an empty list', async () => {
@@ -137,7 +137,7 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     const outsider = await user()
     const o = await newOrg(owner)
     const q = { organizationId: o.id }
-    const list = (await compat.answerOidcAuthPath(
+    const list = (await compat.answerAuthPath(
       ev(owner, 'GET', 'organization/list-members', { query: q }),
     )) as {
       members: Array<{ userId: string; role: string; user: { email: string } }>
@@ -151,25 +151,22 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     })
     expect(
       await status(
-        compat.answerOidcAuthPath(ev(outsider, 'GET', 'organization/list-members', { query: q })),
+        compat.answerAuthPath(ev(outsider, 'GET', 'organization/list-members', { query: q })),
       ),
     ).toBe(404)
     expect(
       await status(
-        compat.answerOidcAuthPath(
-          ev(outsider, 'GET', 'organization/list-invitations', { query: q }),
-        ),
+        compat.answerAuthPath(ev(outsider, 'GET', 'organization/list-invitations', { query: q })),
       ),
     ).toBe(404)
-    expect(await compat.answerOidcAuthPath(ev(outsider, 'GET', 'organization/list'))).toEqual([])
+    expect(await compat.answerAuthPath(ev(outsider, 'GET', 'organization/list'))).toEqual([])
     expect(
-      await compat.answerOidcAuthPath(
+      await compat.answerAuthPath(
         ev(outsider, 'GET', 'organization/get-full-organization', { query: q }),
       ),
     ).toBeNull()
     expect(
-      ((await compat.answerOidcAuthPath(ev(owner, 'GET', 'organization/list'))) as unknown[])
-        .length,
+      ((await compat.answerAuthPath(ev(owner, 'GET', 'organization/list'))) as unknown[]).length,
     ).toBe(1)
   })
 
@@ -182,14 +179,14 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
       .values({ organizationId: o.id, userId: member.id, role: 'member' })
     expect(
       await status(
-        compat.answerOidcAuthPath(
+        compat.answerAuthPath(
           ev(member, 'GET', 'organization/list-invitations', { query: { organizationId: o.id } }),
         ),
       ),
     ).toBe(403)
-    expect(
-      await status(compat.answerOidcAuthPath(ev(owner, 'GET', 'organization/list-members'))),
-    ).toBe(400)
+    expect(await status(compat.answerAuthPath(ev(owner, 'GET', 'organization/list-members')))).toBe(
+      400,
+    )
   })
 
   it('cancel-invitation: a member cannot, an outsider sees 404, the owner can; bad id is 404', async () => {
@@ -205,7 +202,7 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
       role: 'member',
     })
     const cancel = (u: { id: string; email: string }, id: string) =>
-      compat.answerOidcAuthPath(
+      compat.answerAuthPath(
         ev(u, 'POST', 'organization/cancel-invitation', { body: { invitationId: id } }),
       )
     expect(await status(cancel(member, inv.id))).toBe(403)
@@ -214,7 +211,7 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     expect(await status(cancel(owner, randomUUID()))).toBe(404)
     expect(await status(cancel(owner, inv.id))).toBe('ok')
     expect(
-      await compat.answerOidcAuthPath(
+      await compat.answerAuthPath(
         ev(owner, 'GET', 'organization/list-invitations', { query: { organizationId: o.id } }),
       ),
     ).toEqual([])
@@ -226,7 +223,7 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
       body: { invitationId: randomUUID() },
       headers: { origin: 'https://evil.example', host: 'studio.example.com' },
     })
-    expect(await status(compat.answerOidcAuthPath(e))).toBe(403)
+    expect(await status(compat.answerAuthPath(e))).toBe(403)
   })
 
   it('get-session reflects the cookie; sign-out ends the session', async () => {
@@ -236,17 +233,15 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     const name = oidcSessionCookie(cfg).name
     const { token } = await sessions.createSession(db, cfg, { userId: u.id, idToken: null })
     const withCookie = (m: string, p: string) => ev(u, m, p, { cookies: { [name]: token } })
-    const s = (await compat.answerOidcAuthPath(withCookie('GET', 'get-session'))) as {
+    const s = (await compat.answerAuthPath(withCookie('GET', 'get-session'))) as {
       user: { id: string; email: string; emailVerified: boolean; name: string }
     }
     expect(s.user).toMatchObject({ id: u.id, email: u.email, emailVerified: true, name: 'Ada' })
     expect(
-      await compat.answerOidcAuthPath(
-        ev(u, 'GET', 'get-session', { cookies: { [name]: 'bogus' } }),
-      ),
+      await compat.answerAuthPath(ev(u, 'GET', 'get-session', { cookies: { [name]: 'bogus' } })),
     ).toBeNull()
-    await compat.answerOidcAuthPath(withCookie('POST', 'sign-out'))
+    await compat.answerAuthPath(withCookie('POST', 'sign-out'))
     expect(cleared).toContain(name)
-    expect(await compat.answerOidcAuthPath(withCookie('GET', 'get-session'))).toBeNull()
+    expect(await compat.answerAuthPath(withCookie('GET', 'get-session'))).toBeNull()
   })
 })

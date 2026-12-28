@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 
@@ -10,9 +10,10 @@ import Login from './login.vue'
 // signIn.magicLink with the shared email field + redirect callback, show the
 // sent-state, and refuse to fire without an email.
 const magicLinkMock = vi.fn(async (_args: unknown) => ({ error: null }))
+const emailMock = vi.fn(async (_args: unknown): Promise<{ error: unknown }> => ({ error: null }))
 vi.mock('~~/lib/auth-client', () => ({
   signIn: {
-    email: vi.fn(async (_args: unknown) => ({ error: null })),
+    email: (args: unknown) => emailMock(args),
     magicLink: (args: unknown) => magicLinkMock(args),
   },
 }))
@@ -118,5 +119,45 @@ describe('login in oidc mode', () => {
     expect(w.text()).toContain('auth.oidc.continue')
     vi.stubGlobal('useRoute', () => ({ query: {} }))
     vi.stubGlobal('useAuthMode', () => ref('better-auth'))
+  })
+})
+
+// Studio's own accounts: the password form alone, until links by e-mail exist.
+describe('login in local mode', () => {
+  beforeEach(() => {
+    emailMock.mockReset()
+    vi.stubGlobal('navigateTo', vi.fn())
+    vi.stubGlobal('useAuthMode', () => ref('local'))
+  })
+  afterEach(() => vi.stubGlobal('useAuthMode', () => ref('better-auth')))
+
+  it('offers the password form and nothing that does not work yet', () => {
+    const w = mount(Login, { global })
+    expect(w.find('form').exists()).toBe(true)
+    for (const key of ['magicLink.send', 'forgotPassword', 'createAccount', 'auth.oidc'])
+      expect(w.text()).not.toContain(key)
+  })
+
+  it('goes on after a good password', async () => {
+    emailMock.mockResolvedValue({ error: null })
+    await mount(Login, { global }).find('form').trigger('submit')
+    await flushPromises()
+    expect(navigateTo).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it.each([
+    'invalid_credentials',
+    'email_unverified',
+    'account_disabled',
+    'too_many_attempts',
+    'unavailable',
+  ])("explains %s in the reader's language, and stays", async (code) => {
+    emailMock.mockResolvedValue({ error: { message: 'English from the server', data: { code } } })
+    const w = mount(Login, { global })
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain(`auth.login.errors.${code}`)
+    expect(w.text()).not.toContain('English from the server')
+    expect(navigateTo).not.toHaveBeenCalled()
   })
 })

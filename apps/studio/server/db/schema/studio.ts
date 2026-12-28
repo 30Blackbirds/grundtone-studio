@@ -449,7 +449,7 @@ export const oidcLogin = pgTable(
   (t) => [index('oidc_login_expires_idx').on(t.expiresAt)],
 )
 
-// Browser sessions in AUTH_MODE=oidc. The cookie holds a random token; only its
+// Browser sessions in AUTH_MODE oidc or local. The cookie holds a random token; only its
 // SHA-256 is stored, so a leaked table cannot be replayed as cookies. Disabling
 // a user deletes their rows, and every lookup re-reads the user, so a disabled
 // user is out on the next request, not when a token expires.
@@ -475,7 +475,57 @@ export const appSession = pgTable(
   ],
 )
 
-// ─── Studio-owned organisations (AUTH_MODE=oidc) ──────────────────────────
+// ─── Own accounts (AUTH_MODE=local) ───────────────────────────────────────
+// The rows the Better Auth library reads and writes. A person is an app_user
+// like everyone else; local_user, with the same id, says they sign in here.
+//
+// 🔴 A SEPARATE TABLE, BECAUSE THE LIBRARY FINDS PEOPLE BY E-MAIL. app_user may
+// hold the same address twice (a company sign-in never merges by address), so
+// pointing the library at it could give one person's password to another.
+export const localUser = pgTable(
+  'local_user',
+  {
+    id: text()
+      .primaryKey()
+      .references(() => appUser.id, { onDelete: 'cascade' }),
+    // Always lower case.
+    email: text().notNull(),
+    emailVerified: boolean().notNull().default(false),
+    name: text().notNull(),
+    image: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('local_user_email_unique_idx').on(t.email)],
+)
+
+export const localAccount = pgTable(
+  'local_account',
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => localUser.id, { onDelete: 'cascade' }),
+    accountId: text().notNull(),
+    // `credential`: an e-mail and password account.
+    providerId: text().notNull(),
+    // A salted scrypt hash, never the password.
+    password: text(),
+    // The library refuses to run without these columns. Nothing writes them:
+    // company sign-in is Studio's own (user_identity) and keeps no such tokens.
+    accessToken: text(),
+    refreshToken: text(),
+    idToken: text(),
+    accessTokenExpiresAt: timestamp({ withTimezone: true }),
+    refreshTokenExpiresAt: timestamp({ withTimezone: true }),
+    scope: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('local_account_unique_idx').on(t.userId, t.providerId)],
+)
+
+// ─── Studio-owned organisations (AUTH_MODE oidc or local) ──────────────────────────
 // In better-auth mode organisations live in the auth service and these two
 // tables stay empty. org_member (above) is shared: its organizationId is this
 // table's id in oidc mode, the auth service's in better-auth mode, which is why

@@ -48,6 +48,7 @@ no Better Auth organization API behind it.
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `better-auth` | Today's behaviour, unchanged. **Default when `AUTH_MODE` is unset and `AUTH_ISSUER` is set**, so existing deployments need no change.                            |
 | `oidc`        | Generic OIDC login, Studio-owned sessions, Studio-owned organisations and membership. Requires `AUTHORIZER=local` (Studio refuses to start with `pdp` + `oidc`). |
+| `local`       | Accounts in Studio itself. Being built; see [own-accounts.md](own-accounts.md).                                                                                  |
 
 `AUTH_MODE=oidc` does not touch the Better Auth code path; the two are selected at boot and covered
 by separate tests. Cost of keeping Better Auth as a provider: low for login (the code is not

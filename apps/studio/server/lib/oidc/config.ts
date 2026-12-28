@@ -1,14 +1,14 @@
 // Configuration of the generic OIDC login (AUTH_MODE=oidc). Pure: it reads an
 // environment object it is handed and either returns a validated config or
-// throws OidcConfigError with a message that names the variable. See
+// throws AuthConfigError with a message that names the variable. See
 // docs/design/standalone-oidc.md.
 
-export type AuthMode = 'better-auth' | 'oidc'
+export type AuthMode = 'better-auth' | 'oidc' | 'local'
 
-export class OidcConfigError extends Error {
+export class AuthConfigError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = 'OidcConfigError'
+    this.name = 'AuthConfigError'
   }
 }
 
@@ -60,10 +60,10 @@ export function parseRoleMapping(
   const map = mapRaw?.trim()
   if (!claim && !map) return null
   if (!claim || !map) {
-    throw new OidcConfigError('OIDC_ROLE_CLAIM and OIDC_ROLE_MAP must be set together (or neither)')
+    throw new AuthConfigError('OIDC_ROLE_CLAIM and OIDC_ROLE_MAP must be set together (or neither)')
   }
   if (!/^[A-Za-z0-9_.:/-]{1,100}$/.test(claim)) {
-    throw new OidcConfigError('OIDC_ROLE_CLAIM must be a plain claim name')
+    throw new AuthConfigError('OIDC_ROLE_CLAIM must be a plain claim name')
   }
   const grants = new Map<string, Array<{ orgSlug: string; role: ClaimRole }>>()
   for (const entry of map
@@ -72,12 +72,12 @@ export function parseRoleMapping(
     .filter(Boolean)) {
     const m = /^([^=\s]{1,200})=([a-z0-9-]{1,100}):([a-z]+)$/.exec(entry)
     if (!m)
-      throw new OidcConfigError(
+      throw new AuthConfigError(
         `OIDC_ROLE_MAP entry ${JSON.stringify(entry)} must be value=org-slug:role`,
       )
     const [, value, orgSlug, role] = m as unknown as [string, string, string, string]
     if (!CLAIM_ROLES.includes(role as ClaimRole)) {
-      throw new OidcConfigError(
+      throw new AuthConfigError(
         `OIDC_ROLE_MAP role ${JSON.stringify(role)} must be one of ${CLAIM_ROLES.join(', ')} (never owner)`,
       )
     }
@@ -85,7 +85,7 @@ export function parseRoleMapping(
     list.push({ orgSlug, role: role as ClaimRole })
     grants.set(value, list)
   }
-  if (grants.size === 0) throw new OidcConfigError('OIDC_ROLE_MAP has no entries')
+  if (grants.size === 0) throw new AuthConfigError('OIDC_ROLE_MAP has no entries')
   return { claim, grants }
 }
 
@@ -110,29 +110,37 @@ const ASYMMETRIC_ALGS = [
 export function authMode(env: Env = process.env): AuthMode {
   const raw = env.AUTH_MODE?.trim()
   if (raw === undefined || raw === '') return 'better-auth'
-  if (raw === 'better-auth' || raw === 'oidc') return raw
-  throw new OidcConfigError(
-    `refusing to start: AUTH_MODE is ${JSON.stringify(raw)}; set it to better-auth or oidc.`,
+  if (raw === 'better-auth' || raw === 'oidc' || raw === 'local') return raw
+  throw new AuthConfigError(
+    `refusing to start: AUTH_MODE is ${JSON.stringify(raw)}; set it to better-auth, oidc or local.`,
   )
+}
+
+/**
+ * True when people, sessions and organisations live in Studio's own database:
+ * every mode but better-auth, where a separate service owns them.
+ */
+export function ownsIdentity(env: Env = process.env): boolean {
+  return authMode(env) !== 'better-auth'
 }
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
 }
 
-function parseUrl(name: string, value: string, allowHttpLoopback = true): URL {
+export function parseUrl(name: string, value: string, allowHttpLoopback = true): URL {
   let url: URL
   try {
     url = new URL(value)
   } catch {
-    throw new OidcConfigError(`${name} is not a valid URL`)
+    throw new AuthConfigError(`${name} is not a valid URL`)
   }
   const httpOk = allowHttpLoopback && url.protocol === 'http:' && isLoopbackHost(url.hostname)
   if (url.protocol !== 'https:' && !httpOk) {
-    throw new OidcConfigError(`${name} must be https (http is accepted only for localhost)`)
+    throw new AuthConfigError(`${name} must be https (http is accepted only for localhost)`)
   }
   if (url.username || url.password) {
-    throw new OidcConfigError(`${name} must not contain credentials`)
+    throw new AuthConfigError(`${name} must not contain credentials`)
   }
   return url
 }
@@ -142,14 +150,14 @@ function flag(name: string, value: string | undefined, fallback: boolean): boole
   if (raw === undefined || raw === '') return fallback
   if (raw === 'true' || raw === 'on' || raw === '1') return true
   if (raw === 'false' || raw === 'off' || raw === '0') return false
-  throw new OidcConfigError(`${name} must be true/on/1 or false/off/0`)
+  throw new AuthConfigError(`${name} must be true/on/1 or false/off/0`)
 }
 
 function hours(name: string, value: string | undefined, fallback: number, max: number, unit = 1) {
   const raw = value?.trim()
   const n = raw ? Number(raw) : fallback
   if (!Number.isInteger(n) || n < 1 || n > max) {
-    throw new OidcConfigError(`${name} must be a whole number from 1 to ${max}`)
+    throw new AuthConfigError(`${name} must be a whole number from 1 to ${max}`)
   }
   return n * unit * 60 * 60 * 1000
 }
@@ -161,28 +169,28 @@ function hours(name: string, value: string | undefined, fallback: number, max: n
  */
 export function readOidcConfig(env: Env = process.env): OidcConfig {
   if (env.AUTHORIZER !== 'local') {
-    throw new OidcConfigError(
+    throw new AuthConfigError(
       "AUTH_MODE=oidc requires AUTHORIZER=local: roles live in Studio's own database",
     )
   }
   const issuerRaw = env.OIDC_ISSUER?.trim()
-  if (!issuerRaw) throw new OidcConfigError('OIDC_ISSUER is required')
+  if (!issuerRaw) throw new AuthConfigError('OIDC_ISSUER is required')
   const issuerUrl = parseUrl('OIDC_ISSUER', issuerRaw)
   if (issuerUrl.search || issuerUrl.hash) {
-    throw new OidcConfigError('OIDC_ISSUER must not carry a query string or fragment')
+    throw new AuthConfigError('OIDC_ISSUER must not carry a query string or fragment')
   }
   // The issuer is compared as a string against the IdP's metadata and ID
   // token, so it is kept exactly as configured, apart from surrounding space.
   const issuer = issuerRaw
 
   const clientId = env.OIDC_CLIENT_ID?.trim()
-  if (!clientId) throw new OidcConfigError('OIDC_CLIENT_ID is required')
+  if (!clientId) throw new AuthConfigError('OIDC_CLIENT_ID is required')
   const clientSecret = env.OIDC_CLIENT_SECRET?.trim() || undefined
 
   const scopes = (env.OIDC_SCOPES?.trim() || 'openid email profile').split(/\s+/)
-  if (!scopes.includes('openid')) throw new OidcConfigError('OIDC_SCOPES must include openid')
+  if (!scopes.includes('openid')) throw new AuthConfigError('OIDC_SCOPES must include openid')
   if (scopes.includes('offline_access')) {
-    throw new OidcConfigError(
+    throw new AuthConfigError(
       'OIDC_SCOPES must not include offline_access: Studio never uses refresh tokens',
     )
   }
@@ -192,13 +200,13 @@ export function readOidcConfig(env: Env = process.env): OidcConfig {
     env.OIDC_REDIRECT_URI?.trim() ||
     (appUrl ? `${appUrl.replace(/\/+$/, '')}/api/oidc/callback` : '')
   if (!redirectRaw) {
-    throw new OidcConfigError('OIDC_REDIRECT_URI is required when NUXT_PUBLIC_APP_URL is not set')
+    throw new AuthConfigError('OIDC_REDIRECT_URI is required when NUXT_PUBLIC_APP_URL is not set')
   }
   const redirectUri = parseUrl('OIDC_REDIRECT_URI', redirectRaw).toString()
 
   const idTokenAlg = env.OIDC_ID_TOKEN_ALG?.trim() || 'RS256'
   if (!ASYMMETRIC_ALGS.includes(idTokenAlg)) {
-    throw new OidcConfigError(`OIDC_ID_TOKEN_ALG must be one of ${ASYMMETRIC_ALGS.join(', ')}`)
+    throw new AuthConfigError(`OIDC_ID_TOKEN_ALG must be one of ${ASYMMETRIC_ALGS.join(', ')}`)
   }
 
   const allowedEmailDomains = (env.OIDC_ALLOWED_EMAIL_DOMAINS ?? '')
@@ -249,10 +257,14 @@ export function oidcStateCookie(cfg: Pick<OidcConfig, 'redirectUri'>): {
 }
 
 /** The session cookie. Same `__Host-` rule as the state cookie. */
-export function oidcSessionCookie(cfg: Pick<OidcConfig, 'redirectUri'>): {
-  name: string
-  secure: boolean
-} {
-  const secure = new URL(cfg.redirectUri).protocol === 'https:'
-  return { name: secure ? '__Host-studio_session' : 'studio_session', secure }
+export function sessionCookie(
+  appUrl: string,
+  base = 'studio_session',
+): { name: string; secure: boolean } {
+  const secure = new URL(appUrl).protocol === 'https:'
+  return { name: secure ? `__Host-${base}` : base, secure }
+}
+
+export function oidcSessionCookie(cfg: Pick<OidcConfig, 'redirectUri'>) {
+  return sessionCookie(cfg.redirectUri)
 }

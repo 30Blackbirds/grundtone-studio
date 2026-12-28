@@ -11,6 +11,11 @@ user-facing change rather than a single release tag. The companion SDK
 - **Audit log** — append-only `/orgs/[slug]/audit` page for managers and owners. Captures member
   invitations, role changes, project creations, API-key actions, publishes, and activations with
   before/after data. Cursor-paginated, filterable by action.
+- **Own accounts, first part (not ready for use).** With `AUTH_MODE=local` people sign in and out
+  with an e-mail address and a password that Studio keeps itself, with no other service. Accounts
+  cannot be created yet. The mode is off unless chosen; `oidc` and `better-auth` are unchanged.
+- **Less data to Sentry.** When Sentry is on, the server no longer sends request and response
+  bodies, local variables or the values in database queries.
 - **Five-tier organization roles** — `billing → member → admin → manager → owner` following the
   Sentry model. Owner is granted automatically to whoever creates the org. Dedicated member-detail
   page at `/orgs/[slug]/members/[memberId]` with role radio list, hierarchical assignment guard, and
