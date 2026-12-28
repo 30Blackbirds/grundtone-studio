@@ -7,7 +7,7 @@ import {
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { db } from '~~/server/db'
-import { configVersion } from '~~/server/db/schema'
+import { activeVersion, configVersion } from '~~/server/db/schema'
 import { and, desc, eq } from 'drizzle-orm'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { saveDraft } from '~~/server/lib/save-draft'
@@ -130,13 +130,7 @@ export default defineEventHandler(async (event): Promise<ImportResponse> => {
     }
   }
 
-  const [draft] = await db
-    .select()
-    .from(configVersion)
-    .where(and(eq(configVersion.projectId, projectId), eq(configVersion.status, 'draft')))
-    .orderBy(desc(configVersion.createdAt))
-    .limit(1)
-  const current = (draft?.tokensJson ?? {}) as Tokens
+  const current = await currentTokens(projectId)
 
   // 🔴 A FOREIGN DOCUMENT MAY NOT PRODUCE A 500. importTokens is bounded
   // (depth, node count) and reports rather than throws, but this is the trust
@@ -156,7 +150,7 @@ export default defineEventHandler(async (event): Promise<ImportResponse> => {
     })
   }
 
-  // I4: slots in the file replace the draft's values; slots outside it are
+  // I4: slots in the file replace the current values; slots outside it are
   // untouched. The merge is per group, because a file that carries only colours
   // must not erase the spacing scale.
   const merged = mergeTokens(current, result.tokens)
@@ -183,6 +177,28 @@ export default defineEventHandler(async (event): Promise<ImportResponse> => {
   const row = await saveDraft(event, access, projectId, validated.data, { source: 'dtcg-import' })
   return { report: result.report, tokens: validated.data, version: row.version, saved: true }
 })
+
+/**
+ * What the editor shows: the draft, or else the active version. Without the
+ * second step, importing a colour file into a published brand made a draft that
+ * had lost its logo and fonts.
+ */
+async function currentTokens(projectId: string): Promise<Tokens> {
+  const [draft] = await db
+    .select()
+    .from(configVersion)
+    .where(and(eq(configVersion.projectId, projectId), eq(configVersion.status, 'draft')))
+    .orderBy(desc(configVersion.createdAt))
+    .limit(1)
+  if (draft) return draft.tokensJson as Tokens
+
+  const [active] = await db
+    .select({ tokensJson: configVersion.tokensJson })
+    .from(activeVersion)
+    .innerJoin(configVersion, eq(configVersion.id, activeVersion.configVersionId))
+    .where(eq(activeVersion.projectId, projectId))
+  return (active?.tokensJson ?? {}) as Tokens
+}
 
 /** Group-wise merge: a group the file did not carry is left exactly as it was. */
 export function mergeTokens(current: Tokens, incoming: StudioTokens): Tokens {

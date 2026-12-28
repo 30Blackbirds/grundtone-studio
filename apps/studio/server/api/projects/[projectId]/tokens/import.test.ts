@@ -50,6 +50,7 @@ const dbMock = {
           }
           return { orderBy: () => ({ limit: () => Promise.resolve(drafts.slice(0, 1)) }) }
         },
+        innerJoin: () => ({ where: () => Promise.resolve([]) }),
       }),
     }
   },
@@ -67,7 +68,10 @@ const dbMock = {
   }),
 }
 vi.mock('~~/server/db', () => ({ db: dbMock }))
-vi.mock('~~/server/db/schema', () => ({ configVersion: { _: { name: 'config_version' } } }))
+vi.mock('~~/server/db/schema', () => ({
+  configVersion: { _: { name: 'config_version' } },
+  activeVersion: { _: { name: 'active_version' } },
+}))
 
 const auditEvents: Array<Record<string, unknown>> = []
 vi.mock('~~/server/lib/audit', () => ({
