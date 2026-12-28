@@ -1,11 +1,13 @@
 <script setup lang="ts">
-  import { signIn } from '~~/lib/auth-client'
+  import { authClient, signIn } from '~~/lib/auth-client'
   import { solveAltchaChallenge } from '~~/composables/useAltcha'
+  import { ownAccountError } from '~~/lib/own-account-errors'
 
   definePageMeta({ layout: 'auth' })
 
   const { t } = useI18n()
   const authMode = useAuthMode()
+  const emailLinks = useEmailLinks()
   const route = useRoute()
   const email = ref('')
   const password = ref('')
@@ -20,7 +22,8 @@
 
   // ── Magic-link (task #13, the R9 prototype's "eller"-path) ────────────────
   // Shares the email field with the password form. The auth service's
-  // magic-link plugin is live (POST sign-in/magic-link, 5 min expiry). The
+  // magic-link plugin is live (POST sign-in/magic-link, 5 min expiry; Studio's
+  // own accounts: 10, server/lib/own-accounts/links.ts). The
   // captcha header is sent defensively: the path isn't in ALTCHA's guard set
   // today, but if [auth] adds it (flagged), studio already complies.
   const magicPending = ref(false)
@@ -35,7 +38,7 @@
     }
     magicPending.value = true
     try {
-      const captchaToken = await solveAltchaChallenge()
+      const captchaToken = authMode.value === 'local' ? '' : await solveAltchaChallenge()
       const headers: Record<string, string> = {}
       if (captchaToken) headers['x-captcha-response'] = captchaToken
 
@@ -45,7 +48,10 @@
         fetchOptions: { headers },
       })
       if (res.error) {
-        magicError.value = res.error.message ?? t('auth.login.magicLink.error')
+        const own = ownAccountError(res.error)
+        magicError.value = own
+          ? t(`auth.login.errors.${own}`)
+          : (res.error.message ?? t('auth.login.magicLink.error'))
         return
       }
       magicSent.value = true
@@ -55,15 +61,6 @@
       magicPending.value = false
     }
   }
-
-  // Codes Studio itself answers with (server/lib/own-accounts/sign-in.ts).
-  const OWN_ERRORS = [
-    'invalid_credentials',
-    'email_unverified',
-    'account_disabled',
-    'too_many_attempts',
-    'unavailable',
-  ]
 
   async function submit() {
     pending.value = true
@@ -79,13 +76,24 @@
         fetchOptions: { headers },
       })
       if (res.error) {
-        const { code, data } = res.error as { code?: string; data?: { code?: string } }
-        if (data?.code && OWN_ERRORS.includes(data.code)) {
-          error.value = t(`auth.login.errors.${data.code}`)
+        const own = ownAccountError(res.error)
+        const unconfirmed =
+          own === 'email_unverified' ||
+          (res.error as { code?: string }).code === 'EMAIL_NOT_VERIFIED'
+        if (unconfirmed && emailLinks.value) {
+          // The next page says that a link was sent. The auth service sends one
+          // by itself; for an own account it is asked for here.
+          if (own) {
+            await authClient.sendVerificationEmail({
+              email: email.value,
+              callbackURL: redirect.value,
+            })
+          }
+          await navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`)
           return
         }
-        if (code === 'EMAIL_NOT_VERIFIED') {
-          await navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`)
+        if (own) {
+          error.value = t(`auth.login.errors.${own}`)
           return
         }
         error.value = res.error.message ?? t('auth.login.error')
@@ -137,8 +145,7 @@
         <GTButton type="submit" :loading="pending" block>{{ t('auth.login.submit') }}</GTButton>
       </form>
 
-      <!-- Links by e-mail and sign-up are not part of Studio's own accounts yet. -->
-      <template v-if="authMode !== 'local'">
+      <template v-if="emailLinks">
         <!-- "eller"-separator + magic-link — the R9 prototype's secondary path. -->
         <div class="auth-separator text-tertiary text-sm" aria-hidden="true">
           {{ t('auth.login.or') }}
@@ -148,7 +155,11 @@
           variant="success"
           :heading="t('auth.login.magicLink.sentHeading')"
         >
-          {{ t('auth.login.magicLink.sentBody', { email }) }}
+          {{
+            t(`auth.login.magicLink.${authMode === 'local' ? 'sentBodyOwn' : 'sentBody'}`, {
+              email,
+            })
+          }}
         </GTAlert>
         <template v-else>
           <GTAlert v-if="magicError" variant="error" :heading="magicError" />
@@ -156,19 +167,20 @@
             {{ t('auth.login.magicLink.send') }}
           </GTButton>
         </template>
-
-        <!-- Secondary paths gathered under the form, centred ([designer] 2026-09-17):
-           login link above, then forgot password, then sign up. -->
-        <div class="flex flex-col items-center gap-2 mt-4 text-sm">
-          <NuxtLink to="/forgot-password" class="auth-card__standalone-link">
-            {{ t('auth.login.forgotPassword') }}
-          </NuxtLink>
-          <p class="m-0 text-tertiary">
-            {{ t('auth.login.noAccount') }}
-            <NuxtLink to="/signup">{{ t('auth.login.createAccount') }}</NuxtLink>
-          </p>
-        </div>
       </template>
+
+      <!-- Secondary paths gathered under the form, centred ([designer] 2026-09-17):
+           login link above, then forgot password, then sign up. -->
+      <div class="flex flex-col items-center gap-2 mt-4 text-sm">
+        <NuxtLink to="/forgot-password" class="auth-card__standalone-link">
+          {{ t('auth.login.forgotPassword') }}
+        </NuxtLink>
+        <!-- Sign-up is not part of Studio's own accounts yet. -->
+        <p v-if="authMode !== 'local'" class="m-0 text-tertiary">
+          {{ t('auth.login.noAccount') }}
+          <NuxtLink to="/signup">{{ t('auth.login.createAccount') }}</NuxtLink>
+        </p>
+      </div>
     </template>
   </AuthCard>
 </template>

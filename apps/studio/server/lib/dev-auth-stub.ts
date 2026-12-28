@@ -128,6 +128,7 @@ export const NEVER_STUB_AUTH_PATHS: readonly string[] = [
   // Session and credentials.
   'sign-out',
   'sign-in/magic-link',
+  'sign-in/link',
   'sign-in/email',
   'sign-up/email',
   'change-email',
@@ -136,6 +137,7 @@ export const NEVER_STUB_AUTH_PATHS: readonly string[] = [
   'reset-password',
   'delete-user',
   'send-verification-email',
+  'verify-email',
   // Rights and invitations.
   'organization/invite-member',
   'organization/cancel-invitation',

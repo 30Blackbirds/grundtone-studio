@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nuxt'
+import { scrubLinks } from './lib/scrub-links'
 
 // Browser-side Sentry init. Reads from public runtime config so deploys can
 // override per environment without rebuilding. tracesSampleRate is 100% in
@@ -17,4 +18,7 @@ Sentry.init({
   // who needs the session-level debugging and we've reviewed the GDPR
   // implications of capturing DOM state.
   integrations: [],
+  // The address of a page can hold a one-time link or somebody's e-mail.
+  beforeSend: (event) => scrubLinks(event),
+  beforeSendSpan: (span) => scrubLinks(span),
 })

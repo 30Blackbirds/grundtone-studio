@@ -27,6 +27,17 @@ function buildTransporter(): Transporter | null {
   })
 }
 
+/** Whether this deployment can send e-mail at all. */
+export function mailConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.SMTP_HOST)
+}
+
+/** Why sending failed, in a form without the address. */
+export function mailErrorCode(err: unknown): string {
+  const { code, responseCode } = (err ?? {}) as { code?: string; responseCode?: number }
+  return [code, responseCode].filter(Boolean).join(' ') || 'unknown error'
+}
+
 let transporter: Transporter | null | undefined
 const from = process.env.EMAIL_FROM ?? 'Grundtone Studio <no-reply@localhost>'
 
@@ -52,7 +63,14 @@ export const email: EmailService = {
         const t = transporter!
         return t.sendMail({ from, to, subject, text, html })
       },
-      { attempts: 3, initialDelayMs: 100, factor: 2, label: `email:${to}` },
+      {
+        attempts: 3,
+        initialDelayMs: 100,
+        factor: 2,
+        label: 'email',
+        // A mail server's own message often names the address.
+        describe: mailErrorCode,
+      },
     )
   },
 }

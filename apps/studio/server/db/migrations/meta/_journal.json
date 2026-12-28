@@ -155,6 +155,13 @@
       "when": 1798450845312,
       "tag": "0021_own_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798489939264,
+      "tag": "0022_own_account_links",
+      "breakpoints": true
     }
   ]
 }

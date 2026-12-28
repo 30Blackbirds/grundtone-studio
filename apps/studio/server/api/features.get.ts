@@ -1,4 +1,5 @@
 import { authMode } from '~~/server/lib/oidc/config'
+import { mailConfigured } from '~~/server/lib/email'
 import { featureEnabled } from '~~/server/lib/features'
 
 // Which optional surfaces this deployment has, so the UI hides what the server
@@ -10,11 +11,16 @@ defineRouteMeta({
   openAPI: {
     summary: 'Which optional features this deployment has enabled.',
     description:
-      'Public and cheap: no auth, no DB. `billing` is true only when a layer registered a billing surface and switched it on; `authMode` is `better-auth`, `oidc` or `local`. The UI uses them to hide what this deployment does not have.',
+      'Public and cheap: no auth, no DB. `billing` is true only when a layer registered a billing surface and switched it on; `authMode` is `better-auth`, `oidc` or `local`; `emailLinks` is true when people can sign in or choose a new password by e-mail. The UI uses them to hide what this deployment does not have.',
     tags: ['System'],
   },
 })
 
 export default defineEventHandler(() => {
-  return { billing: featureEnabled('billing'), authMode: authMode() }
+  const mode = authMode()
+  return {
+    billing: featureEnabled('billing'),
+    authMode: mode,
+    emailLinks: mode !== 'local' || mailConfigured(),
+  }
 })

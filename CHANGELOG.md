@@ -14,8 +14,13 @@ user-facing change rather than a single release tag. The companion SDK
 - **Own accounts, first part (not ready for use).** With `AUTH_MODE=local` people sign in and out
   with an e-mail address and a password that Studio keeps itself, with no other service. Accounts
   cannot be created yet. The mode is off unless chosen; `oidc` and `better-auth` are unchanged.
+- **Own accounts, links by e-mail (not ready for use).** With `AUTH_MODE=local` people can confirm
+  their address, choose a new password and sign in with a link. Each link works once. A new password
+  ends every session. Without a mail server the operator makes the link with `account:link`. Adds
+  the table `local_link`.
 - **Less data to Sentry.** When Sentry is on, the server no longer sends request and response
-  bodies, local variables or the values in database queries.
+  bodies, local variables or the values in database queries, and the browser removes link tokens and
+  e-mail addresses from page addresses.
 - **Five-tier organization roles** — `billing → member → admin → manager → owner` following the
   Sentry model. Owner is granted automatically to whoever creates the org. Dedicated member-detail
   page at `/orgs/[slug]/members/[memberId]` with role radio list, hierarchical assignment guard, and

@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { db } from '../../db'
 import { localAccount, localUser } from '../../db/schema'
-import { readOwnAccountsConfig } from './config'
+import { MIN_PASSWORD_LENGTH, readOwnAccountsConfig } from './config'
 
 // The Better Auth library, running inside Studio. It checks passwords and says
 // who the person is; Studio opens the session (oidc/sessions.ts).
@@ -32,7 +32,7 @@ function create() {
       enabled: true,
       disableSignUp: true,
       requireEmailVerification: true,
-      minPasswordLength: 12,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
       maxPasswordLength: 128,
     },
     // Studio limits tries itself (sign-in.ts): the library's limit covers only

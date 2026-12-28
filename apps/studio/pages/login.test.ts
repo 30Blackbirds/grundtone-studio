@@ -11,7 +11,9 @@ import Login from './login.vue'
 // sent-state, and refuse to fire without an email.
 const magicLinkMock = vi.fn(async (_args: unknown) => ({ error: null }))
 const emailMock = vi.fn(async (_args: unknown): Promise<{ error: unknown }> => ({ error: null }))
+const sendLinkMock = vi.fn(async (_args: unknown) => ({ error: null }))
 vi.mock('~~/lib/auth-client', () => ({
+  authClient: { sendVerificationEmail: (args: unknown) => sendLinkMock(args) },
   signIn: {
     email: (args: unknown) => emailMock(args),
     magicLink: (args: unknown) => magicLinkMock(args),
@@ -24,6 +26,7 @@ vi.mock('~~/composables/useAltcha', () => ({
 vi.stubGlobal('useRoute', () => ({ query: {} }))
 vi.stubGlobal('navigateTo', vi.fn())
 vi.stubGlobal('useAuthMode', () => ref('better-auth'))
+vi.stubGlobal('useEmailLinks', () => ref(true))
 vi.stubGlobal('definePageMeta', vi.fn())
 vi.stubGlobal('useI18n', () => ({
   t: (key: string, params?: Record<string, unknown>) =>
@@ -122,20 +125,53 @@ describe('login in oidc mode', () => {
   })
 })
 
-// Studio's own accounts: the password form alone, until links by e-mail exist.
+// Studio's own accounts: links by e-mail when there is a mail server, no sign-up yet.
 describe('login in local mode', () => {
   beforeEach(() => {
     emailMock.mockReset()
     vi.stubGlobal('navigateTo', vi.fn())
     vi.stubGlobal('useAuthMode', () => ref('local'))
   })
-  afterEach(() => vi.stubGlobal('useAuthMode', () => ref('better-auth')))
+  afterEach(() => {
+    vi.stubGlobal('useAuthMode', () => ref('better-auth'))
+    vi.stubGlobal('useEmailLinks', () => ref(true))
+  })
 
-  it('offers the password form and nothing that does not work yet', () => {
+  it('offers the password form, a link by e-mail and a new password, but no sign-up', () => {
     const w = mount(Login, { global })
     expect(w.find('form').exists()).toBe(true)
-    for (const key of ['magicLink.send', 'forgotPassword', 'createAccount', 'auth.oidc'])
-      expect(w.text()).not.toContain(key)
+    for (const key of ['magicLink.send', 'forgotPassword']) expect(w.text()).toContain(key)
+    for (const key of ['createAccount', 'auth.oidc']) expect(w.text()).not.toContain(key)
+  })
+
+  it('offers no link by e-mail without a mail server', () => {
+    vi.stubGlobal('useEmailLinks', () => ref(false))
+    const w = mount(Login, { global })
+    expect(w.text()).not.toContain('magicLink.send')
+    expect(w.text()).toContain('forgotPassword')
+  })
+
+  it('says how long a link from Studio itself lasts, and asks for no puzzle', async () => {
+    const w = mount(Login, { global })
+    await w.find('[data-test="GTInput"]').setValue('joan@example.com')
+    await magicButton(w).trigger('click')
+    await flushPromises()
+    expect(magicLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({ fetchOptions: { headers: {} } }),
+    )
+    expect(w.text()).toContain('magicLink.sentBodyOwn')
+  })
+
+  it('sends someone with an unconfirmed address a new link, and says so', async () => {
+    emailMock.mockResolvedValue({ error: { data: { code: 'email_unverified' } } })
+    const w = mount(Login, { global })
+    await w.find('[data-test="GTInput"]').setValue('joan@example.com')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(sendLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'joan@example.com' }),
+    )
+    expect(navigateTo).toHaveBeenCalledWith('/verify-email?email=joan%40example.com')
   })
 
   it('goes on after a good password', async () => {
@@ -152,6 +188,7 @@ describe('login in local mode', () => {
     'too_many_attempts',
     'unavailable',
   ])("explains %s in the reader's language, and stays", async (code) => {
+    vi.stubGlobal('useEmailLinks', () => ref(false))
     emailMock.mockResolvedValue({ error: { message: 'English from the server', data: { code } } })
     const w = mount(Login, { global })
     await w.find('form').trigger('submit')

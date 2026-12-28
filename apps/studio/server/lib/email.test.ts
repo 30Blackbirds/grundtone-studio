@@ -110,11 +110,13 @@ describe('email.send through real nodemailer', () => {
     await closed.close()
     vi.stubEnv('SMTP_HOST', '127.0.0.1')
     vi.stubEnv('SMTP_PORT', String(port))
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const email = await loadEmail()
 
     await expect(
       email.send({ to: 'recipient@example.test', subject: 'Unreachable', text: 'body' }),
     ).rejects.toThrow(/ECONNREFUSED|connect/i)
+    expect(warn).toHaveBeenCalled()
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('recipient@example.test')
   })
 })

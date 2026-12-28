@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { authClient } from '~~/lib/auth-client'
+  import { ownAccountError } from '~~/lib/own-account-errors'
 
   definePageMeta({ layout: 'auth' })
 
@@ -26,7 +27,10 @@
     })
     resending.value = false
     if (res.error) {
-      resendError.value = res.error.message ?? t('verifyEmail.resendError')
+      const own = ownAccountError(res.error)
+      resendError.value = own
+        ? t(`auth.login.errors.${own}`)
+        : (res.error.message ?? t('verifyEmail.resendError'))
       return
     }
     resent.value = true

@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { IncomingMessage, ServerResponse } from 'node:http'
-import { Socket } from 'node:net'
 import { eq, inArray } from 'drizzle-orm'
-import { createError, createEvent, type H3Event } from 'h3'
+import { createError } from 'h3'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { insertOwnAccount } from '~~/tests/helpers/own-account'
+import {
+  randomAddress,
+  send,
+  stubOwnAccountsEnv,
+  type Sent,
+} from '~~/tests/helpers/own-accounts-route'
 
 // Sign in and out in AUTH_MODE=local, against a REAL Postgres: the real route,
 // the real Better Auth library and the real auth middleware. No other service
@@ -14,61 +18,14 @@ if (!DATABASE_URL && process.env.CI) {
   throw new Error('DATABASE_URL is not visible to the test process in CI')
 }
 
-type Handler = (event: H3Event) => Promise<unknown>
-const ORIGIN = 'https://studio.example.com'
 const PASSWORD = 'i-love-rock-n-roll'
-const COOKIE = '__Host-studio_account_session'
 
 let db: typeof import('~~/server/db').db
 let schema: typeof import('~~/server/db/schema')
 let sessions: typeof import('../oidc/sessions')
-let middleware: Handler
-let authRoute: Handler
 const userIds: string[] = []
 const outgoing = vi.fn(() => Promise.reject(new Error('no other service may be called')))
 
-interface Sent {
-  body?: unknown
-  cookie?: string
-  headers?: Record<string, string>
-  address?: string
-}
-
-async function send(method: string, path: string, sent: Sent = {}) {
-  const socket = new Socket()
-  Object.defineProperty(socket, 'remoteAddress', { value: sent.address ?? randomAddress() })
-  const req = new IncomingMessage(socket)
-  req.method = method
-  req.url = `/api/auth/${path}`
-  req.headers = {
-    host: 'studio.example.com',
-    origin: ORIGIN,
-    'content-type': 'application/json',
-    ...(sent.cookie ? { cookie: `${COOKIE}=${sent.cookie}` } : {}),
-    ...sent.headers,
-  }
-  Object.assign(req, { body: sent.body })
-  const res = new ServerResponse(req)
-  const event = createEvent(req, res)
-  await middleware(event)
-  const out = await authRoute(event).then(
-    (body) => ({ status: 200, code: undefined as string | undefined, body }),
-    (e: { statusCode?: number; data?: { code?: string } }) => ({
-      status: e.statusCode ?? 500,
-      code: e.data?.code,
-      body: undefined as unknown,
-    }),
-  )
-  const setCookie = [res.getHeader('set-cookie') ?? []].flat().map(String)
-  const token = setCookie
-    .map((c) => new RegExp(`^${COOKIE}=([^;]+)`).exec(c)?.[1])
-    .find((v): v is string => Boolean(v))
-  return { ...out, setCookie, token, retryAfter: res.getHeader('retry-after'), event }
-}
-
-let n = 0
-/** A public address no other test has used, so the limits do not mix. */
-const randomAddress = () => `203.0.${Math.floor(++n / 250)}.${(n % 250) + 1}`
 const signIn = (email: string, password: string, sent: Sent = {}) =>
   send('POST', 'sign-in/email', { body: { email, password }, ...sent })
 
@@ -93,17 +50,9 @@ describe.skipIf(!DATABASE_URL)('own accounts: sign in and out (real Postgres)', 
     ;({ db } = await import('~~/server/db'))
     schema = await import('~~/server/db/schema')
     sessions = await import('../oidc/sessions')
-    middleware = (await import('~~/server/middleware/auth')).default as unknown as Handler
-    authRoute = (await import('~~/server/api/auth/[...]')).default as unknown as Handler
   })
   beforeEach(() => {
-    vi.stubEnv('AUTH_MODE', 'local')
-    vi.stubEnv('AUTHORIZER', 'local')
-    vi.stubEnv('AUTH_SECRET', 'test-only-'.repeat(5))
-    vi.stubEnv('NUXT_PUBLIC_APP_URL', ORIGIN)
-    vi.stubEnv('AUTH_ISSUER', '')
-    vi.stubEnv('AUTH_INTERNAL_URL', '')
-    vi.stubEnv('OIDC_ISSUER', '')
+    stubOwnAccountsEnv()
   })
   afterEach(() => {
     vi.unstubAllEnvs()
@@ -265,12 +214,12 @@ describe.skipIf(!DATABASE_URL)('own accounts: sign in and out (real Postgres)', 
     const broken = new Error(`Failed query: select … params: ${p.email}`, {
       cause: { code: '57P01' },
     })
-    const update = vi.spyOn(db, 'update').mockImplementation(() => {
+    const failing = vi.spyOn(db, 'transaction').mockImplementation(() => {
       throw broken
     })
     const res = await signIn(p.email, PASSWORD)
     const logged = JSON.stringify(log.mock.calls)
-    update.mockRestore()
+    failing.mockRestore()
     log.mockRestore()
     expect(res).toMatchObject({ status: 503, code: 'unavailable', token: undefined })
     expect(logged).toContain('57P01')
@@ -278,7 +227,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: sign in and out (real Postgres)', 
   })
 
   it('paths that are not built yet are refused, never sent on', async () => {
-    for (const path of ['sign-up/email', 'sign-in/magic-link', 'request-password-reset'])
+    for (const path of ['sign-up/email', 'change-email', 'delete-user'])
       expect((await send('POST', path, { body: {} })).status).toBe(501)
   })
 })
