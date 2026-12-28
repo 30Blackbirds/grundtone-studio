@@ -288,6 +288,10 @@ organisation cannot be disabled: make someone else owner first. `enable` with th
 them back in; they sign in anew to get their roles back. Each change is recorded in the audit log of
 every organisation the user belongs to.
 
+API keys belong to the project or organisation, not to the person who made them, so they keep
+working when that person is removed or disabled. If the person may have kept a copy, revoke those
+keys too.
+
 **Roles from the IdP (optional, off by default).** Set both `OIDC_ROLE_CLAIM` (for example `groups`)
 and `OIDC_ROLE_MAP`, a comma-separated list of `value=org-slug:role`:
 
@@ -355,7 +359,12 @@ organisation role gives: owner and manager give `admin`, admin and member give `
 gives nothing.
 
 **Machine keys** (`sk_…`) belong to one project and are at most `editor`. They never hold an
-organisation role and cannot raise their own rights.
+organisation role and cannot raise their own rights. With `AUTHORIZER=local` Studio checks them
+itself, on every request, so a revoked key stops working at once and no other service is involved.
+Every key has its own limit of requests per minute, and is answered with 429 above it. With
+`AUTHORIZER=pdp` Studio exchanges the key for a short-lived token at the auth service, which needs
+`AUTH_INTERNAL_URL` (or `AUTH_ISSUER`) and `MACHINE_TOKEN_SERVICE_SECRET`; without them every
+machine key is answered with 401.
 
 Unknown role values grant nothing, and a database error is answered with 503, never with access.
 

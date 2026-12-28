@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { createError, defineEventHandler, setHeader } from 'h3'
+import { requirePerson } from '~~/server/lib/require-person'
 import { db } from '~~/server/db'
 import {
   activeVersion,
@@ -67,10 +68,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-  const actor = event.context.auth
-  if (!actor?.sub) {
-    throw createError({ statusCode: 401, statusMessage: 'Authentication required' })
-  }
+  const actor = requirePerson(event)
 
   const rateLimitKey = `account-export:${actor.sub}`
   const limit = exportLimiter.check(rateLimitKey, 1)

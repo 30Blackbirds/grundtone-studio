@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { and, count, eq, gt, isNull } from 'drizzle-orm'
 import type { Db } from '../db'
 import {
+  apiKey,
   appUser,
   auditLog,
   orgInvitation,
@@ -198,6 +199,11 @@ export async function deleteOrganization(db: Db, actor: Actor, orgId: string): P
       .from(project)
       .where(eq(project.organizationId, orgId))
     if (n > 0) throw new LocalOrgError('org_not_empty')
+    // Nobody holds a role here afterwards, so nobody could revoke them later.
+    await tx
+      .update(apiKey)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(apiKey.organizationId, orgId), isNull(apiKey.revokedAt)))
     await tx.delete(orgMember).where(eq(orgMember.organizationId, orgId))
     await tx.delete(organization).where(eq(organization.id, orgId))
     await tx.insert(auditLog).values(

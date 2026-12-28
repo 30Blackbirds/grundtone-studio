@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import type { Db } from '../db'
 import { appUser, organization } from '../db/schema'
 import { email as mailer } from './email'
+import { requirePerson } from './require-person'
 import { localeFromEvent, orgInviteEmail } from './email-templates'
 import * as store from './local-orgs'
 import { LocalOrgError } from './local-orgs'
@@ -47,8 +48,7 @@ export function toHttp(err: unknown): never {
 }
 
 function actorOf(event: H3Event): store.Actor {
-  const a = event.context.auth
-  if (!a) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  const a = requirePerson(event)
   return { id: a.sub, email: a.email ?? null }
 }
 
