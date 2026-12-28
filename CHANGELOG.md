@@ -36,3 +36,6 @@ user-facing change rather than a single release tag. The companion SDK
   rank. Owners are the only ones who can manage other owners.
 - Migration `0003_sentry_style_org_roles.sql` renames existing org `admin` members to `manager` so
   their "admin on every project" semantics survive the five-tier rollout.
+- **One rule for both kinds of invitation.** With `AUTH_MODE=oidc`, project invitations now ask for
+  an e-mail address the identity provider has confirmed, like organisation invitations do.
+  `OIDC_REQUIRE_EMAIL_VERIFIED=false` turns it off for both.
