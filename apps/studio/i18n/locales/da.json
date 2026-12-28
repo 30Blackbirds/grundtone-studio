@@ -205,6 +205,13 @@
         "sentBody": "Vi har sendt et login-link til {email}. Det udløber om 5 minutter.",
         "emailRequired": "Udfyld din email først, så sender vi linket dertil.",
         "error": "Kunne ikke sende login-link"
+      },
+      "errors": {
+        "invalid_credentials": "Forkert email eller adgangskode.",
+        "email_unverified": "Din email er ikke bekræftet endnu. Kontakt den, der driver dette Studio.",
+        "account_disabled": "Kontoen er lukket. Kontakt den, der driver dette Studio.",
+        "too_many_attempts": "For mange forsøg. Vent 15 minutter, og prøv igen.",
+        "unavailable": "Login virker ikke lige nu. Prøv igen om lidt."
       }
     },
     "signup": {
@@ -915,7 +922,8 @@
       "soleOwner": "Du er eneste ejer af {org}",
       "error": "Kunne ikke slette konto"
     },
-    "idpManaged": "Dit navn, din e-mailadresse og din adgangskode administreres hos din identitetsudbyder."
+    "idpManaged": "Dit navn, din e-mailadresse og din adgangskode administreres hos din identitetsudbyder.",
+    "ownAccounts": "Navn, email og adgangskode kan ikke ændres her endnu."
   },
   "orgSettings": {
     "title": "Organisationsindstillinger",

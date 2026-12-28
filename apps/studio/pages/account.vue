@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ownsIdentity } from '~~/lib/account-identity'
   import { useSession } from '~~/lib/auth-client'
 
   definePageMeta({ layout: 'app' })
@@ -6,13 +7,13 @@
   const session = useSession()
   const { t } = useI18n()
   const authMode = useAuthMode()
-  const isOidc = computed(() => authMode.value === 'oidc')
-
   // Name, e-mail, password and account deletion belong to the identity provider
-  // in oidc mode, so those parts are not offered here.
+  // in oidc mode, and cannot be changed yet with Studio's own accounts, so those
+  // parts are not offered here.
+  const readOnly = computed(() => ownsIdentity(authMode.value))
   const tabs = computed(() => [
     { id: 'profile', label: t('account.tabs.profile') },
-    ...(isOidc.value ? [] : [{ id: 'security', label: t('account.tabs.security') }]),
+    ...(readOnly.value ? [] : [{ id: 'security', label: t('account.tabs.security') }]),
     { id: 'organizations', label: t('account.tabs.organizations') },
     { id: 'privacy', label: t('account.tabs.privacy') },
   ])
@@ -32,7 +33,9 @@
     <GTTabs :tabs="tabs">
       <GTTabPanel id="profile">
         <GTCard :title="t('account.tabs.profile')">
-          <p v-if="isOidc" class="m-0 text-tertiary">{{ t('account.idpManaged') }}</p>
+          <p v-if="readOnly" class="m-0 text-tertiary">
+            {{ t(authMode === 'local' ? 'account.ownAccounts' : 'account.idpManaged') }}
+          </p>
           <template v-else>
             <AccountProfileForm />
             <hr class="my-6" />
@@ -41,7 +44,7 @@
         </GTCard>
       </GTTabPanel>
 
-      <GTTabPanel v-if="!isOidc" id="security">
+      <GTTabPanel v-if="!readOnly" id="security">
         <GTCard :title="t('account.tabs.security')">
           <AccountPasswordForm />
         </GTCard>
@@ -57,7 +60,7 @@
         <GTCard :title="t('account.privacy.export')" class="mb-6">
           <AccountDataExport />
         </GTCard>
-        <AccountDeleteSection v-if="!isOidc" />
+        <AccountDeleteSection v-if="!readOnly" />
       </GTTabPanel>
     </GTTabs>
   </section>

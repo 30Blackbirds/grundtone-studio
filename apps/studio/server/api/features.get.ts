@@ -10,7 +10,7 @@ defineRouteMeta({
   openAPI: {
     summary: 'Which optional features this deployment has enabled.',
     description:
-      'Public and cheap: no auth, no DB. `billing` is true only when a layer registered a billing surface and switched it on; `authMode` is `better-auth` or `oidc`. The UI uses them to hide what this deployment does not have.',
+      'Public and cheap: no auth, no DB. `billing` is true only when a layer registered a billing surface and switched it on; `authMode` is `better-auth`, `oidc` or `local`. The UI uses them to hide what this deployment does not have.',
     tags: ['System'],
   },
 })

@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { getRequestHeader } from 'h3'
-import { authMode } from './oidc/config'
+import { ownsIdentity } from './oidc/config'
 import { DEV_BYPASS_ORG, DEV_BYPASS_USER, devAuthBypassEnabled } from './dev-auth-bypass'
 import { notifyOrgServed } from './org-hooks'
 
@@ -59,7 +59,7 @@ async function fetchFullOrg(
     return asked === stub.slug || asked === stub.id ? stub : null
   }
 
-  if (authMode() === 'oidc') return localFullOrg(event, query)
+  if (ownsIdentity()) return localFullOrg(event, query)
 
   const cookie = getRequestHeader(event, 'cookie')
   if (!cookie) return null
@@ -115,7 +115,7 @@ export async function listCallerOrgs(event: H3Event): Promise<OrgListItem[]> {
   const stub = bypassOrg(event)
   if (stub) return [{ id: stub.id, name: stub.name, slug: stub.slug }]
 
-  if (authMode() === 'oidc') return localOrgList(event)
+  if (ownsIdentity()) return localOrgList(event)
 
   const cookie = getRequestHeader(event, 'cookie')
   if (!cookie) return []

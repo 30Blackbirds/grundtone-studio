@@ -56,11 +56,20 @@
     }
   }
 
+  // Codes Studio itself answers with (server/lib/own-accounts/sign-in.ts).
+  const OWN_ERRORS = [
+    'invalid_credentials',
+    'email_unverified',
+    'account_disabled',
+    'too_many_attempts',
+    'unavailable',
+  ]
+
   async function submit() {
     pending.value = true
     error.value = null
     try {
-      const captchaToken = await solveAltchaChallenge()
+      const captchaToken = authMode.value === 'local' ? '' : await solveAltchaChallenge()
       const headers: Record<string, string> = {}
       if (captchaToken) headers['x-captcha-response'] = captchaToken
 
@@ -70,7 +79,11 @@
         fetchOptions: { headers },
       })
       if (res.error) {
-        const code = (res.error as { code?: string }).code
+        const { code, data } = res.error as { code?: string; data?: { code?: string } }
+        if (data?.code && OWN_ERRORS.includes(data.code)) {
+          error.value = t(`auth.login.errors.${data.code}`)
+          return
+        }
         if (code === 'EMAIL_NOT_VERIFIED') {
           await navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`)
           return
@@ -124,31 +137,38 @@
         <GTButton type="submit" :loading="pending" block>{{ t('auth.login.submit') }}</GTButton>
       </form>
 
-      <!-- "eller"-separator + magic-link — the R9 prototype's secondary path. -->
-      <div class="auth-separator text-tertiary text-sm" aria-hidden="true">
-        {{ t('auth.login.or') }}
-      </div>
-      <GTAlert v-if="magicSent" variant="success" :heading="t('auth.login.magicLink.sentHeading')">
-        {{ t('auth.login.magicLink.sentBody', { email }) }}
-      </GTAlert>
-      <template v-else>
-        <GTAlert v-if="magicError" variant="error" :heading="magicError" />
-        <GTButton variant="outlined" block :loading="magicPending" @click="sendMagicLink">
-          {{ t('auth.login.magicLink.send') }}
-        </GTButton>
-      </template>
+      <!-- Links by e-mail and sign-up are not part of Studio's own accounts yet. -->
+      <template v-if="authMode !== 'local'">
+        <!-- "eller"-separator + magic-link — the R9 prototype's secondary path. -->
+        <div class="auth-separator text-tertiary text-sm" aria-hidden="true">
+          {{ t('auth.login.or') }}
+        </div>
+        <GTAlert
+          v-if="magicSent"
+          variant="success"
+          :heading="t('auth.login.magicLink.sentHeading')"
+        >
+          {{ t('auth.login.magicLink.sentBody', { email }) }}
+        </GTAlert>
+        <template v-else>
+          <GTAlert v-if="magicError" variant="error" :heading="magicError" />
+          <GTButton variant="outlined" block :loading="magicPending" @click="sendMagicLink">
+            {{ t('auth.login.magicLink.send') }}
+          </GTButton>
+        </template>
 
-      <!-- Secondary paths gathered under the form, centred ([designer] 2026-09-17):
-         login link above, then forgot password, then sign up. -->
-      <div class="flex flex-col items-center gap-2 mt-4 text-sm">
-        <NuxtLink to="/forgot-password" class="auth-card__standalone-link">
-          {{ t('auth.login.forgotPassword') }}
-        </NuxtLink>
-        <p class="m-0 text-tertiary">
-          {{ t('auth.login.noAccount') }}
-          <NuxtLink to="/signup">{{ t('auth.login.createAccount') }}</NuxtLink>
-        </p>
-      </div>
+        <!-- Secondary paths gathered under the form, centred ([designer] 2026-09-17):
+           login link above, then forgot password, then sign up. -->
+        <div class="flex flex-col items-center gap-2 mt-4 text-sm">
+          <NuxtLink to="/forgot-password" class="auth-card__standalone-link">
+            {{ t('auth.login.forgotPassword') }}
+          </NuxtLink>
+          <p class="m-0 text-tertiary">
+            {{ t('auth.login.noAccount') }}
+            <NuxtLink to="/signup">{{ t('auth.login.createAccount') }}</NuxtLink>
+          </p>
+        </div>
+      </template>
     </template>
   </AuthCard>
 </template>

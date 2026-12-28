@@ -1,13 +1,14 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'h3'
 import type { AuthActor } from '../middleware/auth'
-import { authMode, readOidcConfig } from './oidc/config'
+import { ownsIdentity } from './oidc/config'
+import { readSessionConfig } from './session-config'
 
 /**
  * Refuse everyone but the person an invitation was sent to. Holding the link is
  * not enough: the signed-in address must be the invited one.
  *
- * In oidc mode the identity provider must also have confirmed that address
+ * When Studio owns the accounts, the identity provider must also have confirmed that address
  * (unless OIDC_REQUIRE_EMAIL_VERIFIED is off), the same rule as for organisation
  * invitations. In better-auth mode the auth service owns that question.
  */
@@ -15,12 +16,12 @@ export async function assertInvitee(actor: AuthActor, invitedEmail: string): Pro
   if (actor.email?.toLowerCase() !== invitedEmail.toLowerCase()) {
     throw createError({ statusCode: 403, statusMessage: 'Invitation is for a different email' })
   }
-  if (authMode() === 'oidc') await assertConfirmedAddress(actor.sub)
+  if (ownsIdentity()) await assertConfirmedAddress(actor.sub)
 }
 
 // Loaded only in oidc mode: these tables are empty in better-auth mode.
 async function assertConfirmedAddress(userId: string): Promise<void> {
-  if (!readOidcConfig().requireEmailVerified) return
+  if (!readSessionConfig().requireEmailVerified) return
   const { db } = await import('../db')
   const { appUser } = await import('../db/schema')
   const [user] = await db

@@ -7,13 +7,13 @@ import { requirePerson } from './require-person'
 import { localeFromEvent, orgInviteEmail } from './email-templates'
 import * as store from './local-orgs'
 import { LocalOrgError } from './local-orgs'
-import { readOidcConfig } from './oidc/config'
+import { readSessionConfig } from './session-config'
 import { canAssignRole, ORG_RANK } from './org-membership-input'
 import type { OrgRole } from './project-access'
 
 // The oidc-mode half of server/lib/org-membership.ts: the same operations the
 // org routes call, answered by Studio's own tables (local-orgs.ts) instead of
-// the auth service. org-membership.ts delegates here when AUTH_MODE=oidc. It
+// the auth service. org-membership.ts delegates here when AUTH_MODE is oidc or local. It
 // adds only what a route must: the actor from the session, the HTTP status for
 // each refusal, the creation policy and the invitation e-mail.
 
@@ -129,7 +129,7 @@ export async function acceptInvitationLocal(db: Db, event: H3Event, token: strin
       db,
       { id: actor.id, email: u.email, emailVerified: u.emailVerified },
       token,
-      { requireEmailVerified: readOidcConfig().requireEmailVerified },
+      { requireEmailVerified: readSessionConfig().requireEmailVerified },
     )
   } catch (err) {
     toHttp(err)

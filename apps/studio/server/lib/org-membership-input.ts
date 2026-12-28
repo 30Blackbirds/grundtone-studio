@@ -1,7 +1,7 @@
 import { createError, getRequestHeader, type H3Event } from 'h3'
 import type { z } from 'zod'
 import type { OrgRole } from './project-access'
-import { authMode } from './oidc/config'
+import { ownsIdentity } from './oidc/config'
 
 // The role rules the members page applies (composables/useOrgRoles.ts), applied
 // again on the server. The page hides what an actor may not do; until now
@@ -23,9 +23,7 @@ const rank = (role: OrgRole) => ORG_RANK.indexOf(role)
  * better-auth mode owner stays a transfer outside this route.
  */
 export function assignableRoles(): readonly [OrgRole, ...OrgRole[]] {
-  return authMode() === 'oidc'
-    ? ['billing', 'member', 'admin', 'manager', 'owner']
-    : [...ASSIGNABLE]
+  return ownsIdentity() ? ['billing', 'member', 'admin', 'manager', 'owner'] : [...ASSIGNABLE]
 }
 
 /** An actor may give only a role below its own; an owner may give any. */

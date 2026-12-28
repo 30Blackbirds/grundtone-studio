@@ -4,7 +4,7 @@ import {
   isSafeNext,
   oidcSessionCookie,
   oidcStateCookie,
-  OidcConfigError,
+  AuthConfigError,
   readOidcConfig,
   parseRoleMapping,
 } from './config'
@@ -22,11 +22,12 @@ describe('authMode', () => {
     expect(authMode({ AUTH_MODE: '' })).toBe('better-auth')
     expect(authMode({ AUTH_ISSUER: 'https://auth.example.com' })).toBe('better-auth')
   })
-  it('accepts the two modes and refuses anything else', () => {
+  it('accepts the three modes and refuses anything else', () => {
     expect(authMode({ AUTH_MODE: 'oidc' })).toBe('oidc')
     expect(authMode({ AUTH_MODE: 'better-auth' })).toBe('better-auth')
-    expect(() => authMode({ AUTH_MODE: 'OIDC ' })).toThrow(OidcConfigError)
-    expect(() => authMode({ AUTH_MODE: 'saml' })).toThrow(OidcConfigError)
+    expect(authMode({ AUTH_MODE: 'local' })).toBe('local')
+    expect(() => authMode({ AUTH_MODE: 'OIDC ' })).toThrow(AuthConfigError)
+    expect(() => authMode({ AUTH_MODE: 'saml' })).toThrow(AuthConfigError)
   })
 })
 

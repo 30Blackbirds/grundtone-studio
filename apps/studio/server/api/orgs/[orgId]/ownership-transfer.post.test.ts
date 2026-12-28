@@ -11,7 +11,7 @@ vi.mock('~~/server/lib/org-membership', () => ({
   transferOwnership: (...a: unknown[]) => op(...a),
 }))
 let mode = 'oidc'
-vi.mock('~~/server/lib/oidc/config', () => ({ authMode: () => mode }))
+vi.mock('~~/server/lib/oidc/config', () => ({ ownsIdentity: () => mode !== 'better-auth' }))
 
 const SAME_ORIGIN = {
   origin: 'https://studio.test',

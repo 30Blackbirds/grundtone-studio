@@ -3,14 +3,15 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { orgInvitation } from '~~/server/db/schema'
 import { stubKeyFor } from '../dev-auth-stub'
 import { assertSameOrigin } from '../org-membership-input'
-import { oidcSessionCookie, readOidcConfig } from './config'
+import { readSessionConfig } from '../session-config'
+import { authMode } from './config'
 import { destroySession, resolveSession } from './sessions'
 
 // The browser's org and session reads, answered from Studio's own tables.
 //
 // The pages behind login call /api/auth/** (get-session, organization/list,
 // organization/get-full-organization, ...) through the Better Auth client. In
-// AUTH_MODE=oidc there is no auth service behind that path, so the same seam
+// AUTH_MODE oidc or local there is no auth service behind that path, so the same seam
 // answers them locally, in the shapes the client already expects. Everything is
 // scoped to the caller's own session; a path not listed here is refused rather
 // than proxied anywhere.
@@ -19,6 +20,13 @@ const MEMBER_PAGE = 200
 const UUID = /^[0-9a-f-]{36}$/i
 
 function unsupported(key: string): never {
+  if (authMode() === 'local') {
+    throw createError({
+      statusCode: 501,
+      statusMessage: `${key} is not available with Studio's own accounts yet`,
+      data: { code: 'not_supported_in_local_mode' },
+    })
+  }
   throw createError({
     statusCode: 501,
     statusMessage: `${key} is not available when sign-in is handled by an external identity provider`,
@@ -41,14 +49,14 @@ function actorOf(event: H3Event) {
   return { id: a.sub, email: a.email ?? null }
 }
 
-export async function answerOidcAuthPath(event: H3Event): Promise<unknown> {
+export async function answerAuthPath(event: H3Event): Promise<unknown> {
   const key = stubKeyFor(event.path)
   const method = event.method
 
   if (key === 'get-session' && method === 'GET') {
-    const cfg = readOidcConfig()
+    const cfg = readSessionConfig()
     const { db } = await stores()
-    const u = await resolveSession(db, cfg, getCookie(event, oidcSessionCookie(cfg).name))
+    const u = await resolveSession(db, cfg, getCookie(event, cfg.cookie.name))
     if (!u) return null
     return {
       session: { id: u.userId, userId: u.userId, activeOrganizationId: u.activeOrganizationId },
@@ -62,10 +70,15 @@ export async function answerOidcAuthPath(event: H3Event): Promise<unknown> {
     }
   }
 
+  if (key === 'sign-in/email' && method === 'POST' && authMode() === 'local') {
+    const { signInWithPassword } = await import('../own-accounts/sign-in')
+    return signInWithPassword(event)
+  }
+
   if (key === 'sign-out' && method === 'POST') {
     assertSameOrigin(event)
-    const cfg = readOidcConfig()
-    const cookie = oidcSessionCookie(cfg)
+    const cfg = readSessionConfig()
+    const { cookie } = cfg
     const { db } = await stores()
     await destroySession(db, getCookie(event, cookie.name))
     deleteCookie(event, cookie.name, { path: '/', secure: cookie.secure })
