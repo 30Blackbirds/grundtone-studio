@@ -262,10 +262,10 @@ organisations and roles in PostgreSQL. The identity provider (IdP) only proves w
 **E-mail verification.** Studio sends no verification e-mail; it trusts the IdP's `email_verified`
 claim. Studio uses an address for two things: matching an invitation to the person accepting it, and
 `OIDC_ALLOWED_EMAIL_DOMAINS`. With `OIDC_REQUIRE_EMAIL_VERIFIED=true`, an unverified address never
-matches an invitation. Setting it to `false` means that **anyone who can register an address at your
-IdP can accept a pending invitation sent to that address.** Do that only with an IdP whose sign-up
-is closed or controlled. Studio never links two sign-ins because their e-mail addresses match: a
-person is identified by issuer and subject.
+matches an invitation, to an organisation or to a project. Setting it to `false` means that **anyone
+who can register an address at your IdP can accept a pending invitation sent to that address.** Do
+that only with an IdP whose sign-up is closed or controlled. Studio never links two sign-ins because
+their e-mail addresses match: a person is identified by issuer and subject.
 
 **Signing out.** The sign-out in Studio's menu ends Studio's session only. Your IdP's own session
 stays, so the IdP may sign the person straight back in. Studio's logout route,
