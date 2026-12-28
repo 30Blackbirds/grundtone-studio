@@ -510,7 +510,10 @@
       "borderInverse": "Kant, inverteret",
       "focus": "Fokus",
       "focusRing": "Fokusring",
-      "neutral": "Neutral"
+      "neutral": "Neutral",
+      "desk": "Skrivebord",
+      "deskDot": "Skrivebord, prikker",
+      "titlebarStripe": "Vinduets titellinje, striber"
     },
     "font": {
       "base": "Brødtekst-skrifttype",

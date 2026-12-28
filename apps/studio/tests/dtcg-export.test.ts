@@ -41,7 +41,7 @@ describe('DTCG export of real Studio token sets (T1, export half)', () => {
     expect(out.files.dark).toBeNull()
   })
 
-  it('all 39 color slots + dark + both font slots + logo validate (base, dark, resolver)', () => {
+  it('all 42 color slots + dark + both font slots + logo validate (base, dark, resolver)', () => {
     const full: Tokens = {
       colors: Object.fromEntries(
         COLOR_SLOTS.map((slot, i) => [slot, `#${(i * 6).toString(16).padStart(2, '0')}3355`]),
@@ -73,14 +73,14 @@ describe('DTCG export of real Studio token sets (T1, export half)', () => {
     }
     // The fixture must be a set Studio would actually save.
     expect(tokensSchema.safeParse(full).success).toBe(true)
-    expect(COLOR_SLOTS).toHaveLength(39)
+    expect(COLOR_SLOTS).toHaveLength(42)
 
     const out = exportTokens(full, { name: 'full' })
     expectValid(validateTokensFile(out.files.base.document))
     expectValid(validateTokensFile(out.files.dark!.document))
     expectValid(validateResolverFile(out.files.resolver!.document))
-    // 39 + 39 colors, 3 families, 2 slot families + 3 weights, 4 radius, 3 spacing.
-    expect(out.report).toMatchObject({ total: 93, exported: 93, omitted: [] })
+    // 42 + 42 colors, 3 families, 2 slot families + 3 weights, 4 radius, 3 spacing.
+    expect(out.report).toMatchObject({ total: 99, exported: 99, omitted: [] })
     expect(out.report.converted.map((e) => e.code).sort()).toEqual([
       'unit_converted',
       'unitless_zero',
