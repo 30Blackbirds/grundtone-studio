@@ -503,7 +503,10 @@
       "borderInverse": "Border, inverse",
       "focus": "Focus",
       "focusRing": "Focus ring",
-      "neutral": "Neutral"
+      "neutral": "Neutral",
+      "desk": "Desktop background",
+      "deskDot": "Desktop background, dots",
+      "titlebarStripe": "Window title bar, stripes"
     },
     "font": {
       "base": "Body font family",

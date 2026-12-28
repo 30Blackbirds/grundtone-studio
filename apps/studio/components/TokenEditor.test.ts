@@ -131,8 +131,8 @@ describe('TokenEditor', () => {
   it('renders the 9 base colour fields by default; derived fields sit behind a per-group toggle', async () => {
     const w = mount(TokenEditor, { props: { modelValue: baseTokens() }, global })
     // [designer]-forlæg token-editor-grouping.md: 9 base-beslutninger synlige,
-    // resten "afledte" bag "Vis afledte" PR. GRUPPE — 39 felter må aldrig
-    // vises som 39 felter. Antallet er bundet til COLOR_SLOT_GROUPS (egen test).
+    // resten "afledte" bag "Vis afledte" PR. GRUPPE — 42 felter må aldrig
+    // vises som 42 felter. Antallet er bundet til COLOR_SLOT_GROUPS (egen test).
     expect(w.findAll('[data-test="color-field"]')).toHaveLength(9)
     expect(w.findAll('[data-test="accordion-item"]')).toHaveLength(7)
     const openGroups = w

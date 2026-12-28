@@ -57,6 +57,9 @@ export const COLOR_SLOTS = [
   'focus',
   'focusRing',
   'neutral',
+  'desk',
+  'deskDot',
+  'titlebarStripe',
 ] as const
 export type ColorSlot = (typeof COLOR_SLOTS)[number]
 
