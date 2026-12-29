@@ -1,4 +1,4 @@
-// Operator command: disable or enable a user in AUTH_MODE=oidc.
+// Operator command: disable or enable a user in AUTH_MODE oidc or local.
 //
 //   pnpm --filter @grundtone-studio/studio user:disable -- --sub <idp-subject> [--issuer <url>]
 //   pnpm --filter @grundtone-studio/studio user:enable  -- --id <user id>

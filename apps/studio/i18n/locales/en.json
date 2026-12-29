@@ -222,7 +222,8 @@
         "sign_up_other_address": "The invitation was sent to another email address. Use that one.",
         "wrong_password": "The current password is wrong.",
         "same_email": "That is the address you have now.",
-        "last_owner": "An organization would be left without an owner. Make someone else an owner first."
+        "last_owner": "An organization would be left without an owner. Make someone else an owner first.",
+        "company_account": "Your company manages this. Change it there."
       },
       "deleted": "Your account is deleted."
     },
@@ -270,7 +271,15 @@
     "backToSignIn": "Back to sign in",
     "oidc": {
       "intro": "Sign in with your organisation's account.",
-      "continue": "Continue to sign in"
+      "continue": "Continue to sign in",
+      "company": "Sign in with a company account",
+      "retry": "Try again",
+      "errors": {
+        "not_allowed": "Your company account may not use this Studio. Ask the person who runs it.",
+        "cancelled": "You did not finish signing in at your company.",
+        "expired": "The sign-in took too long or was used already. Try again.",
+        "unavailable": "Sign-in with a company account does not work right now. Try again in a moment."
+      }
     },
     "signInLink": {
       "body": "Press the button to sign in. The link works once.",

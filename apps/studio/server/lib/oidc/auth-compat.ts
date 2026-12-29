@@ -84,6 +84,7 @@ export async function answerAuthPath(event: H3Event): Promise<unknown> {
         emailVerified: u.emailVerified,
         name: u.name ?? u.email ?? '',
         image: null,
+        companyAccount: u.companyAccount,
       },
     }
   }

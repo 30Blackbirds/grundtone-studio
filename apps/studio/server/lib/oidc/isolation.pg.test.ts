@@ -71,6 +71,11 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       const email = `iso-${id.slice(0, 8)}@example.com`
       userIds.push(id)
       await db.insert(schema.appUser).values({ id, email, emailVerified: true })
+      if (mode === 'oidc')
+        await db
+          .insert(schema.userIdentity)
+          .values({ issuer: 'https://idp.example.com', subject: id, userId: id })
+      else await db.insert(schema.localUser).values({ id, email, emailVerified: true, name: 'Iso' })
       const { token } = await sessions.createSession(
         db,
         { sessionMaxMs: 60 * 60 * 1000 },

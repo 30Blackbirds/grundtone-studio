@@ -11,7 +11,8 @@
 // having verified the address (OIDC_REQUIRE_EMAIL_VERIFIED); with that turned
 // off, whoever can register the address there can take the invitation.
 //
-// With Studio's own accounts (AUTH_MODE=local) only --email works. It also makes
+// With Studio's own accounts (AUTH_MODE=local) --email is an own account, and --sub
+// works when company sign-in is set up next to them. --email also makes
 // the account when there is none, and prints a link (once, valid for 1 hour) where
 // the person chooses a password. --person is their name.
 //
@@ -21,7 +22,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { bootstrapOwner, bootstrapOwnerBySubject, BootstrapError } from '../lib/oidc/bootstrap'
-import { authMode } from '../lib/oidc/config'
+import { authMode, hasCompanySignIn } from '../lib/oidc/config'
 import { readOwnAccountsConfig } from '../lib/own-accounts/config'
 import { makeOwner } from '../lib/own-accounts/first-owner'
 import * as schema from './schema'
@@ -37,10 +38,10 @@ const email = flag('email')
 const sub = flag('sub')
 const orgSlug = flag('org')
 const own = authMode() === 'local'
-if (!orgSlug || (!email && !sub) || (email && sub) || (own && sub)) {
+if (!orgSlug || (!email && !sub) || (email && sub) || (own && sub && !hasCompanySignIn())) {
   console.error(
     own
-      ? 'usage: bootstrap:owner --email <address> [--person <their name>] --org <slug> [--name <organisation name>]'
+      ? 'usage: bootstrap:owner (--email <address> [--person <their name>] | --sub <idp-subject> [--issuer <url>], with company sign-in) --org <slug> [--name <organisation name>]'
       : 'usage: bootstrap:owner (--sub <idp-subject> [--issuer <url>] | --email <address>) --org <slug> [--name <organisation name>]',
   )
   process.exit(2)
@@ -52,10 +53,10 @@ try {
     typeof bootstrapOwner
   >[0]
   const orgName = flag('name')
-  if (own) {
+  if (own && email) {
     const personName = flag('person')
     const made = await makeOwner(db, readOwnAccountsConfig().appUrl, {
-      email: email!,
+      email,
       orgSlug,
       ...(orgName ? { orgName } : {}),
       ...(personName ? { personName } : {}),

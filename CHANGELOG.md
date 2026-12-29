@@ -28,6 +28,12 @@ user-facing change rather than a single release tag. The companion SDK
   an organisation cannot delete their account. With `AUTH_MODE=oidc` the page now has sessions, a
   complete download and deletion too. Migration `0023` adds columns to `app_session` and
   `local_link`.
+- **Own accounts, with company sign-in next to them.** With `AUTH_MODE=local` and `OIDC_ISSUER` and
+  `OIDC_CLIENT_ID` set, the sign-in page has both ways in. The same address in both is two separate
+  people. A company account has no name, address or password to change in Studio.
+- **A company sign-in that fails** now leads back to the sign-in page, which says why in plain words
+  and offers another try. Before it was a bare error page. The button on the sign-in page with
+  `AUTH_MODE=oidc` did nothing and is a link now.
 - **Less data to Sentry.** When Sentry is on, the server no longer sends request and response
   bodies, local variables or the values in database queries, and the browser removes link tokens and
   e-mail addresses from page addresses.

@@ -3,9 +3,10 @@
 //   pnpm --filter @grundtone-studio/studio account:link -- --email <address> --for password
 //
 // --for: `password` (choose a new one, 1 hour), `confirm` (confirm the address,
-// 24 hours), `sign-in` (10 minutes) or `invitation` (someone with an open
+// 24 hours), `sign-in` (10 minutes), `invitation` (someone with an open
 // invitation chooses a password within 1 hour, signs in and accepts; the account
-// is made if there is none). The link is printed once and lets whoever
+// is made if there is none) or `company-invitation` (the page of the invitation, for
+// someone who signs in with a company account; no account is made). The link is printed once and lets whoever
 // has it into the account: give it to the person themselves, over a safe channel.
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
@@ -28,7 +29,7 @@ const email = flag('email')
 const purpose = flag('for')
 if (!email || !isOperatorPurpose(purpose)) {
   console.error(
-    'usage: account-link --email <address> --for (password | confirm | sign-in | invitation)',
+    'usage: account-link --email <address> --for (password | confirm | sign-in | invitation | company-invitation)',
   )
   process.exit(2)
 }

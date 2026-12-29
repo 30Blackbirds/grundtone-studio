@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('defineRouteMeta', () => {})
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn)
-const features = (await import('./features.get')).default as unknown as () => { signUp: string }
+const features = (await import('./features.get')).default as unknown as () => {
+  signUp: string
+  companySignIn: boolean
+}
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -19,4 +22,16 @@ describe('GET /api/features — who can sign up', () => {
     vi.stubEnv('SIGN_UP', signUp)
     expect(features().signUp).toBe(answer)
   })
+})
+
+it.each([
+  ['better-auth', 'https://idp.example.com', false],
+  ['oidc', 'https://idp.example.com', true],
+  ['local', 'https://idp.example.com', true],
+  ['local', '', false],
+])('GET /api/features — %s with issuer "%s": company sign-in %s', (mode, issuer, answer) => {
+  vi.stubEnv('AUTH_MODE', mode)
+  vi.stubEnv('OIDC_ISSUER', issuer)
+  vi.stubEnv('OIDC_CLIENT_ID', '')
+  expect(features().companySignIn).toBe(answer)
 })

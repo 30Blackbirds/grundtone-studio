@@ -1,4 +1,5 @@
 import { getCookie, type H3Event } from 'h3'
+import { failureReason } from '../own-accounts/http'
 import { readSessionConfig } from '../session-config'
 import { resolveSession } from './sessions'
 
@@ -29,7 +30,7 @@ export async function authenticateStudioSession(event: H3Event): Promise<StudioA
   } catch (err) {
     // A database failure is not "signed out" for the user, but this layer only
     // decides who the actor is: nothing is granted, and the route guards answer.
-    console.error('[oidc] session lookup failed:', (err as Error).message)
+    console.error('[oidc] session lookup failed:', failureReason(err))
     return null
   }
 }

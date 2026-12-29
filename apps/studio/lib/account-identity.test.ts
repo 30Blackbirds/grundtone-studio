@@ -28,6 +28,16 @@ describe('resolveAccountIdentity', () => {
     expect(id).toMatchObject({ mode: 'local', email: 'a@example.com', managedByIdp: false })
   })
 
+  it('local mode: a company account belongs to the company', () => {
+    const user = { email: 'a@example.com', emailVerified: true, companyAccount: true }
+    const id = resolveAccountIdentity({
+      mode: 'local',
+      betterAuth: { user },
+      oidc: { loaded: false },
+    })
+    expect(id.managedByIdp).toBe(true)
+  })
+
   it('oidc mode reads the stored claim and ignores the Better Auth session', () => {
     const id = resolveAccountIdentity({
       mode: 'oidc',

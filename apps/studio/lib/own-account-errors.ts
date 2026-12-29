@@ -16,6 +16,7 @@ export const OWN_ACCOUNT_ERRORS = [
   'wrong_password',
   'same_email',
   'last_owner',
+  'company_account',
 ] as const
 
 export type OwnAccountError = (typeof OWN_ACCOUNT_ERRORS)[number]

@@ -16,7 +16,7 @@ import { currentPassword, withPassword } from './current-password'
 import { guarded, refuse } from './http'
 import { spendLinks } from './links'
 import { afterwards, localeOf, send } from './mail'
-import { updatePerson } from './people'
+import { hasOwnAccount, refuseCompanyAccount, updatePerson } from './people'
 
 const nameBody = z.object({ name: z.string().trim().min(1).max(200) })
 const passwordBody = z.object({ currentPassword, newPassword: z.string().max(128) })
@@ -26,6 +26,7 @@ export function changeName(event: H3Event) {
     assertSameOrigin(event)
     const { sub } = requirePerson(event)
     const { name } = parseBody(nameBody, await readBody(event))
+    if (!(await hasOwnAccount(db, sub))) refuseCompanyAccount()
     await db.transaction((tx) => updatePerson(tx, sub, { name }))
     return { status: true }
   })
@@ -39,6 +40,7 @@ export function changePassword(event: H3Event) {
     const input = parseBody(passwordBody, await readBody(event))
     if (input.newPassword.length < MIN_PASSWORD_LENGTH)
       refuse(400, 'password_too_short', `Use at least ${MIN_PASSWORD_LENGTH} characters`)
+    if (!(await hasOwnAccount(db, sub))) refuseCompanyAccount()
     const password = await hashPassword(input.newPassword)
     const email = await withPassword(event, sub, input.currentPassword, async (tx) => {
       await tx

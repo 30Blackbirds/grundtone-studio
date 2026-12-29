@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { authClient, signIn } from '~~/lib/auth-client'
   import { solveAltchaChallenge } from '~~/composables/useAltcha'
+  import { companyFailure } from '~~/lib/company-sign-in'
   import { ownAccountError } from '~~/lib/own-account-errors'
 
   definePageMeta({ layout: 'auth' })
@@ -8,6 +9,7 @@
   const { t } = useI18n()
   const authMode = useAuthMode()
   const emailLinks = useEmailLinks()
+  const companySignIn = useCompanySignIn()
   const { allowed: maySignUp, next, linkTo } = useSignUp()
   const route = useRoute()
   const email = ref('')
@@ -19,6 +21,7 @@
   // The IdP's own page does the signing in; this only hands the visitor over,
   // and carries on to where they were going.
   const idpHref = computed(() => `/api/oidc/login?next=${encodeURIComponent(redirect.value)}`)
+  const companyError = computed(() => companyFailure(route.query.company))
   const deleted = computed(() => route.query.deleted === 'success')
   const resetSuccess = computed(() => route.query.reset === 'success')
 
@@ -116,9 +119,17 @@
 <template>
   <AuthCard :title="t('auth.login.title')">
     <GTAlert v-if="deleted" variant="success" :heading="t('auth.login.deleted')" class="mb-4" />
+    <GTAlert
+      v-if="companyError"
+      variant="error"
+      :heading="t(`auth.oidc.errors.${companyError}`)"
+      class="mb-4"
+    />
     <div v-if="authMode === 'oidc'" class="flex flex-col gap-4">
       <p class="m-0 text-tertiary">{{ t('auth.oidc.intro') }}</p>
-      <GTButton :href="idpHref" block>{{ t('auth.oidc.continue') }}</GTButton>
+      <GTButton as="a" :href="idpHref" block>
+        {{ t(companyError ? 'auth.oidc.retry' : 'auth.oidc.continue') }}
+      </GTButton>
     </div>
     <template v-else>
       <GTAlert
@@ -151,11 +162,15 @@
         <GTButton type="submit" :loading="pending" block>{{ t('auth.login.submit') }}</GTButton>
       </form>
 
+      <!-- "eller"-separator + the other ways in — the R9 prototype's secondary path. -->
+      <div
+        v-if="emailLinks || companySignIn"
+        class="auth-separator text-tertiary text-sm"
+        aria-hidden="true"
+      >
+        {{ t('auth.login.or') }}
+      </div>
       <template v-if="emailLinks">
-        <!-- "eller"-separator + magic-link — the R9 prototype's secondary path. -->
-        <div class="auth-separator text-tertiary text-sm" aria-hidden="true">
-          {{ t('auth.login.or') }}
-        </div>
         <GTAlert
           v-if="magicSent"
           variant="success"
@@ -174,6 +189,16 @@
           </GTButton>
         </template>
       </template>
+      <GTButton
+        v-if="companySignIn"
+        as="a"
+        :href="idpHref"
+        variant="outlined"
+        block
+        :class="{ 'mt-3': emailLinks }"
+      >
+        {{ t('auth.oidc.company') }}
+      </GTButton>
 
       <!-- Secondary paths gathered under the form, centred ([designer] 2026-09-17):
            login link above, then forgot password, then sign up. -->

@@ -1,11 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, desc, eq, gt, inArray, isNull, lte, ne } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { appSession, appUser, localLink, orgMember, organization } from '../../db/schema'
+import {
+  appSession,
+  appUser,
+  localLink,
+  localUser,
+  orgMember,
+  organization,
+  userIdentity,
+} from '../../db/schema'
 import { holdPerson } from '../hold-person'
+import type { SessionConfig } from '../session-config'
 import type { OidcConfig } from './config'
 
-// Studio-owned browser sessions (AUTH_MODE=oidc). See
+// Studio-owned browser sessions (AUTH_MODE oidc or local). See
 // docs/design/standalone-oidc.md, "Sessions and cookies".
 //
 // 🔴 THE USER IS RE-READ ON EVERY LOOKUP. A session row says "this token was
@@ -22,6 +31,8 @@ export interface SessionUser {
   email: string | null
   emailVerified: boolean
   name: string | null
+  /** Signs in at the company: Studio has no password, and does not own the name or the address. */
+  companyAccount: boolean
   activeOrganizationId: string | null
 }
 
@@ -50,10 +61,14 @@ export async function createSession(
   return { token, expiresAt }
 }
 
-/** The signed-in user behind a cookie value, or null. Never throws for a bad token. */
+/**
+ * The signed-in user behind a cookie value, or null. Never throws for a bad
+ * token. A company account whose identity provider is no longer set up is
+ * signed out: turning company sign-in off must not wait for sessions to expire.
+ */
 export async function resolveSession(
   db: Db,
-  cfg: Pick<OidcConfig, 'sessionIdleMs'>,
+  cfg: Pick<SessionConfig, 'sessionIdleMs' | 'companyIssuer'>,
   token: string | undefined,
   now = new Date(),
 ): Promise<SessionUser | null> {
@@ -69,16 +84,24 @@ export async function resolveSession(
       emailVerified: appUser.emailVerified,
       name: appUser.name,
       disabledAt: appUser.disabledAt,
+      ownAccount: localUser.id,
+      issuer: userIdentity.issuer,
     })
     .from(appSession)
     .innerJoin(appUser, eq(appUser.id, appSession.userId))
+    .leftJoin(localUser, eq(localUser.id, appUser.id))
+    .leftJoin(
+      userIdentity,
+      and(eq(userIdentity.userId, appUser.id), eq(userIdentity.issuer, cfg.companyIssuer ?? '')),
+    )
     .where(eq(appSession.tokenHash, tokenHash))
   if (!row) return null
 
   const expired =
     row.expiresAt.getTime() <= now.getTime() ||
     now.getTime() - row.lastSeenAt.getTime() >= cfg.sessionIdleMs
-  if (expired || row.disabledAt) {
+  const companyGone = row.ownAccount === null && row.issuer === null
+  if (expired || row.disabledAt || companyGone) {
     await db.delete(appSession).where(eq(appSession.tokenHash, tokenHash))
     return null
   }
@@ -90,6 +113,7 @@ export async function resolveSession(
     email: row.email,
     emailVerified: row.emailVerified,
     name: row.name,
+    companyAccount: row.ownAccount === null,
     activeOrganizationId: row.activeOrganizationId,
   }
 }

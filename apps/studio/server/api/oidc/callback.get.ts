@@ -9,26 +9,23 @@ import {
   setCookie,
 } from 'h3'
 import { db } from '~~/server/db'
-import {
-  authMode,
-  oidcSessionCookie,
-  oidcStateCookie,
-  readOidcConfig,
-} from '~~/server/lib/oidc/config'
-import { failureReason } from '~~/server/lib/own-accounts/http'
-import { completeLogin, OidcLoginError } from '~~/server/lib/oidc/flow'
+import { oidcStateCookie, readCompanyConfig } from '~~/server/lib/oidc/config'
+import { sendCompanyFailure } from '~~/server/lib/oidc/failure'
+import { completeLogin } from '~~/server/lib/oidc/flow'
 import { resolveUser } from '~~/server/lib/oidc/identity'
-import { createSession } from '~~/server/lib/oidc/sessions'
+import { createSession, destroySession } from '~~/server/lib/oidc/sessions'
+import { readSessionConfig } from '~~/server/lib/session-config'
 
-// Finishes a generic OIDC login: verifies the response, maps it to a Studio user
-// and starts a Studio session. Only exists in AUTH_MODE=oidc.
+// Finishes a company sign-in: verifies the response, maps it to a Studio user
+// and starts a Studio session. Only exists where one is set up.
 export default defineEventHandler(async (event) => {
-  if (authMode() !== 'oidc') throw createError({ statusCode: 404 })
-  const cfg = readOidcConfig()
+  const cfg = readCompanyConfig()
+  if (!cfg) throw createError({ statusCode: 404 })
   const cookie = oidcStateCookie(cfg)
   const cookieState = getCookie(event, cookie.name)
   // One use: whatever happens next, the cookie is spent.
   deleteCookie(event, cookie.name, { path: '/', secure: cookie.secure })
+  let goingTo: string | undefined
   try {
     const { claims, next, idToken } = await completeLogin(
       db,
@@ -36,6 +33,7 @@ export default defineEventHandler(async (event) => {
       getRequestURL(event).search,
       cookieState,
     )
+    goingTo = next
     const user = await resolveUser(db, cfg, claims)
     // Optional and off by default: org roles from an IdP claim (claim-roles.ts).
     if (cfg.roleMapping) {
@@ -43,28 +41,26 @@ export default defineEventHandler(async (event) => {
       await syncClaimRoles(db, cfg.roleMapping, user.id, claims.roleValues ?? [])
     }
     // A fresh token at every login: no session id survives from before it.
-    const session = await createSession(db, cfg, {
-      userId: user.id,
-      idToken,
-      userAgent: getRequestHeader(event, 'user-agent'),
+    // The one this browser had, maybe someone else's, ends.
+    const sessions = readSessionConfig()
+    const session = await db.transaction(async (tx) => {
+      const inTx = tx as unknown as typeof db
+      await destroySession(inTx, getCookie(event, sessions.cookie.name))
+      return createSession(inTx, sessions, {
+        userId: user.id,
+        idToken,
+        userAgent: getRequestHeader(event, 'user-agent'),
+      })
     })
-    const sessionCookie = oidcSessionCookie(cfg)
-    setCookie(event, sessionCookie.name, session.token, {
+    setCookie(event, sessions.cookie.name, session.token, {
       httpOnly: true,
-      secure: sessionCookie.secure,
+      secure: sessions.cookie.secure,
       sameSite: 'lax',
       path: '/',
       expires: session.expiresAt,
     })
-    return sendRedirect(event, next, 302)
+    return await sendRedirect(event, next, 302)
   } catch (err) {
-    if (err instanceof OidcLoginError) {
-      // The reason is logged, never shown: the page says only that sign-in failed.
-      console.info(`[oidc] login refused: ${err.code}${err.detail ? ` (${err.detail})` : ''}`)
-      throw createError({ statusCode: 403, statusMessage: 'Sign-in failed' })
-    }
-    // A failed query carries its values, here the ID token: only the reason is logged.
-    console.error('[oidc] login failed:', failureReason(err))
-    throw createError({ statusCode: 503, statusMessage: 'Sign-in does not work right now' })
+    return sendCompanyFailure(event, err, goingTo)
   }
 })

@@ -21,7 +21,12 @@ type Db = typeof import('~~/server/db').db
 let db: Db
 let schema: typeof import('~~/server/db/schema')
 
-const policy = { sessionIdleMs: 60 * 60 * 1000, sessionMaxMs: 24 * 60 * 60 * 1000 }
+const ISSUER = 'https://idp.example.com'
+const policy = {
+  companyIssuer: ISSUER,
+  sessionIdleMs: 60 * 60 * 1000,
+  sessionMaxMs: 24 * 60 * 60 * 1000,
+}
 const users: string[] = []
 
 describe.skipIf(!DATABASE_URL)('OIDC sessions (real Postgres)', () => {
@@ -40,6 +45,7 @@ describe.skipIf(!DATABASE_URL)('OIDC sessions (real Postgres)', () => {
     const id = randomUUID()
     users.push(id)
     await db.insert(schema.appUser).values({ id, email: 'a@example.com', name: 'Ada', ...over })
+    await db.insert(schema.userIdentity).values({ issuer: ISSUER, subject: id, userId: id })
     return id
   }
   const at = (ms: number) => new Date(Date.now() + ms)
@@ -138,6 +144,7 @@ describe.skipIf(!DATABASE_URL)('OIDC sessions (real Postgres)', () => {
         email: 'a@example.com',
         emailVerified: true,
         name: 'Ada',
+        companyAccount: true,
         activeOrganizationId: null,
       })
     })

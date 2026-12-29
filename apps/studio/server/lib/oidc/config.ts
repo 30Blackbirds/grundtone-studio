@@ -1,4 +1,5 @@
-// Configuration of the generic OIDC login (AUTH_MODE=oidc). Pure: it reads an
+// Configuration of company sign-in: the generic OIDC login, alone (AUTH_MODE=oidc)
+// or next to Studio's own accounts (AUTH_MODE=local). Pure: it reads an
 // environment object it is handed and either returns a validated config or
 // throws AuthConfigError with a message that names the variable. See
 // docs/design/standalone-oidc.md.
@@ -163,7 +164,8 @@ function hours(name: string, value: string | undefined, fallback: number, max: n
 }
 
 /**
- * Validate the OIDC variables. Call it only when authMode() is `oidc`.
+ * Validate the OIDC variables. Everything but the session settings goes through
+ * readCompanyConfig(), which knows whether there is a company sign-in at all.
  * `authorizer` is checked here because in oidc mode Studio's own tables are the
  * only place roles can live.
  */
@@ -232,6 +234,35 @@ export function readOidcConfig(env: Env = process.env): OidcConfig {
     sessionMaxMs: hours('OIDC_SESSION_MAX_DAYS', env.OIDC_SESSION_MAX_DAYS, 7, 365, 24),
     roleMapping: parseRoleMapping(env.OIDC_ROLE_CLAIM, env.OIDC_ROLE_MAP),
   }
+}
+
+/** Whether people can sign in with a company account here. */
+export function hasCompanySignIn(env: Env = process.env): boolean {
+  const mode = authMode(env)
+  // Any setting counts, so that one without the others refuses to start.
+  if (mode === 'local')
+    return Object.keys(env).some((name) => name.startsWith('OIDC_') && env[name]?.trim())
+  return mode === 'oidc'
+}
+
+/**
+ * The company sign-in of this deployment, or null when it has none. Next to own
+ * accounts, a setting that would not do what it says refuses to start: both
+ * kinds of session follow the same rules, and an address nobody has confirmed
+ * must not open an invitation that an own account could not.
+ */
+export function readCompanyConfig(env: Env = process.env): OidcConfig | null {
+  if (!hasCompanySignIn(env)) return null
+  const cfg = readOidcConfig(env)
+  if (authMode(env) === 'local') {
+    for (const name of ['OIDC_SESSION_IDLE_HOURS', 'OIDC_SESSION_MAX_DAYS'])
+      if (env[name]?.trim()) throw new AuthConfigError(`${name} works only with AUTH_MODE=oidc`)
+    if (!cfg.requireEmailVerified)
+      throw new AuthConfigError(
+        'OIDC_REQUIRE_EMAIL_VERIFIED cannot be turned off with AUTH_MODE=local',
+      )
+  }
+  return cfg
 }
 
 /** True for a same-origin relative path: `/x`, never `//x`, `/\x` or an absolute URL. */

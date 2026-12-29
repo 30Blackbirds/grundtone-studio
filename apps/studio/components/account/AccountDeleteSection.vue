@@ -5,9 +5,8 @@
 
   const { t } = useI18n()
   const session = useSession()
-  const authMode = useAuthMode()
   // With company sign-in Studio has no password to ask for, and only its own data goes.
-  const managedByIdp = computed(() => authMode.value === 'oidc')
+  const managedByIdp = useManagedByIdp()
 
   const showConfirm = ref(false)
   const password = ref('')

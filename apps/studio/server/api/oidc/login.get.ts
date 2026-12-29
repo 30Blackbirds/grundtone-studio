@@ -1,13 +1,28 @@
-import { createError, defineEventHandler, getQuery, sendRedirect, setCookie } from 'h3'
+import {
+  createError,
+  defineEventHandler,
+  getCookie,
+  getQuery,
+  getRequestHeader,
+  sendRedirect,
+  setCookie,
+} from 'h3'
 import { db } from '~~/server/db'
-import { authMode, oidcStateCookie, readOidcConfig } from '~~/server/lib/oidc/config'
-import { LOGIN_TTL_MS, OidcLoginError, startLogin } from '~~/server/lib/oidc/flow'
+import { oidcStateCookie, readCompanyConfig } from '~~/server/lib/oidc/config'
+import { sendCompanyFailure } from '~~/server/lib/oidc/failure'
+import { LOGIN_TTL_MS, startLogin } from '~~/server/lib/oidc/flow'
+import { readSessionConfig } from '~~/server/lib/session-config'
 
-// Starts a generic OIDC login. Only exists in AUTH_MODE=oidc.
+// Starts a company sign-in. Only exists where one is set up.
 export default defineEventHandler(async (event) => {
-  if (authMode() !== 'oidc') throw createError({ statusCode: 404 })
-  const cfg = readOidcConfig()
+  const cfg = readCompanyConfig()
+  if (!cfg) throw createError({ statusCode: 404 })
   const next = getQuery(event).next
+  // A link on another site must not move someone from one account to another:
+  // the sign-in page sends whoever is signed in on, and asks everyone else.
+  const signedIn = getCookie(event, readSessionConfig().cookie.name)
+  if (signedIn && getRequestHeader(event, 'sec-fetch-site') === 'cross-site')
+    return sendRedirect(event, '/login', 302)
   try {
     const { url, state } = await startLogin(db, cfg, typeof next === 'string' ? next : undefined)
     const cookie = oidcStateCookie(cfg)
@@ -18,14 +33,8 @@ export default defineEventHandler(async (event) => {
       path: '/',
       maxAge: LOGIN_TTL_MS / 1000,
     })
-    return sendRedirect(event, url, 302)
+    return await sendRedirect(event, url, 302)
   } catch (err) {
-    if (err instanceof OidcLoginError) {
-      console.error(
-        `[oidc] login could not start: ${err.code}${err.detail ? ` (${err.detail})` : ''}`,
-      )
-      throw createError({ statusCode: 502, statusMessage: 'Sign-in is unavailable' })
-    }
-    throw err
+    return sendCompanyFailure(event, err, next)
   }
 })
