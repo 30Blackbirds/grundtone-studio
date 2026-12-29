@@ -23,7 +23,7 @@ import { and, eq } from 'drizzle-orm'
 import postgres from 'postgres'
 import * as schema from './schema'
 import { DEV_BYPASS_ORG, DEV_BYPASS_USER } from '../lib/dev-auth-bypass'
-import { AUDIT_ACTIONS } from '../lib/audit'
+import { AUDIT_ACTIONS } from '../../utils/audit-actions'
 
 const TEST_PROJECT = { name: 'Main', slug: 'main' }
 

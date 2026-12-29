@@ -94,7 +94,7 @@ vi.mock('~~/server/lib/project-access', () => ({
 
 const route = await import('./brands.get')
 const handler = route.default as unknown as (event: unknown) => Promise<BrandsPayload>
-const { AUDIT_ACTIONS } = await import('~~/server/lib/audit')
+const { AUDIT_ACTIONS } = await import('~~/utils/audit-actions')
 
 function find(node: unknown, op: string): { col: unknown; vals: unknown } | null {
   if (!node || typeof node !== 'object') return null

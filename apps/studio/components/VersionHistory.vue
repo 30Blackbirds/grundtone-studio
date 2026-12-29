@@ -1,17 +1,22 @@
 <script setup lang="ts">
-  import { diffTokens, isColorPath } from '~~/utils/token-diff'
+  import { REDACTED_EMAIL } from '~~/lib/deleted-person'
+  import { absoluteDate } from '~~/utils/relative-time'
+  import { diffTokens } from '~~/utils/token-diff'
+  import { fieldStyle } from '~~/utils/tones'
 
   const props = defineProps<{ projectId: string; canManage: boolean }>()
   const emit = defineEmits<{ activated: [] }>()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   interface VersionRow {
     id: string
     version: number
     status: 'draft' | 'published'
     publishedAt: string | null
+    publishedBy: string | null
+    publishedByEmail: string | null
     createdAt: string
-    tokensJson: Record<string, unknown>
+    tokensJson: Record<string, unknown> & { colors?: { primary?: string } }
   }
 
   interface VersionsResponse {
@@ -29,31 +34,31 @@
   )
 
   const toast = useToast()
-  const activatingId = ref<string | null>(null)
-  const pendingActivateId = ref<string | null>(null)
+  const activating = ref(false)
+  const pending = ref<VersionRow | null>(null)
 
   async function confirmActivate() {
-    const versionId = pendingActivateId.value
-    if (!versionId) return
-    activatingId.value = versionId
+    if (!pending.value) return
+    const { id: versionId, version } = pending.value
+    activating.value = true
     try {
       await $fetch(`/api/projects/${props.projectId}/activate`, {
         method: 'POST',
         body: { versionId },
       })
       await refresh()
-      pendingActivateId.value = null
-      toast.success(t('toasts.versionActivated'))
+      pending.value = null
+      toast.success(t('toasts.versionActivated', { version }))
       emit('activated')
     } catch (err) {
       // Active-brand cap (riff bfxmm7xktk6xkfanh5eennva): shown as a plan limit.
       // Every other failure is rethrown, so its handling is unchanged.
       const data = (err as { data?: { data?: { code?: string; limit?: number } } }).data?.data
       if (data?.code !== 'brand_quota_exceeded') throw err
-      pendingActivateId.value = null
+      pending.value = null
       toast.info(t('quota.brandBody', { limit: data.limit ?? 0 }))
     } finally {
-      activatingId.value = null
+      activating.value = false
     }
   }
 
@@ -71,113 +76,192 @@
     return diffTokens(previous?.tokensJson ?? {}, current.tokensJson ?? {})
   }
   const changesByIndex = computed(() => published.value.map((_, i) => changesFor(i)))
+
+  const dateOf = (iso: string) => absoluteDate(new Date(iso), locale.value)
+
+  function publisherOf(v: VersionRow): string | null {
+    if (v.publishedByEmail === REDACTED_EMAIL) return t('versions.formerMember')
+    if (v.publishedByEmail) return v.publishedByEmail
+    return v.publishedBy?.startsWith('machine:') ? t('versions.byKey') : null
+  }
+
+  const options = computed(() =>
+    published.value.map((v) => ({
+      value: v.id,
+      label: t('versions.name', { version: v.version }),
+    })),
+  )
+  const compareFrom = ref(published.value[1]?.id ?? '')
+  const compareTo = ref(published.value[0]?.id ?? '')
+  const tokensOf = (id: string) => published.value.find((v) => v.id === id)?.tokensJson ?? {}
+  const compared = computed(() =>
+    diffTokens(tokensOf(compareFrom.value), tokensOf(compareTo.value)),
+  )
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <h2 class="m-0">{{ t('versions.title') }}</h2>
+    <header>
+      <h2 class="m-0">{{ t('versions.title') }}</h2>
+      <p class="m-0 mt-2">{{ t('versions.intro') }}</p>
+      <p v-if="draft" class="m-0 mt-2">
+        {{ t('versions.draftWaiting', { date: dateOf(draft.createdAt) }) }}
+      </p>
+    </header>
 
-    <section v-if="draft">
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">{{ t('versions.draft') }}</h3>
-      <div class="p-4 bg-surface-raised border rounded-lg">
-        <p class="m-0">
-          <strong>{{ t('versions.draftLabel') }}</strong>
-          <span class="text-tertiary text-sm ml-2">
-            {{ t('versions.editedOn', { date: new Date(draft.createdAt).toLocaleString() }) }}
-          </span>
-        </p>
-      </div>
-    </section>
+    <GTEmptyState
+      v-if="!published.length"
+      :title="t('versions.empty')"
+      :text="t('versions.emptyBody')"
+      :heading-level="3"
+    />
 
-    <section>
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">
-        {{ t('versions.published') }}
-      </h3>
-      <ul v-if="published.length" class="list-reset grid gap-2">
-        <li
-          v-for="(v, index) in published"
-          :key="v.id"
-          class="p-4 bg-surface-raised border rounded-lg"
+    <ol v-else class="history list-reset">
+      <li v-for="(v, index) in published" :key="v.id">
+        <!-- The version's own main colour is DATA, so it is bound, not themed. -->
+        <span
+          class="history__tone"
+          :style="fieldStyle(v.tokensJson?.colors?.primary ?? null)"
+          aria-hidden="true"
         >
-          <div class="flex justify-between items-center">
-            <div class="flex flex-col gap-1">
-              <strong>v{{ v.version }}</strong>
-              <span class="text-tertiary text-sm">
-                {{ t('versions.publishedOn', { date: new Date(v.publishedAt!).toLocaleString() }) }}
-              </span>
-            </div>
-            <div class="flex items-center gap-3">
-              <GTBadge v-if="data?.activeVersionId === v.id" variant="success">
-                {{ t('versions.active') }}
-              </GTBadge>
-              <GTButton
-                v-else-if="canManage"
-                variant="secondary"
-                size="sm"
-                :loading="activatingId === v.id"
-                @click="pendingActivateId = v.id"
-              >
-                {{ t('versions.activate') }}
-              </GTButton>
-            </div>
-          </div>
-
+          <ToneBars class="history__bars" :color="v.tokensJson?.colors?.primary ?? null" on-field />
+          <b>{{ v.version }}</b>
+        </span>
+        <div class="history__text">
+          <h3 class="m-0">{{ t('versions.name', { version: v.version }) }}</h3>
+          <p class="m-0">
+            <template v-if="publisherOf(v)">{{ publisherOf(v) }}, </template>
+            <time :datetime="v.publishedAt!">{{ dateOf(v.publishedAt!) }}</time>
+          </p>
           <GTDetails
-            v-if="changesByIndex[index].length"
-            class="mt-3"
+            v-if="changesByIndex[index]!.length"
             :summary="
               index === published.length - 1
-                ? t('versions.diffFirst', { n: changesByIndex[index].length })
-                : t('versions.diffSummary', { n: changesByIndex[index].length })
+                ? t('versions.diffFirst', { n: changesByIndex[index]!.length })
+                : t(
+                    'versions.diffSummary',
+                    { n: changesByIndex[index]!.length },
+                    changesByIndex[index]!.length,
+                  )
             "
           >
-            <ul class="list-reset flex flex-col gap-1 mt-2">
-              <li
-                v-for="c in changesByIndex[index]"
-                :key="c.path"
-                class="flex items-center gap-2 text-sm font-mono"
-              >
-                <GTBadge :variant="c.kind === 'removed' ? 'warning' : 'neutral'">
-                  {{ t(`versions.diff.${c.kind}`) }}
-                </GTBadge>
-                <span>{{ c.path }}</span>
-                <span v-if="c.from" class="flex items-center gap-1 text-tertiary">
-                  <!-- Swatches show the versions' own stored color values — data,
-                       not theming (same precedent as the dashboard grid). -->
-                  <span
-                    v-if="isColorPath(c.path)"
-                    class="dash-swatch"
-                    :style="{ background: c.from }"
-                    aria-hidden="true"
-                  />
-                  {{ c.from }}
-                </span>
-                <span v-if="c.from && c.to" class="text-tertiary" aria-hidden="true">→</span>
-                <span v-if="c.to" class="flex items-center gap-1">
-                  <span
-                    v-if="isColorPath(c.path)"
-                    class="dash-swatch"
-                    :style="{ background: c.to }"
-                    aria-hidden="true"
-                  />
-                  {{ c.to }}
-                </span>
-              </li>
-            </ul>
+            <TokenChangeList :changes="changesByIndex[index]!" />
           </GTDetails>
-        </li>
-      </ul>
-      <p v-else class="text-tertiary">{{ t('versions.empty') }}</p>
+          <p v-else class="m-0">{{ t('versions.noChanges') }}</p>
+        </div>
+        <strong v-if="data?.activeVersionId === v.id" class="history__live">
+          {{ t('versions.active') }}
+        </strong>
+        <GTButton v-else-if="canManage" variant="secondary" @click="pending = v">
+          {{ t('versions.activate', { version: v.version }) }}
+        </GTButton>
+      </li>
+    </ol>
+
+    <section v-if="published.length > 1" class="flex flex-col gap-4">
+      <h2 class="m-0">{{ t('versions.compare') }}</h2>
+      <div class="flex flex-wrap gap-4">
+        <GTSelect v-model="compareFrom" :label="t('versions.compareFrom')" :options="options" />
+        <GTSelect v-model="compareTo" :label="t('versions.compareTo')" :options="options" />
+      </div>
+      <TokenChangeList v-if="compared.length" :changes="compared" />
+      <p v-else class="m-0" role="status">{{ t('versions.compareSame') }}</p>
     </section>
 
-    <ConfirmDialog
-      :open="pendingActivateId !== null"
-      :title="t('versions.activate')"
-      :message="t('versions.confirmActivate')"
-      :confirm-label="t('versions.activate')"
-      :loading="activatingId !== null"
+    <GTConfirmDialog
+      :open="pending !== null"
+      :title="t('versions.confirmTitle', { version: pending?.version ?? '' })"
+      :message="t('versions.confirmActivate', { version: pending?.version ?? '' })"
+      :confirm-label="t('versions.activate', { version: pending?.version ?? '' })"
+      :cancel-label="t('app.cancel')"
+      :close-label="t('app.close')"
+      :loading="activating"
       @confirm="confirmActivate"
-      @update:open="(v: boolean) => !v && (pendingActivateId = null)"
+      @update:open="(v: boolean) => !v && (pending = null)"
     />
   </div>
 </template>
+
+<style scoped>
+  .history {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .history > li {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin: 0;
+    padding-right: 1.5rem;
+    overflow: hidden;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 6px;
+  }
+
+  .history__tone {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    align-self: stretch;
+    width: clamp(7rem, 24vw, 18rem);
+    min-height: 9rem;
+    padding: 0.75rem 1rem;
+    color: var(--field-ink, var(--color-text));
+    background: var(--field, var(--color-surface-alt));
+  }
+
+  .history__bars {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 58%;
+  }
+
+  .history__tone b {
+    position: relative;
+    font-size: 3rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .history__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 1rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .history__live {
+    padding: 0.5rem 0.875rem;
+    color: var(--color-on-primary);
+    white-space: nowrap;
+    background: var(--color-primary);
+    border-radius: 4px;
+  }
+
+  @media (width <= 640px) {
+    .history > li {
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0 1rem 1rem;
+    }
+
+    .history__tone {
+      box-sizing: border-box;
+      width: calc(100% + 2rem);
+      min-height: 8rem;
+      margin: 0 -1rem;
+    }
+
+    .history__text {
+      flex-basis: 100%;
+      padding: 0;
+    }
+  }
+</style>

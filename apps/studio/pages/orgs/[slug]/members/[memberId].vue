@@ -2,6 +2,7 @@
   import { ownsIdentity } from '~~/lib/account-identity'
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
+  import { dayOnly } from '~~/utils/relative-time'
   import {
     ASSIGNABLE_ORG_ROLES,
     canAssignRole,
@@ -13,7 +14,7 @@
 
   definePageMeta({ layout: 'app' })
 
-  const { t, d } = useI18n()
+  const { t, locale } = useI18n()
   const route = useRoute()
   const router = useRouter()
   const slug = computed(() => route.params.slug as string)
@@ -93,20 +94,16 @@
     return canAssignRole(actorRole.value, role)
   }
 
-  // Owner is excluded — Better Auth's updateMemberRole can't promote to owner,
-  // it's a separate transfer flow. The picker reflects what the server can
-  // actually accept.
-  const ROLE_DEFS: Array<{ id: AssignableOrgRole; label: string; description: string }> =
-    ASSIGNABLE_ORG_ROLES.map((r) => ({
-      id: r,
-      label: t(`members.roles.${r}`),
-      description: t(`members.roleDescriptions.${r}`),
-    }))
+  const roleOptions = computed(() =>
+    ASSIGNABLE_ORG_ROLES.map((value) => ({
+      value,
+      label: t(`members.roles.${value}`),
+      hint: t(`members.roleDescriptions.${value}`),
+      disabled: value !== currentRole.value && !roleAssignable(value),
+    })),
+  )
 
-  // Sentry shows: "This user's organization role as an X has granted them a
-  // minimum team-level role of Y." For us, owner+manager get project:admin on
-  // every project automatically; member+admin get project:viewer; billing gets
-  // nothing.
+  // What the role in the team gives on every brand.
   const inheritedProjectRole = computed<'admin' | 'viewer' | null>(() => {
     if (currentRole.value === 'owner' || currentRole.value === 'manager') return 'admin'
     if (currentRole.value === 'admin' || currentRole.value === 'member') return 'viewer'
@@ -130,6 +127,7 @@
       return
     }
     await refresh()
+    toast.success(t('toasts.roleChanged'))
   }
 
   const toast = useToast()
@@ -157,17 +155,21 @@
 
   const removeOpen = ref(false)
   const removingMember = ref(false)
+  const removeError = ref<string | null>(null)
 
   async function confirmRemove() {
     if (!activeOrg.value?.id) return
     removingMember.value = true
+    removeError.value = null
     try {
       const res = await orgWrites.removeMember(activeOrg.value.id, memberId.value)
-      if (!res.error) {
-        removeOpen.value = false
-        toast.success(t('toasts.memberRemoved'))
-        await router.push(`/orgs/${slug.value}/members`)
+      if (res.error) {
+        removeError.value = res.error.message ?? t('memberDetail.removeError')
+        return
       }
+      removeOpen.value = false
+      toast.success(t('toasts.memberRemoved'))
+      await router.push(`/orgs/${slug.value}/members`)
     } finally {
       removingMember.value = false
     }
@@ -175,175 +177,139 @@
 </script>
 
 <template>
-  <section class="p-6 max-w-4xl mx-auto flex flex-col gap-4">
-    <PageBackLink :to="`/orgs/${slug}/members`" :label="t('nav.people')" />
-    <h1 class="m-0 mb-4 font-heading">
-      {{ member?.user?.name || member?.user?.email || t('memberDetail.loading') }}
-    </h1>
+  <section class="p-6 flex flex-col gap-8">
+    <div>
+      <PageBackLink :to="`/orgs/${slug}/members`" :label="t('nav.people')" />
+      <GTPageHeader
+        class="mt-4"
+        :title="member?.user?.name || member?.user?.email || t('memberDetail.loading')"
+      />
+    </div>
 
     <template v-if="member">
-      <!-- BASICS -->
-      <section class="border rounded-lg overflow-hidden bg-surface-raised">
-        <header
-          class="px-4 py-3 bg-surface border-b text-tertiary text-xs uppercase tracking-wider font-medium"
-        >
-          {{ t('memberDetail.basics') }}
-        </header>
-        <div class="grid grid-cols-3 gap-6 p-4">
+      <GTSummaryList>
+        <GTSummaryItem :label="t('members.colEmail')">
+          <span class="person__text">{{ member.user?.email }}</span>
+        </GTSummaryItem>
+        <GTSummaryItem :label="t('memberDetail.currentRole')">
+          {{ currentRole ? t(`members.roles.${currentRole}`) : '–' }}
+        </GTSummaryItem>
+        <GTSummaryItem :label="t('memberDetail.added')">
+          {{
+            member.createdAt
+              ? dayOnly(new Date(member.createdAt as unknown as string), locale)
+              : '–'
+          }}
+        </GTSummaryItem>
+      </GTSummaryList>
+
+      <section class="person-part">
+        <h2 class="m-0">{{ t('memberDetail.organizationRole') }}</h2>
+        <p v-if="!canManage" class="m-0">{{ t('memberDetail.cannotManageHierarchy') }}</p>
+        <p v-else-if="currentRole === 'owner'" class="m-0">{{ t('memberDetail.ownerRole') }}</p>
+        <form v-else class="flex flex-col gap-4" @submit.prevent="save">
+          <GTRadioGroup
+            :model-value="selectedRole ?? ''"
+            :label="t('memberDetail.chooseRole')"
+            :options="roleOptions"
+            @update:model-value="selectedRole = $event as AssignableOrgRole"
+          />
+          <GTAlert v-if="saveError" variant="error" :heading="saveError" />
           <div>
-            <p class="text-tertiary text-sm m-0 mb-1 font-medium">{{ t('auth.email') }}</p>
-            <p class="m-0 text-primary">{{ member.user?.email }}</p>
+            <GTButton type="submit" :disabled="!dirty" :loading="saving">
+              {{ t('memberDetail.save') }}
+            </GTButton>
           </div>
-          <div>
-            <p class="text-tertiary text-sm m-0 mb-1 font-medium">{{ t('memberDetail.status') }}</p>
-            <p class="m-0">{{ t('memberDetail.statusActive') }}</p>
-          </div>
-          <div>
-            <p class="text-tertiary text-sm m-0 mb-1 font-medium">{{ t('memberDetail.added') }}</p>
-            <p class="m-0">
-              {{
-                member.createdAt ? d(new Date(member.createdAt as unknown as string), 'short') : '—'
-              }}
-            </p>
-          </div>
-        </div>
+        </form>
       </section>
 
-      <!-- ORGANIZATION ROLE -->
-      <section class="border rounded-lg overflow-hidden bg-surface-raised">
-        <header
-          class="px-4 py-3 bg-surface border-b text-tertiary text-xs uppercase tracking-wider font-medium"
-        >
-          {{ t('memberDetail.organizationRole') }}
-        </header>
-        <ul class="list-reset m-0">
-          <li v-for="def in ROLE_DEFS" :key="def.id" class="border-b last:border-b-0">
-            <label
-              :class="[
-                'flex gap-4 p-5 cursor-pointer transition-colors',
-                {
-                  'bg-surface': selectedRole === def.id,
-                  'opacity-50 cursor-not-allowed':
-                    !canManage || (!roleAssignable(def.id) && def.id !== currentRole),
-                },
-              ]"
-              :for="`role-${def.id}`"
-            >
-              <input
-                :id="`role-${def.id}`"
-                v-model="selectedRole"
-                type="radio"
-                :value="def.id"
-                :disabled="!canManage || (!roleAssignable(def.id) && def.id !== currentRole)"
-                class="mt-1 shrink-0"
-              />
-              <div class="flex flex-col gap-1">
-                <strong class="text-base">{{ def.label }}</strong>
-                <span class="text-tertiary text-sm leading-relaxed">{{ def.description }}</span>
-              </div>
-            </label>
-          </li>
-        </ul>
-      </section>
-
-      <!-- PROJECTS (Sentry calls this section TEAM; we have projects instead) -->
-      <section class="border rounded-lg overflow-hidden bg-surface-raised">
-        <header
-          class="px-4 py-3 bg-surface border-b text-tertiary text-xs uppercase tracking-wider font-medium grid grid-cols-[1fr_auto_auto] gap-4 items-center"
-        >
-          <span>{{ t('memberDetail.projectsHeading') }}</span>
-          <span>{{ t('memberDetail.projectRole') }}</span>
-          <NuxtLink
-            :to="`/orgs/${slug}`"
-            class="text-primary no-underline normal-case tracking-normal font-normal text-sm"
-          >
-            {{ t('memberDetail.addToProject') }}
-          </NuxtLink>
-        </header>
-
-        <div
-          v-if="inheritedProjectRole"
-          class="flex items-center gap-3 px-4 py-3 bg-info-subtle border-l-4 border-l-info text-sm"
-        >
-          <GTIcon name="info-circle" size="sm" />
-          <span>
-            {{
-              t('memberDetail.inheritedNotice', {
-                role: t(`members.roles.${currentRole}`),
-                projectRole: t(`projectMembers.roles.${inheritedProjectRole}`),
-              })
-            }}
-          </span>
-        </div>
-
-        <ul v-if="projects?.length" class="list-reset m-0">
-          <li
-            v-for="p in projects"
-            :key="p.projectId"
-            class="grid grid-cols-[1fr_auto_auto] gap-4 items-center px-4 py-3 border-t"
-          >
-            <NuxtLink :to="`/orgs/${slug}/projects/${p.projectSlug}`" class="text-primary">
-              #{{ p.projectSlug }}
-            </NuxtLink>
-            <span class="text-sm">{{ t(`projectMembers.roles.${p.role}`) }}</span>
-            <span class="text-tertiary text-sm">{{ t('memberDetail.direct') }}</span>
-          </li>
-        </ul>
-        <p
-          v-else-if="!inheritedProjectRole"
-          class="px-4 py-6 text-tertiary text-sm text-center m-0"
-        >
-          {{ t('memberDetail.noProjects') }}
+      <section class="person-part">
+        <h2 class="m-0">{{ t('memberDetail.projectsHeading') }}</h2>
+        <p class="m-0">
+          {{
+            inheritedProjectRole
+              ? t('memberDetail.inheritedNotice', {
+                  role: t(`members.roles.${currentRole}`),
+                  projectRole: t(`projectMembers.roles.${inheritedProjectRole}`),
+                })
+              : t('memberDetail.noInherited')
+          }}
         </p>
+        <GTTable
+          v-if="projects?.length"
+          :caption="t('memberDetail.directCaption')"
+          caption-visible
+          :columns="[
+            { key: 'projectName', label: t('memberDetail.brand') },
+            { key: 'role', label: t('memberDetail.projectRole') },
+          ]"
+          :rows="projects as unknown as Record<string, unknown>[]"
+        >
+          <template #cell-projectName="{ row }">
+            <NuxtLink :to="`/orgs/${slug}/projects/${row.projectSlug}/people`">
+              {{ row.projectName }}
+            </NuxtLink>
+          </template>
+          <template #cell-role="{ value }">{{ t(`projectMembers.roles.${value}`) }}</template>
+        </GTTable>
+        <p v-else class="m-0">{{ t('memberDetail.noProjects') }}</p>
       </section>
 
-      <!-- Footer: save + remove -->
-      <footer class="flex justify-between items-center gap-4 pt-4">
-        <GTButton
-          v-if="canManage && currentRole !== 'owner'"
-          variant="negative"
-          @click="removeOpen = true"
-        >
-          {{ t('memberDetail.removeAction') }}
-        </GTButton>
-        <span v-else />
-        <div class="flex items-center gap-3">
-          <GTButton v-if="canTransfer" variant="outlined" @click="transferOpen = true">
+      <section v-if="canTransfer" class="person-part">
+        <h2 class="m-0">{{ t('memberDetail.transferHeading') }}</h2>
+        <p class="m-0">{{ t('memberDetail.confirmTransfer') }}</p>
+        <div>
+          <GTButton variant="secondary" @click="transferOpen = true">
             {{ t('memberDetail.transferAction') }}
           </GTButton>
-          <span v-if="!canManage" class="text-tertiary text-sm">
-            {{ t('memberDetail.cannotManageHierarchy') }}
-          </span>
-          <GTButton
-            :disabled="!canManage || !dirty || !selectedRole"
-            :loading="saving"
-            @click="save"
-          >
-            {{ t('memberDetail.save') }}
+        </div>
+      </section>
+
+      <section v-if="canManage && currentRole !== 'owner'" class="person-part">
+        <h2 class="m-0">{{ t('memberDetail.removeHeading') }}</h2>
+        <p class="m-0">{{ t('memberDetail.removeBody') }}</p>
+        <div>
+          <GTButton variant="negative" @click="removeOpen = true">
+            {{ t('memberDetail.removeAction') }}
           </GTButton>
         </div>
-      </footer>
-      <GTAlert v-if="saveError" variant="error" :heading="saveError" />
-      <GTAlert v-if="transferError" variant="error" :heading="transferError" />
+      </section>
 
-      <ConfirmDialog
+      <GTConfirmDialog
         v-model:open="transferOpen"
         :title="t('memberDetail.transferAction')"
-        :message="t('memberDetail.confirmTransfer')"
         :confirm-label="t('memberDetail.transferAction')"
+        :cancel-label="t('app.cancel')"
+        :close-label="t('app.close')"
         :loading="transferring"
         @confirm="confirmTransfer"
-      />
+      >
+        <p class="m-0">{{ t('memberDetail.confirmTransfer') }}</p>
+        <GTAlert v-if="transferError" variant="error" :heading="transferError" class="mt-3" />
+      </GTConfirmDialog>
 
-      <ConfirmDialog
+      <GTConfirmDialog
         v-model:open="removeOpen"
         :title="t('memberDetail.removeAction')"
-        :message="t('memberDetail.confirmRemove')"
         :confirm-label="t('memberDetail.removeAction')"
+        :cancel-label="t('app.cancel')"
+        :close-label="t('app.close')"
         destructive
         :loading="removingMember"
         @confirm="confirmRemove"
-      />
+      >
+        <p class="m-0">{{ t('memberDetail.confirmRemove') }}</p>
+        <GTAlert v-if="removeError" variant="error" :heading="removeError" class="mt-3" />
+      </GTConfirmDialog>
     </template>
   </section>
 </template>
+
+<style scoped>
+  .person-part {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 48rem;
+  }
+</style>

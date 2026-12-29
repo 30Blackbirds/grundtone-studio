@@ -469,17 +469,6 @@ main {
   gap: 2.5rem;
 }
 
-/* 🔴 A KEY PREFIX IS ONE UNBREAKABLE WORD. `min-width: 0` lets the flex item
-   shrink, but `gt_pub_devbypass…` has no space to break at, so its min-content
-   width still pushed Revoke off the screen at 375 ([designer], KH-1023 —
-   measured 67px, and 79px still remained after the flex fix alone).
-   `anywhere` rather than `break-word`: the latter only breaks when the word
-   alone overflows its own line box, which is not the case inside a row that is
-   itself being squeezed. */
-.api-key__prefix {
-  overflow-wrap: anywhere;
-}
-
 /* 🔴 A GRID ITEM DEFAULTS TO `min-width: auto`, SO A WIDE CHILD PUSHES THE
    TRACK PAST THE CONTAINER instead of shrinking. Without this the token editor
    overflowed the page horizontally at 375 ([designer], KH-1023).
@@ -520,174 +509,6 @@ main {
   /* The whole preview is longer than the screen, so it cannot stay in view. */
   .editor-layout__preview:has([data-whole='true']) {
     position: static;
-  }
-}
-
-/* ── Revisionslog (redesign R3, [designer] 2026-09-17) ─────────────────────
-   One table with day rows inside it, a one-row toolbar, the IP visible on every
-   row. Compliance surface: nothing that matters for an audit hides in a tooltip. */
-.audit-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-}
-
-.audit-toolbar__search {
-  flex: 1 1 16rem;
-}
-
-/* A native select sizes itself to its longest option (an email, a long action
-   label), which pushed Refresh/Export to a second row at 1440px (measured
-   1172px needed vs 1070px available). Capped so the toolbar is one row, as the
-   prototype; the selected text truncates, the options stay complete. */
-.audit-toolbar > .gt-input-field:not(.audit-toolbar__search) {
-  flex: 0 1 11rem;
-  min-width: 8rem;
-}
-
-.audit-toolbar > .gt-input-field:not(.audit-toolbar__search) select {
-  width: 100%;
-}
-
-.audit-toolbar__actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-left: auto;
-}
-
-.audit-table-wrap {
-  overflow-x: auto;
-  container-type: inline-size;
-}
-
-.audit-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-}
-
-.audit-table th,
-.audit-table td {
-  padding: 0.625rem 0.875rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-.audit-table thead th {
-  font-size: 0.6875rem;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-  border-bottom: 1px solid var(--color-border-light, var(--color-border-medium));
-}
-
-.audit-table tbody td {
-  border-top: 1px solid var(--color-border-light, var(--color-border-medium));
-}
-
-.audit-table__day th {
-  padding-top: 0.5rem;
-  padding-bottom: 0.375rem;
-  font-size: 0.6875rem;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-  background-color: var(--color-surface);
-  border-top: 1px solid var(--color-border-light, var(--color-border-medium));
-}
-
-.audit-table__time {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.audit-table th.audit-table__time {
-  text-align: right;
-}
-
-.audit-actor {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.audit-actor__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.375rem;
-  height: 1.375rem;
-  border-radius: 999px;
-  flex-shrink: 0;
-  font-size: 0.625rem;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-primary);
-  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
-}
-
-.audit-object {
-  font-family: var(--font-family-mono);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-  background: none;
-  padding: 0;
-}
-
-.audit-ip {
-  display: block;
-  margin-top: 0.125rem;
-  font-family: var(--font-family-mono);
-  font-size: 0.6875rem;
-  color: var(--color-text-tertiary);
-}
-
-/* Cards when the TABLE's own width is too small, not at a viewport width.
-   Measured 2026-09-17 with IPv6 rows and long objects: the table needs ~641px,
-   and its wrapper drops below that in two ranges: ~901-1030px (sidebar still
-   shown) and <= ~725px (drawer). A container query covers both; 660px leaves
-   a little room. */
-@container (width < 660px) {
-  .audit-table,
-  .audit-table tbody {
-    display: block;
-  }
-
-  .audit-table thead {
-    display: none;
-  }
-
-  .audit-table__day,
-  .audit-table__day th {
-    display: block;
-  }
-
-  .audit-table tbody tr:not(.audit-table__day) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: 0.75rem;
-    padding: 0.625rem 0.875rem;
-    border-top: 1px solid var(--color-border-light, var(--color-border-medium));
-  }
-
-  .audit-table tbody td {
-    display: block;
-    padding: 0;
-    border-top: 0;
-  }
-
-  .audit-table tbody td:nth-child(2),
-  .audit-table tbody td:nth-child(3) {
-    grid-column: 1 / -1;
-    margin-top: 0.25rem;
-  }
-
-  /* Time beside the actor on the card's first line. */
-  .audit-table tbody td.audit-table__time {
-    grid-column: 2;
-    grid-row: 1;
   }
 }
 
@@ -1098,118 +919,23 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* Table from 1024px, cards below. Both renderings exist in the markup;
-   `display: none` removes one from the layout AND from the accessibility tree,
-   so only one is ever announced.
-
-   64rem is not a studio number: it is grundtone's `lg` step (1024px), and
-   `width < 64rem` stacks below it exactly as GTTable's `stackBelow="lg"` does
-   (max-width: 1024px - 0.02px). [designer] measured 920px as the narrowest
-   width where these tables fit (R1/R5/R6, KH-1022) and chose the next library
-   step up (2026-11-12) instead of a studio-only value. Between 920 and 1024
-   the cards show a little longer, which is the safe direction: a table below
-   920 overflows, cards above it only take more height. */
-
-/* 🔴 ONE TABLE/CARDS SWAP, SHARED — members (#309) and API keys use the same
-   pair, so the breakpoint lives in one rule instead of one per screen.
-   The same lesson as .card-row: a pattern copied per screen is a pattern
-   cured per screen, and one gets forgotten.
-   The narrow list owns its own `display` and `gap` and must NOT carry the
-   `grid`/`gap-2` utilities — grundtone's utility sheet loads AFTER this file,
-   so `.grid { display: grid }` would beat `display: none` at equal specificity
-   (measured on #309 at 1440: both renderings visible, the list twice). */
-.table-narrow {
-  display: none;
-  gap: 0.5rem;
+/* GTPageHeader draws its h1 at the size of an h2, so a page and its sections
+   looked equal. Two classes, because its own CSS is loaded after this file. */
+.gt-page-header .gt-page-header__title {
+  font-size: var(--font-size-3xl);
 }
 
-@media (width < 64rem) {
-  .table-wide {
-    display: none;
-  }
-
-  .table-narrow {
-    display: grid;
-  }
-}
-
-/* 🔴 THE ROLE PILL IS GREY, BUT ITS TEXT IS DARKER THAN THE PROTOTYPE'S, AND
-   THAT IS A DELIBERATE, MEASURED DEVIATION.
-
-   The R5 prototype styles the pill `color: var(--t2)` (#6c757d) on
-   `var(--surface-alt)` (#f0f1f2). Computed: 4.15:1 — under AA for small text.
-   [designer] measured that exact pair on the before-state and listed it among
-   the three failures, then wrote the instruction this follows: "grey pills OR a
-   text colour that reaches 4.5:1; do not carry the coloured text over."
-
-   Building the prototype literally would have reproduced a failure they had
-   already flagged. `--color-text` on the same pill is 13.64:1. The pill stays
-   grey — only the text darkens — so the prototype's intent survives and the
-   contrast does too. [designer] should confirm the darker text.
-
-   STILL NEEDED ON @grundtone/vue 3.3.0, measured 2026-10-24 with this rule
-   removed: 3.3.0 moved the four TINTED variants to --color-text (warning,
-   success, info, error now 12.5-14.3:1), but `neutral` still paints
-   --color-text-secondary on --color-surface-alt — rgb(108,117,125) on
-   rgb(240,241,242), 4.15:1, the same failing pair. Remove this rule only when
-   the library's neutral variant passes AA, and re-measure. */
-.members-wide .gt-badge,
-.members-narrow .gt-badge {
-  color: var(--color-text);
-}
-
-/* Section headings match the prototype's small uppercase label rather than the
-   18px/700 h2 the before-state used ([designer] measured that gap). */
-.members-section-heading {
-  margin: 1.5rem 0 0.75rem;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-text-tertiary);
-}
-
-.member-cell {
+/* A person in a table. The initials are decoration next to the name, and an
+   address has no place to break. */
+.person {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
 }
 
-.member-cell__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* The avatar is a decorative initial, not an identity: `aria-hidden`, and the
-   name sits next to it as real text. */
-.member-avatar {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
-  border-radius: 999px;
-  background: var(--color-surface-alt);
-  color: var(--color-primary);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-}
-
-.member-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  white-space: nowrap;
-}
-
-.member-status__dot {
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
-  border-radius: 999px;
-  background: var(--color-success);
+.person__text {
+  overflow-wrap: anywhere;
 }
 
 /* R8 onboarding (KH-1026), 1:1 with redesign-r8-onboarding.html's `.ob__steps`
@@ -1247,8 +973,7 @@ main {
 /* The prototype's `.ob__ic`: a 44px rounded square holding the step's glyph,
    tinted 12% of primary. `color-mix` because the tint has to follow whatever
    primary the brand resolves to, not a frozen hex. */
-.onboarding-step-icon,
-.empty-state__icon {
+.onboarding-step-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1265,31 +990,4 @@ main {
 .onboarding-step-title {
   font-size: 1.1875rem;
   font-weight: 700;
-}
-
-/* The shared empty state (UX-audit #10). Centred, because it is a signpost
-   rather than content: an icon, what is missing, and the way out. */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 2rem 1.5rem;
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-lg);
-  text-align: center;
-}
-
-.empty-state__title {
-  font-weight: 600;
-}
-
-.empty-state__body {
-  max-width: 38ch;
-  font-size: var(--font-size-sm);
-}
-
-.empty-state__action {
-  margin-top: 0.25rem;
 }

@@ -2,9 +2,10 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import VersionHistory from './VersionHistory.vue'
-import ConfirmDialog from './ConfirmDialog.vue'
+import TokenChangeList from './TokenChangeList.vue'
+import { REDACTED_EMAIL } from '../lib/deleted-person'
 
 // Stub Nuxt auto-imports the SFC reaches for. useAsyncData mirrors Nuxt's
 // shape: calls the fetcher once at setup time, exposes a reactive `data`
@@ -29,15 +30,11 @@ vi.stubGlobal(
   },
 )
 vi.stubGlobal('useRequestHeaders', () => ({}))
-
-const GTBadge = defineComponent({
-  name: 'GTBadge',
-  props: ['variant'],
-  setup(props, { slots }) {
-    return () =>
-      h('span', { 'data-test': 'gt-badge', 'data-variant': props.variant }, slots.default?.())
-  },
-})
+vi.stubGlobal('useI18n', () => ({
+  t: (key: string, params?: object) => (params ? `${key} ${JSON.stringify(params)}` : key),
+  te: () => true,
+  locale: ref('en'),
+}))
 
 const GTButton = defineComponent({
   name: 'GTButton',
@@ -57,20 +54,32 @@ const GTButton = defineComponent({
   },
 })
 
-const GTModal = defineComponent({
-  name: 'GTModal',
-  props: ['open', 'title', 'persistent'],
-  emits: ['update:open', 'close'],
-  setup(props, { slots }) {
+const GTConfirmDialog = defineComponent({
+  name: 'GTConfirmDialog',
+  props: ['open', 'title', 'message', 'confirmLabel', 'cancelLabel', 'loading'],
+  emits: ['update:open', 'confirm'],
+  setup(props, { emit }) {
     return () =>
       props.open
-        ? h('div', { 'data-test': 'gt-modal', 'data-title': props.title }, [
-            slots.default?.(),
-            slots.footer?.(),
+        ? h('div', { 'data-test': 'dialog' }, [
+            props.title,
+            h('a', { 'data-test': 'confirm', onClick: () => emit('confirm') }),
+            h('a', { 'data-test': 'cancel', onClick: () => emit('update:open', false) }),
           ])
         : null
   },
 })
+const GTEmptyState = defineComponent({
+  props: ['title', 'text'],
+  template: `<p data-test="empty">{{ title }} {{ text }}</p>`,
+})
+const GTSelect = defineComponent({
+  name: 'GTSelect',
+  props: ['modelValue', 'options', 'label'],
+  emits: ['update:modelValue'],
+  template: `<i />`,
+})
+const ToneBars = defineComponent({ props: ['color'], template: `<i />` })
 
 const GTDetails = defineComponent({
   name: 'GTDetails',
@@ -82,7 +91,15 @@ const GTDetails = defineComponent({
 })
 
 const global = {
-  components: { GTBadge, GTButton, GTModal, GTDetails, ConfirmDialog },
+  components: {
+    GTButton,
+    GTConfirmDialog,
+    GTDetails,
+    GTEmptyState,
+    GTSelect,
+    ToneBars,
+    TokenChangeList,
+  },
   mocks: {
     $t: (k: string, params?: Record<string, unknown>) =>
       params ? `${k}(${JSON.stringify(params)})` : k,
@@ -91,13 +108,15 @@ const global = {
 
 const PROJECT_ID = 'project-1'
 
-function v(id: string, version: number, status: 'draft' | 'published'): unknown {
+function v(id: string, version: number, status: 'draft' | 'published', over: object = {}): unknown {
   return {
     id,
     version,
     status,
     publishedAt: status === 'published' ? '2026-05-20T12:00:00Z' : null,
     createdAt: '2026-05-19T08:00:00Z',
+    tokensJson: {},
+    ...over,
   }
 }
 
@@ -125,182 +144,102 @@ beforeEach(() => {
   fetchMock.mockReset()
 })
 
+async function open(versions: unknown[], activeVersionId: string | null = null, canManage = true) {
+  fetchMock.mockResolvedValueOnce({ versions, activeVersionId })
+  const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage }, global })
+  await flushPromises()
+  return w
+}
+const activateCalls = () =>
+  fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/activate'))
+
 describe('VersionHistory', () => {
-  it('renders an empty state when no versions exist', async () => {
-    fetchMock.mockResolvedValueOnce({ versions: [], activeVersionId: null })
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: true },
-      global,
-    })
-    await flushPromises()
-    expect(w.text()).toContain('versions.empty')
+  it('says why there are no versions, and that a draft is waiting', async () => {
+    const w = await open([v('d1', 0, 'draft')])
+    expect(w.find('[data-test="empty"]').text()).toContain('versions.emptyBody')
+    expect(w.text()).toContain('versions.draftWaiting')
   })
 
-  it('shows the draft section when a draft exists', async () => {
-    fetchMock.mockResolvedValueOnce({
-      versions: [v('d1', 0, 'draft')],
-      activeVersionId: null,
-    })
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: true },
-      global,
-    })
-    await flushPromises()
-    expect(w.text()).toContain('versions.draftLabel')
+  it('has one row for each version, and marks the live one instead of a button', async () => {
+    const w = await open([v('p2', 2, 'published'), v('p1', 1, 'published')], 'p2')
+    const rows = w.findAll('ol > li')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).toContain('versions.active')
+    expect(rows[0]!.find('button').exists()).toBe(false)
+    expect(rows[1]!.text()).not.toContain('versions.active')
+    expect(rows[1]!.find('button').exists()).toBe(true)
   })
 
-  it('renders one row per published version with v{n} label', async () => {
-    fetchMock.mockResolvedValueOnce({
-      versions: [v('p1', 1, 'published'), v('p2', 2, 'published'), v('p3', 3, 'published')],
-      activeVersionId: 'p2',
-    })
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: true },
-      global,
-    })
-    await flushPromises()
-    expect(w.text()).toContain('v1')
-    expect(w.text()).toContain('v2')
-    expect(w.text()).toContain('v3')
+  it('has no buttons for people who may only look', async () => {
+    const w = await open([v('p2', 2, 'published'), v('p1', 1, 'published')], 'p2', false)
+    expect(w.findAll('button')).toHaveLength(0)
   })
 
-  it('marks the active version with a success badge and no activate button', async () => {
-    fetchMock.mockResolvedValueOnce({
-      versions: [v('p1', 1, 'published'), v('p2', 2, 'published')],
-      activeVersionId: 'p2',
-    })
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: true },
-      global,
-    })
-    await flushPromises()
-    const badges = w.findAll('[data-test="gt-badge"]')
-    expect(badges).toHaveLength(1)
-    expect(badges[0].attributes('data-variant')).toBe('success')
-    // One activate button only — for p1, the non-active row.
-    expect(w.findAll('[data-test="gt-button"]')).toHaveLength(1)
+  it.each([
+    [{ publishedBy: 'u1', publishedByEmail: 'joan@example.com' }, 'joan@example.com'],
+    [{ publishedBy: 'u1', publishedByEmail: REDACTED_EMAIL }, 'versions.formerMember'],
+    [{ publishedBy: 'machine:k1', publishedByEmail: null }, 'versions.byKey'],
+  ])('says who published: %o', async (over, text) => {
+    const w = await open([v('p1', 1, 'published', over)], 'p1')
+    expect(w.find('ol > li').text()).toContain(text)
+    expect(w.text()).not.toContain(REDACTED_EMAIL)
   })
 
-  it('hides activate buttons when canManage is false', async () => {
-    fetchMock.mockResolvedValueOnce({
-      versions: [v('p1', 1, 'published'), v('p2', 2, 'published')],
-      activeVersionId: 'p2',
-    })
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: false },
-      global,
-    })
+  it('asks first, then makes the version live and says so to the page', async () => {
+    const versions = [v('p2', 2, 'published'), v('p1', 1, 'published')]
+    const w = await open(versions, 'p1')
+    await w.find('ol button').trigger('click')
+    expect(w.find('[data-test="dialog"]').exists()).toBe(true)
+    expect(activateCalls()).toHaveLength(0)
+
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce({ versions, activeVersionId: 'p2' })
+    await w.find('[data-test="confirm"]').trigger('click')
     await flushPromises()
-    // Active badge still renders, but no buttons.
-    expect(w.findAll('[data-test="gt-badge"]')).toHaveLength(1)
-    expect(w.findAll('[data-test="gt-button"]')).toHaveLength(0)
-  })
-
-  it('activate: opens the confirm dialog, POSTs on confirm, refreshes, emits "activated"', async () => {
-    fetchMock
-      .mockResolvedValueOnce({
-        // initial fetch
-        versions: [v('p1', 1, 'published'), v('p2', 2, 'published')],
-        activeVersionId: 'p1',
-      })
-      .mockResolvedValueOnce({ version: 2, activatedAt: new Date() }) // POST /activate
-      .mockResolvedValueOnce({
-        // refresh after activate
-        versions: [v('p1', 1, 'published'), v('p2', 2, 'published')],
-        activeVersionId: 'p2',
-      })
-
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: true },
-      global,
-    })
-    await flushPromises()
-
-    const activateButton = w.find('[data-test="gt-button"]')
-    await activateButton.trigger('click')
-    await flushPromises()
-
-    // Dialog open, nothing POSTed yet.
-    const modal = w.find('[data-test="gt-modal"]')
-    expect(modal.exists()).toBe(true)
-    expect(
-      fetchMock.mock.calls.filter(([url]) => typeof url === 'string' && url.includes('/activate')),
-    ).toHaveLength(0)
-
-    // Confirm via the dialog's confirm button (labelled with the activate key).
-    const confirmBtn = modal
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.text().includes('versions.activate'))
-    expect(confirmBtn).toBeDefined()
-    await confirmBtn!.trigger('click')
-    await flushPromises()
-
-    const postCall = fetchMock.mock.calls.find(
-      ([url]) => typeof url === 'string' && url.includes('/activate'),
-    )
-    expect(postCall).toBeDefined()
-    expect(postCall![0]).toBe(`/api/projects/${PROJECT_ID}/activate`)
-    expect((postCall![1] as { body?: { versionId: string } }).body?.versionId).toBe('p2')
-    // `activated` event fired exactly once and the dialog closed.
+    expect(activateCalls()).toEqual([
+      [`/api/projects/${PROJECT_ID}/activate`, { method: 'POST', body: { versionId: 'p2' } }],
+    ])
     expect(w.emitted('activated')).toHaveLength(1)
-    expect(w.find('[data-test="gt-modal"]').exists()).toBe(false)
+    expect(w.find('[data-test="dialog"]').exists()).toBe(false)
   })
 
-  it('activate: cancelling the dialog aborts without a POST', async () => {
-    fetchMock.mockResolvedValueOnce({
-      versions: [v('p1', 1, 'published'), v('p2', 2, 'published')],
-      activeVersionId: 'p1',
-    })
-    const w = mount(Wrapper, {
-      props: { projectId: PROJECT_ID, canManage: true },
-      global,
-    })
-    await flushPromises()
-
-    await w.find('[data-test="gt-button"]').trigger('click')
-    await flushPromises()
-
-    const modal = w.find('[data-test="gt-modal"]')
-    expect(modal.exists()).toBe(true)
-    const cancelBtn = modal
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.text().includes('confirm.cancel'))
-    await cancelBtn!.trigger('click')
-    await flushPromises()
-
-    // Dialog closed; no POST hit the network.
-    expect(w.find('[data-test="gt-modal"]').exists()).toBe(false)
-    const postCalls = fetchMock.mock.calls.filter(
-      ([url]) => typeof url === 'string' && url.includes('/activate'),
-    )
-    expect(postCalls).toHaveLength(0)
+  it('does nothing when the question is cancelled', async () => {
+    const w = await open([v('p2', 2, 'published'), v('p1', 1, 'published')], 'p1')
+    await w.find('ol button').trigger('click')
+    await w.find('[data-test="cancel"]').trigger('click')
+    expect(w.find('[data-test="dialog"]').exists()).toBe(false)
+    expect(activateCalls()).toHaveLength(0)
     expect(w.emitted('activated')).toBeUndefined()
   })
 
-  it('renders a token diff vs the previous version inside a details fold', async () => {
-    fetchMock.mockResolvedValueOnce({
-      versions: [
-        {
-          ...(v('p2', 2, 'published') as object),
-          tokensJson: { colors: { primary: '#004a94' } },
-        },
-        {
-          ...(v('p1', 1, 'published') as object),
-          tokensJson: { colors: { primary: '#0059b3' } },
-        },
+  it('lists what changed from the version before', async () => {
+    const w = await open(
+      [
+        v('p2', 2, 'published', { tokensJson: { colors: { primary: '#004a94' } } }),
+        v('p1', 1, 'published', { tokensJson: { colors: { primary: '#0059b3' } } }),
       ],
-      activeVersionId: 'p2',
-    })
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-
+      'p2',
+    )
     const folds = w.findAll('[data-test="gt-details"]')
-    // v2 diffs against v1 (1 change); v1 is the first version (1 token set).
     expect(folds).toHaveLength(2)
-    expect(folds[0].attributes('data-summary')).toContain('versions.diffSummary')
-    expect(folds[0].text()).toContain('colors.primary')
-    expect(folds[0].text()).toContain('#0059b3')
-    expect(folds[0].text()).toContain('#004a94')
-    expect(folds[1].attributes('data-summary')).toContain('versions.diffFirst')
+    expect(folds[0]!.attributes('data-summary')).toContain('versions.diffSummary')
+    expect(folds[0]!.text()).toMatch(/#0059b3.*#004a94/)
+    expect(folds[1]!.attributes('data-summary')).toContain('versions.diffFirst')
+  })
+
+  it('compares any two versions, and says when they are the same', async () => {
+    const tokens = (primary: string) => ({ tokensJson: { colors: { primary } } })
+    const w = await open(
+      [
+        v('p3', 3, 'published', tokens('#111111')),
+        v('p2', 2, 'published', tokens('#222222')),
+        v('p1', 1, 'published', tokens('#111111')),
+      ],
+      'p3',
+    )
+    const compare = () => w.find('section').text()
+    expect(compare()).toMatch(/#222222.*#111111/)
+    w.findAllComponents({ name: 'GTSelect' })[0]!.vm.$emit('update:modelValue', 'p1')
+    await flushPromises()
+    expect(compare()).toContain('versions.compareSame')
   })
 })

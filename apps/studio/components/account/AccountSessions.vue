@@ -111,11 +111,13 @@
       </GTButton>
     </div>
 
-    <ConfirmDialog
+    <GTConfirmDialog
       :open="confirmOthers"
       :title="t('account.sessions.endOthers')"
       :message="t('account.sessions.endOthersConfirm')"
       :confirm-label="t('account.sessions.endOthers')"
+      :cancel-label="t('app.cancel')"
+      :close-label="t('app.close')"
       destructive
       :loading="endingOthers"
       @confirm="endOthers"

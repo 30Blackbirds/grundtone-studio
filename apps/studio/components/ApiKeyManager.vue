@@ -1,8 +1,9 @@
 <script setup lang="ts">
-  import { dayOnly } from '~~/utils/relative-time'
+  import { MAX_KEY_DOMAINS, parseKeyDomains } from '~~/utils/key-domains'
+  import { absoluteDate, dayOnly, relativeTime } from '~~/utils/relative-time'
 
   const props = defineProps<{ projectId: string; canManage: boolean }>()
-  const { t, d } = useI18n()
+  const { t, locale } = useI18n()
 
   interface ApiKeyRow {
     id: string
@@ -54,10 +55,24 @@
   // Carried alongside the plaintext so the install snippet (CDN-only) never
   // renders a secret key, which is a server/CLI credential, not a URL token.
   const createdKeyType = ref<'publishable' | 'secret'>('publishable')
-  const copyState = ref<'idle' | 'copied'>('idle')
-  const idCopyState = ref<'idle' | 'copied'>('idle')
+  const copied = ref(false)
+  const askBeforeClosing = ref(false)
+
+  const domains = computed(() => parseKeyDomains(newOrigins.value))
+  const tried = ref(false)
+  const domainError = computed(() => {
+    if (!tried.value) return ''
+    if (domains.value.wrong.length) {
+      return t('apiKeys.domainWrong', { domain: domains.value.wrong.join(', ') })
+    }
+    return domains.value.domains.length > MAX_KEY_DOMAINS
+      ? t('apiKeys.domainsTooMany', { max: MAX_KEY_DOMAINS })
+      : ''
+  })
 
   async function createKey() {
+    tried.value = true
+    if (newKeyType.value === 'publishable' && domainError.value) return
     creating.value = true
     createError.value = null
     try {
@@ -68,10 +83,7 @@
           body: {
             environment: newEnv.value,
             keyType: newKeyType.value,
-            allowedOrigins: newOrigins.value
-              .split('\n')
-              .map((s) => s.trim())
-              .filter(Boolean),
+            allowedOrigins: newKeyType.value === 'publishable' ? domains.value.domains : [],
             // Server validates [1, 1_000_000] and 400s on violation; we
             // coerce + clamp client-side so out-of-range values never round-
             // trip. Also handles scientific notation from the number input.
@@ -81,7 +93,8 @@
       )
       createdPlaintext.value = res.plaintext
       createdKeyType.value = newKeyType.value
-      // The secret is shown ONCE, in the alert on the page — not inside the
+      copied.value = false
+      // The secret is shown ONCE, on the page — not inside the
       // modal, which a reflexive Escape would close with the key still unseen.
       showCreate.value = false
       newOrigins.value = ''
@@ -89,180 +102,247 @@
       newKeyType.value = 'publishable'
       newRateLimit.value = DEFAULT_RATE_LIMIT
       await refresh()
-    } catch (err) {
-      createError.value = (err as Error).message
+    } catch {
+      createError.value = t('apiKeys.createFailed')
     } finally {
       creating.value = false
     }
   }
 
-  async function copyProjectId() {
-    await navigator.clipboard.writeText(props.projectId)
-    idCopyState.value = 'copied'
-    setTimeout(() => (idCopyState.value = 'idle'), 2000)
+  // The key cannot be shown again, so closing it uncopied asks once.
+  function closeCreated() {
+    if (copied.value) createdPlaintext.value = null
+    else askBeforeClosing.value = true
   }
-
-  async function copyPlaintext() {
-    if (!createdPlaintext.value) return
-    await navigator.clipboard.writeText(createdPlaintext.value)
-    copyState.value = 'copied'
-    setTimeout(() => (copyState.value = 'idle'), 2000)
-  }
-
-  function dismissPlaintext() {
+  function closeUncopied() {
+    askBeforeClosing.value = false
     createdPlaintext.value = null
-    showCreate.value = false
   }
 
   function openCreate() {
     createError.value = null
+    tried.value = false
     showCreate.value = true
   }
 
   const toast = useToast()
-  const pendingRevokeId = ref<string | null>(null)
+  const stopping = ref<ApiKeyRow | null>(null)
   const revoking = ref(false)
+  const revokeFailed = ref(false)
+
+  function askToStop(id: unknown) {
+    revokeFailed.value = false
+    stopping.value = keys.value.find((k) => k.id === id) ?? null
+  }
 
   async function confirmRevoke() {
-    if (!pendingRevokeId.value) return
+    if (!stopping.value) return
     revoking.value = true
+    revokeFailed.value = false
     try {
-      await $fetch(`/api/projects/${props.projectId}/api-keys/${pendingRevokeId.value}`, {
+      await $fetch(`/api/projects/${props.projectId}/api-keys/${stopping.value.id}`, {
         method: 'DELETE',
       })
       await refresh()
-      pendingRevokeId.value = null
+      stopping.value = null
       toast.success(t('toasts.keyRevoked'))
+    } catch {
+      // Said inside the dialog, which stays open so it can be tried again.
+      revokeFailed.value = true
     } finally {
       revoking.value = false
     }
   }
 
-  const activeKeys = computed(() => (keys.value ?? []).filter((k) => !k.revokedAt))
+  const activeKeys = computed(() => keys.value.filter((k) => !k.revokedAt))
+  const revokedKeys = computed(() => keys.value.filter((k) => k.revokedAt))
 
-  const { locale } = useI18n()
-  // "Oprettet" is a date with no clock, like the R5 tables (dayOnly, #309).
-  const created = (iso: string) => dayOnly(new Date(iso), locale.value)
+  const day = (iso: string) => dayOnly(new Date(iso), locale.value)
+  const exact = (iso: string) => absoluteDate(new Date(iso), locale.value)
   const lastUsed = (iso: string | null) =>
-    iso ? t('apiKeys.lastUsed', { date: d(new Date(iso), 'short') }) : t('apiKeys.neverUsed')
+    iso ? relativeTime(new Date(iso), new Date(), locale.value) : t('apiKeys.neverUsed')
+  const kindOf = (k: ApiKeyRow) =>
+    k.keyType === 'secret' ? t('apiKeys.kindServer') : t('apiKeys.kindApp')
 
-  // 🔴 NO "NAVN" COLUMN. The R7 prototype's first column is the key's name,
-  // and api_keys has no name field (server/db/schema/studio.ts). Adding one is
-  // a schema change that KH-1023 routes through [sikkerhed] — so this table is
-  // built without it, and the column goes in when the field exists. The
-  // prefix column ("Nøgle") is what identifies a key until then.
+  // No name column: a key has no name in the database yet. The start of the
+  // key is what tells them apart until it does.
   const keyRows = computed(() =>
     activeKeys.value.map((k) => ({
       id: k.id,
       key: k.keyPrefix,
-      keyType: k.keyType,
-      env: k.environment,
-      origins: k.allowedOrigins,
-      rateLimit: k.rateLimit,
-      lastUsed: lastUsed(k.lastUsedAt),
-      created: created(k.createdAt),
+      kind: kindOf(k),
+      env: t(k.environment === 'live' ? 'apiKeys.envLive' : 'apiKeys.envTest'),
+      domains:
+        k.keyType === 'secret'
+          ? t('apiKeys.domainsServer')
+          : k.allowedOrigins.join(', ') || t('apiKeys.anyOrigin'),
+      limit: k.keyType === 'secret' ? '' : t('apiKeys.rateLimitBadge', { n: k.rateLimit }),
+      lastUsedAt: k.lastUsedAt,
+      created: day(k.createdAt),
     })),
   )
-  const revokedKeys = computed(() => (keys.value ?? []).filter((k) => k.revokedAt))
 
-  // First active publishable key drives the install snippet UI (the CDN
-  // /k route is publishable-only). A freshly created publishable key takes
-  // precedence so the snippet matches what the user is about to copy; secret
-  // keys are server/CLI credentials and never belong in the CDN snippet.
-  const snippetKey = computed(() => {
-    if (createdPlaintext.value && createdKeyType.value !== 'secret') return createdPlaintext.value
-    return activeKeys.value.find((k) => k.keyType !== 'secret')?.keyPrefix ?? null
-  })
+  // Only a key shown in full can go into the snippet. The start of a stored key
+  // would make code that looks ready and fails. Server keys never go to a CDN.
+  const snippetKey = computed(() =>
+    createdKeyType.value === 'publishable' ? createdPlaintext.value : null,
+  )
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <header class="flex justify-between items-center">
-      <div class="flex items-center gap-2">
+  <div class="flex flex-col gap-8">
+    <section class="flex flex-col gap-4">
+      <header class="flex flex-wrap gap-3 justify-between items-center">
         <h2 class="m-0">{{ t('apiKeys.title') }}</h2>
-        <GTTooltip :content="t('apiKeys.whatIsItTooltip')" position="bottom">
-          <button type="button" class="text-tertiary" :aria-label="t('apiKeys.whatIsItLabel')">
-            <GTIcon name="info-circle" size="sm" />
-          </button>
-        </GTTooltip>
-      </div>
-      <GTButton v-if="canManage" @click="openCreate">
-        {{ t('apiKeys.create') }}
-      </GTButton>
-    </header>
-    <p class="text-tertiary text-sm m-0 -mt-4">
-      {{ t('apiKeys.subtitleActive', { n: activeKeys.length }, activeKeys.length) }}
-    </p>
+        <GTButton v-if="canManage && activeKeys.length" @click="openCreate">
+          {{ t('apiKeys.create') }}
+        </GTButton>
+      </header>
+      <p class="m-0">{{ t('apiKeys.intro') }}</p>
 
-    <!-- In-app-hjælp v1 (launch-krav): pk/sk-forvekslingen er support-driver
-         #2 — den foldbare forklaring bor over tabellen hvor nøglerne vælges. -->
-    <GTDetails :summary="t('help.keysHelp.summary')" variant="subtle">
-      <ul class="m-0 pl-4 text-sm flex flex-col gap-2">
-        <li>{{ t('help.keysHelp.pk') }}</li>
-        <li>{{ t('help.keysHelp.sk') }}</li>
+      <!-- The new key stands on the page and not in the dialog, which a
+           reflexive Escape would close with the key still unseen. -->
+      <GTAlert v-if="createdPlaintext" variant="warning" :heading="t('apiKeys.shownOnce')">
+        <div class="flex flex-col gap-4">
+          <GTCopyBox
+            :value="createdPlaintext"
+            :hint="t('apiKeys.shownOnceBody')"
+            :copy-text="t('apiKeys.copy')"
+            :copied-text="t('apiKeys.copied')"
+            :failed-text="t('apiKeys.copyFailed')"
+            :failed-hint="t('apiKeys.copyFailedHint')"
+            @copied="copied = true"
+          />
+          <InstallSnippet v-if="snippetKey" :api-key="snippetKey" />
+          <div>
+            <GTButton variant="secondary" @click="closeCreated">{{
+              t('apiKeys.dismiss')
+            }}</GTButton>
+          </div>
+        </div>
+      </GTAlert>
+
+      <GTTable
+        v-if="activeKeys.length"
+        :caption="t('apiKeys.active')"
+        :columns="[
+          { key: 'key', label: t('apiKeys.colKey') },
+          { key: 'kind', label: t('apiKeys.colKind') },
+          { key: 'env', label: t('apiKeys.colEnv') },
+          { key: 'domains', label: t('apiKeys.colDomains') },
+          { key: 'lastUsed', label: t('apiKeys.colLastUsed') },
+          { key: 'created', label: t('apiKeys.colCreated') },
+          ...(canManage
+            ? [{ key: 'actions', label: t('apiKeys.colActions'), labelHidden: true }]
+            : []),
+        ]"
+        :rows="keyRows"
+        responsive
+        stack-below="lg"
+      >
+        <template #cell-key="{ row }">
+          <code class="api-key">{{ row.key }}…</code>
+        </template>
+        <template #cell-domains="{ row }">
+          <span class="api-key__domains">
+            {{ row.domains }}
+            <span v-if="row.limit" class="text-secondary text-sm">{{ row.limit }}</span>
+          </span>
+        </template>
+        <template #cell-lastUsed="{ row }">
+          <time
+            v-if="row.lastUsedAt"
+            :datetime="String(row.lastUsedAt)"
+            :title="exact(String(row.lastUsedAt))"
+            >{{ lastUsed(String(row.lastUsedAt)) }}</time
+          >
+          <template v-else>{{ lastUsed(null) }}</template>
+        </template>
+        <template #cell-actions="{ row }">
+          <GTButton variant="secondary" size="sm" @click="askToStop(row.id)">
+            {{ t('apiKeys.revoke') }}<span class="visually-hidden"> {{ row.key }}</span>
+          </GTButton>
+        </template>
+      </GTTable>
+      <GTEmptyState
+        v-else
+        :title="t('apiKeys.empty')"
+        :text="t('apiKeys.emptyBody')"
+        :heading-level="3"
+      >
+        <GTButton v-if="canManage" @click="openCreate">{{ t('apiKeys.create') }}</GTButton>
+      </GTEmptyState>
+
+      <GTDetails :summary="t('help.keysHelp.summary')" variant="subtle">
+        <ul class="m-0 pl-4 flex flex-col gap-2">
+          <li>{{ t('help.keysHelp.pk') }}</li>
+          <li>{{ t('help.keysHelp.sk') }}</li>
+        </ul>
+      </GTDetails>
+    </section>
+
+    <section v-if="revokedKeys.length">
+      <h2 class="mt-0">{{ t('apiKeys.revoked') }}</h2>
+      <ul class="brand-lines list-reset">
+        <li v-for="k in revokedKeys" :key="k.id">
+          <code class="api-key">{{ k.keyPrefix }}…</code>
+          <span>{{ t('apiKeys.revokedOn', { date: day(k.revokedAt!) }) }}</span>
+        </li>
       </ul>
-    </GTDetails>
+    </section>
 
-    <div class="flex justify-between items-center gap-4 p-4 bg-surface-raised border rounded-lg">
-      <div class="flex flex-col gap-1 min-w-0">
-        <span class="text-sm uppercase text-tertiary tracking-wide">
-          {{ t('apiKeys.projectId') }}
-        </span>
-        <code class="font-mono text-sm break-all">{{ projectId }}</code>
-        <span class="text-tertiary text-sm">{{ t('apiKeys.projectIdHelp') }}</span>
-      </div>
-      <GTButton variant="outlined" size="sm" @click="copyProjectId">
-        {{ idCopyState === 'copied' ? t('apiKeys.idCopied') : t('apiKeys.copyId') }}
-      </GTButton>
-    </div>
+    <InstallSnippet v-if="!snippetKey" :api-key="null" />
 
-    <GTAlert v-if="createdPlaintext" variant="warning" :heading="t('apiKeys.shownOnce')">
-      <p class="mt-0">{{ t('apiKeys.shownOnceBody') }}</p>
-      <code class="block p-3 bg-surface border rounded font-mono text-sm break-all">
-        {{ createdPlaintext }}
-      </code>
-      <div class="flex gap-3 mt-4">
-        <GTButton variant="primary" size="sm" @click="copyPlaintext">
-          {{ copyState === 'copied' ? t('apiKeys.copied') : t('apiKeys.copy') }}
-        </GTButton>
-        <GTButton variant="secondary" size="sm" @click="dismissPlaintext">
-          {{ t('apiKeys.dismiss') }}
-        </GTButton>
-      </div>
-    </GTAlert>
+    <section class="flex flex-col gap-4">
+      <h2 class="m-0">{{ t('apiKeys.projectId') }}</h2>
+      <GTCopyBox
+        :value="projectId"
+        :hint="t('apiKeys.projectIdHelp')"
+        variant="secondary"
+        :copy-text="t('apiKeys.copy')"
+        :copied-text="t('apiKeys.copied')"
+        :failed-text="t('apiKeys.copyFailed')"
+        :failed-hint="t('apiKeys.copyFailedHint')"
+      />
+    </section>
 
-    <!-- 🔴 A MODAL, NOT AN INLINE FORM (R7, UX-audit #6: inline-expanding
-         forms push the list around). The form body is unchanged — same fields,
-         same validation, same submit — only its container moved. After a
-         successful create the modal closes and the reveal-once alert above
-         takes over, because the secret must not live inside something a
-         reflexive Escape would dismiss. -->
-    <GTModal :open="showCreate" :title="t('apiKeys.create')" @update:open="showCreate = $event">
-      <form class="flex flex-col gap-4" @submit.prevent="createKey">
-        <GTSelect
+    <GTModal
+      :open="showCreate"
+      :title="t('apiKeys.create')"
+      :close-label="t('app.close')"
+      @update:open="showCreate = $event"
+    >
+      <form class="flex flex-col gap-4" novalidate @submit.prevent="createKey">
+        <GTRadioGroup
           v-model="newKeyType"
           :label="t('apiKeys.keyType')"
-          :help-text="t('apiKeys.keyTypeHelp')"
           :options="[
-            { value: 'publishable', label: t('apiKeys.typePublishable') },
-            { value: 'secret', label: t('apiKeys.typeSecret') },
+            {
+              value: 'publishable',
+              label: t('apiKeys.typePublishable'),
+              hint: t('apiKeys.typePublishableHint'),
+            },
+            { value: 'secret', label: t('apiKeys.typeSecret'), hint: t('apiKeys.typeSecretHint') },
           ]"
         />
         <GTSelect
           v-model="newEnv"
           :label="t('apiKeys.environment')"
+          :help-text="t('apiKeys.envTooltip')"
           :options="[
             { value: 'live', label: t('apiKeys.envLive') },
             { value: 'test', label: t('apiKeys.envTest') },
           ]"
         />
-        <!-- Origins + rate limit are CDN concerns; secret keys are server/CLI
-           credentials that never hit the CDN /k route, so we hide them. -->
+        <!-- Domains and the limit are about the CDN, which a server key never uses. -->
         <template v-if="newKeyType !== 'secret'">
           <GTTextarea
             v-model="newOrigins"
             :label="t('apiKeys.allowedOrigins')"
-            :help-text="t('apiKeys.allowedOriginsHelp')"
+            :help-text="
+              domains.domains.length ? t('apiKeys.allowedOriginsHelp') : t('apiKeys.noDomainsHelp')
+            "
+            :error-text="domainError"
             placeholder="acme.com&#10;*.acme.com"
             :rows="3"
           />
@@ -286,133 +366,52 @@
       </form>
     </GTModal>
 
-    <section>
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">
-        {{ t('apiKeys.active') }}
-      </h3>
-      <!-- Table from 1024px (grundtone's `lg`), cards below: the same shared
-           two-rendering swap as the R5 members page (#309), set in app.css. -->
-      <div v-if="activeKeys.length" class="table-wide">
-        <GTTable
-          :caption="t('apiKeys.active')"
-          :columns="[
-            { key: 'key', label: t('apiKeys.colKey') },
-            { key: 'env', label: t('apiKeys.colEnv') },
-            { key: 'lastUsed', label: t('apiKeys.colLastUsed') },
-            { key: 'created', label: t('apiKeys.colCreated') },
-            { key: 'actions', label: '' },
-          ]"
-          :rows="keyRows"
-          :responsive="false"
-        >
-          <template #cell-key="{ row }">
-            <span class="flex flex-col gap-1 min-w-0">
-              <span class="flex flex-wrap items-center gap-2">
-                <code class="api-key__prefix font-mono text-sm">{{ row.key }}…</code>
-                <GTBadge v-if="row.keyType === 'secret'" variant="warning">
-                  {{ t('apiKeys.secretBadge') }}
-                </GTBadge>
-              </span>
-              <!-- Origins and rate limit have no column in the prototype, but
-                   they are real settings a user chose; dropping them from the
-                   desktop view would hide them. They sit under the prefix, as
-                   the email sits under the name in the R5 table. -->
-              <span v-if="row.keyType !== 'secret'" class="text-tertiary text-sm">
-                {{
-                  (row.origins as string[]).length
-                    ? (row.origins as string[]).join(', ')
-                    : t('apiKeys.anyOrigin')
-                }}
-                · {{ t('apiKeys.rateLimitBadge', { n: row.rateLimit }) }}
-              </span>
-            </span>
-          </template>
-          <template #cell-env="{ row }">
-            <GTTooltip :content="t('apiKeys.envTooltip')" position="bottom">
-              <GTBadge :variant="row.env === 'live' ? 'success' : 'neutral'">
-                {{ t(`apiKeys.env${row.env === 'live' ? 'Live' : 'Test'}`) }}
-              </GTBadge>
-            </GTTooltip>
-          </template>
-          <template #cell-actions="{ row }">
-            <GTButton
-              v-if="canManage"
-              variant="outlined"
-              size="sm"
-              @click="pendingRevokeId = String(row.id)"
-            >
-              {{ t('apiKeys.revoke') }}
-            </GTButton>
-          </template>
-        </GTTable>
-      </div>
-      <ul v-if="activeKeys.length" class="table-narrow list-reset">
-        <li
-          v-for="k in activeKeys"
-          :key="k.id"
-          class="flex justify-between items-center gap-3 p-4 bg-surface-raised border rounded-lg"
-        >
-          <div class="flex flex-col gap-1 min-w-0">
-            <span class="flex flex-wrap items-center gap-2 min-w-0">
-              <code class="api-key__prefix font-mono text-sm">{{ k.keyPrefix }}…</code>
-              <GTBadge v-if="k.keyType === 'secret'" variant="warning">
-                {{ t('apiKeys.secretBadge') }}
-              </GTBadge>
-              <!-- Environment badge + explainer tooltip (UX-audit #14: the
-                   live/test distinction was shown but never explained). -->
-              <GTTooltip :content="t('apiKeys.envTooltip')" position="bottom">
-                <GTBadge :variant="k.environment === 'live' ? 'success' : 'neutral'">
-                  {{ t(`apiKeys.env${k.environment === 'live' ? 'Live' : 'Test'}`) }}
-                </GTBadge>
-              </GTTooltip>
-            </span>
-            <span class="text-tertiary text-sm">
-              <template v-if="k.keyType !== 'secret'">
-                {{ k.allowedOrigins.length ? k.allowedOrigins.join(', ') : t('apiKeys.anyOrigin') }}
-                · {{ t('apiKeys.rateLimitBadge', { n: k.rateLimit }) }} ·
-              </template>
-              {{
-                k.lastUsedAt
-                  ? t('apiKeys.lastUsed', { date: d(new Date(k.lastUsedAt), 'short') })
-                  : t('apiKeys.neverUsed')
-              }}
-            </span>
-          </div>
-          <GTButton v-if="canManage" variant="outlined" size="sm" @click="pendingRevokeId = k.id">
-            {{ t('apiKeys.revoke') }}
-          </GTButton>
-        </li>
-      </ul>
-      <p v-else class="text-tertiary">{{ t('apiKeys.empty') }}</p>
-    </section>
+    <GTConfirmDialog
+      :open="askBeforeClosing"
+      :title="t('apiKeys.closeUncopiedTitle')"
+      :message="t('apiKeys.closeUncopiedBody')"
+      :confirm-label="t('apiKeys.closeUncopied')"
+      :cancel-label="t('apiKeys.keepOpen')"
+      :close-label="t('app.close')"
+      @confirm="closeUncopied"
+      @update:open="askBeforeClosing = $event"
+    />
 
-    <section v-if="revokedKeys.length">
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">
-        {{ t('apiKeys.revoked') }}
-      </h3>
-      <ul class="list-reset grid gap-2">
-        <li
-          v-for="k in revokedKeys"
-          :key="k.id"
-          class="flex items-center p-4 bg-surface border rounded-lg opacity-60"
-        >
-          <code class="font-mono text-sm">{{ k.keyPrefix }}…</code>
-        </li>
-      </ul>
-    </section>
-
-    <hr />
-    <InstallSnippet :api-key="snippetKey" />
-
-    <ConfirmDialog
-      :open="pendingRevokeId !== null"
-      :title="t('apiKeys.revoke')"
-      :message="t('apiKeys.confirmRevoke')"
+    <GTConfirmDialog
+      :open="stopping !== null"
+      :title="t('apiKeys.confirmRevokeTitle', { key: stopping?.keyPrefix ?? '' })"
       :confirm-label="t('apiKeys.revoke')"
+      :cancel-label="t('app.cancel')"
+      :close-label="t('app.close')"
       destructive
       :loading="revoking"
       @confirm="confirmRevoke"
-      @update:open="(v: boolean) => !v && (pendingRevokeId = null)"
-    />
+      @update:open="(v: boolean) => !v && (stopping = null)"
+    >
+      <div class="flex flex-col gap-3">
+        <p class="m-0">{{ t('apiKeys.confirmRevoke') }}</p>
+        <p class="m-0">
+          {{
+            stopping?.lastUsedAt
+              ? t('apiKeys.confirmLastUsed', { when: lastUsed(stopping.lastUsedAt) })
+              : t('apiKeys.neverUsed')
+          }}
+        </p>
+        <GTAlert v-if="revokeFailed" variant="error" :heading="t('apiKeys.revokeFailed')" />
+      </div>
+    </GTConfirmDialog>
   </div>
 </template>
+
+<style scoped>
+  /* A key is one word with no place to break, so it has to break anywhere. */
+  .api-key,
+  .api-key__domains {
+    overflow-wrap: anywhere;
+  }
+
+  .api-key__domains {
+    display: flex;
+    flex-direction: column;
+  }
+</style>

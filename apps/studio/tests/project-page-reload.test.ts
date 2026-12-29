@@ -111,7 +111,7 @@ async function open() {
           DtcgImport,
           NuxtLink: slot('NuxtLink', ['to']),
           PageBackLink: leaf('PageBackLink', ['to', 'label']),
-          EmptyState: slot('EmptyState', ['title', 'icon']),
+          GTEmptyState: slot('GTEmptyState', ['title']),
           GTAlert: leaf('GTAlert', ['variant', 'heading']),
           GTBadge: slot('GTBadge'),
           GTDetails: slot('GTDetails'),
@@ -265,7 +265,7 @@ describe('the parts', () => {
 
 describe('a brand that cannot be shown', () => {
   const missing = (page: ReturnType<typeof mount>) =>
-    page.findAllComponents({ name: 'EmptyState' }).map((e) => propsOf(e).title)
+    page.findAllComponents({ name: 'GTEmptyState' }).map((e) => propsOf(e).title)
 
   it('is not found when the team has no such brand', async () => {
     route.params.projectSlug = 'gone'

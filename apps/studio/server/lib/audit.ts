@@ -1,84 +1,8 @@
 import { getRequestHeader, getRequestIP, type H3Event } from 'h3'
 import { db } from '../db'
 import { auditLog } from '../db/schema'
+import type { AuditAction } from '../../utils/audit-actions'
 import { recordAuditWriteFailed } from './metrics'
-
-// Canonical action names. Add new ones at the bottom — these strings appear
-// in the database forever, so renames require a data migration.
-export type AuditAction =
-  | 'member.invited'
-  | 'member.invite_cancelled'
-  | 'member.invite_accepted'
-  | 'member.added'
-  | 'member.removed'
-  | 'member.role_changed'
-  | 'project.created'
-  | 'project.member.added'
-  | 'project.member.removed'
-  | 'project.member.role_changed'
-  | 'api_key.created'
-  | 'provisioning_key.created'
-  | 'provisioning_key.revoked'
-  | 'api_key.revoked'
-  | 'config.published'
-  | 'config.activated'
-  | 'organization.updated'
-  | 'config.draft_saved'
-  | 'project.member.invited'
-  | 'project.member.invite_cancelled'
-  | 'project.member.invite_declined'
-  | 'asset.font_uploaded'
-  | 'asset.logo_uploaded'
-  | 'audit.exported'
-  | 'organization.created'
-  | 'organization.deleted'
-  | 'member.left'
-  | 'member.sync_removed'
-  | 'member.backfilled'
-  | 'member.disabled'
-  | 'member.enabled'
-  | 'account.password_changed'
-  | 'account.link_created'
-  | 'account.email_changed'
-  | 'account.deleted'
-
-export const AUDIT_ACTIONS: readonly AuditAction[] = [
-  'member.invited',
-  'member.invite_cancelled',
-  'member.invite_accepted',
-  'member.added',
-  'member.removed',
-  'member.role_changed',
-  'project.created',
-  'project.member.added',
-  'project.member.removed',
-  'project.member.role_changed',
-  'api_key.created',
-  'provisioning_key.created',
-  'provisioning_key.revoked',
-  'api_key.revoked',
-  'config.published',
-  'config.activated',
-  'organization.updated',
-  'config.draft_saved',
-  'project.member.invited',
-  'project.member.invite_cancelled',
-  'project.member.invite_declined',
-  'asset.font_uploaded',
-  'asset.logo_uploaded',
-  'audit.exported',
-  'organization.created',
-  'organization.deleted',
-  'member.left',
-  'member.sync_removed',
-  'member.backfilled',
-  'member.disabled',
-  'member.enabled',
-  'account.password_changed',
-  'account.link_created',
-  'account.email_changed',
-  'account.deleted',
-]
 
 export interface AuditEventInput {
   organizationId: string

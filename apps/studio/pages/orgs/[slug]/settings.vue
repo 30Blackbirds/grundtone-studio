@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ownsIdentity } from '~~/lib/account-identity'
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
 
@@ -12,13 +13,18 @@
   const { activeOrg, isOwner, canManageOrgMembers } = useOrgContext()
 
   const canAccess = computed(() => canManageOrgMembers.value)
+  // Studio has no way yet to rename a team it keeps itself, only the separate
+  // sign-in service has. A field that always fails is worse than none.
+  const authMode = useAuthMode()
+  const canRename = computed(() => !ownsIdentity(authMode.value))
 
   const orgName = ref(activeOrg.value?.name ?? '')
   const orgSlug = ref(slug.value)
   const saving = ref(false)
   const saveError = ref<string | null>(null)
-  const saved = ref(false)
 
+  const toast = useToast()
+  const deleteOpen = ref(false)
   const deleteConfirm = ref('')
   const deleting = ref(false)
   const deleteError = ref<string | null>(null)
@@ -32,7 +38,6 @@
     if (!activeOrg.value?.id || !canAccess.value) return
     saving.value = true
     saveError.value = null
-    saved.value = false
     const res = await organization.update({
       organizationId: activeOrg.value.id,
       data: { name: orgName.value, slug: orgSlug.value },
@@ -42,10 +47,16 @@
       saveError.value = res.error.message ?? t('orgSettings.error')
       return
     }
-    saved.value = true
+    toast.success(t('orgSettings.saved'))
     if (orgSlug.value !== slug.value) {
       await router.replace(`/orgs/${orgSlug.value}/settings`)
     }
+  }
+
+  function askToDelete() {
+    deleteConfirm.value = ''
+    deleteError.value = null
+    deleteOpen.value = true
   }
 
   async function deleteOrg() {
@@ -64,47 +75,87 @@
 </script>
 
 <template>
-  <section v-if="canAccess" class="p-6 max-w-2xl">
-    <h1 class="m-0 mb-6">{{ t('orgSettings.title') }}</h1>
+  <section class="p-6 flex flex-col gap-8">
+    <GTPageHeader :title="t('orgSettings.title')" />
 
-    <GTCard :title="t('orgSettings.title')" class="mb-6">
-      <form class="flex flex-col gap-4" @submit.prevent="save">
-        <GTInput v-model="orgName" :label="t('orgSettings.nameLabel')" required />
-        <GTInput
-          v-model="orgSlug"
-          :label="t('orgSettings.slugLabel')"
-          required
-          pattern="[a-z0-9-]+"
-        />
-        <GTAlert v-if="saved" variant="success" :heading="t('orgSettings.saved')" />
-        <GTAlert v-if="saveError" variant="error" :heading="saveError" />
-        <div class="flex justify-end">
-          <GTButton type="submit" :loading="saving">{{ t('app.save') }}</GTButton>
+    <GTAlert v-if="!canAccess" variant="info" :heading="t('orgSettings.restrictedHeading')">
+      {{ t('orgSettings.restrictedBody') }}
+    </GTAlert>
+
+    <template v-else>
+      <section class="settings-part">
+        <h2 class="m-0">{{ t('orgSettings.nameHeading') }}</h2>
+        <form v-if="canRename" class="flex flex-col gap-4" @submit.prevent="save">
+          <GTInput v-model="orgName" :label="t('orgSettings.nameLabel')" required block />
+          <GTInput
+            v-model="orgSlug"
+            :label="t('orgSettings.slugLabel')"
+            :help-text="t('orgSettings.slugHelp')"
+            required
+            pattern="[a-z0-9-]+"
+            block
+          />
+          <GTAlert v-if="saveError" variant="error" :heading="saveError" />
+          <div>
+            <GTButton
+              type="submit"
+              :loading="saving"
+              :disabled="orgName === activeOrg?.name && orgSlug === slug"
+            >
+              {{ t('app.save') }}
+            </GTButton>
+          </div>
+        </form>
+        <template v-else>
+          <GTSummaryList>
+            <GTSummaryItem :label="t('orgSettings.nameLabel')">{{ activeOrg?.name }}</GTSummaryItem>
+            <GTSummaryItem :label="t('orgSettings.slugLabel')">{{ slug }}</GTSummaryItem>
+          </GTSummaryList>
+          <p class="m-0">{{ t('orgSettings.renameLater') }}</p>
+        </template>
+      </section>
+
+      <section v-if="isOwner" class="settings-part">
+        <h2 class="m-0">{{ t('orgSettings.deleteTitle') }}</h2>
+        <p class="m-0">{{ t('orgSettings.deleteBody') }}</p>
+        <div>
+          <GTButton variant="negative" @click="askToDelete">
+            {{ t('orgSettings.deleteSubmit') }}
+          </GTButton>
         </div>
-      </form>
-    </GTCard>
+      </section>
 
-    <GTCard v-if="isOwner" :title="t('orgSettings.deleteTitle')" class="border-error">
-      <p class="text-tertiary">{{ t('orgSettings.deleteBody') }}</p>
-      <form class="flex flex-col gap-4 mt-4" @submit.prevent="deleteOrg">
-        <GTInput
-          v-model="deleteConfirm"
-          :label="t('orgSettings.deleteConfirm', { slug })"
-          required
-        />
-        <GTAlert v-if="deleteError" variant="error" :heading="deleteError" />
-        <GTButton
-          type="submit"
-          variant="outlined"
-          :loading="deleting"
-          :disabled="deleteConfirm !== slug"
-        >
-          {{ t('orgSettings.deleteSubmit') }}
-        </GTButton>
-      </form>
-    </GTCard>
-  </section>
-  <section v-else class="p-6">
-    <GTAlert variant="error" :heading="t('orgSettings.error')" />
+      <GTConfirmDialog
+        v-model:open="deleteOpen"
+        :title="t('orgSettings.deleteAsk', { name: activeOrg?.name ?? slug })"
+        :confirm-label="t('orgSettings.deleteSubmit')"
+        :cancel-label="t('app.cancel')"
+        :close-label="t('app.close')"
+        :confirm-disabled="deleteConfirm !== slug"
+        :loading="deleting"
+        destructive
+        @confirm="deleteOrg"
+      >
+        <div class="flex flex-col gap-4">
+          <p class="m-0">{{ t('orgSettings.deleteBody') }}</p>
+          <GTInput
+            v-model="deleteConfirm"
+            :label="t('orgSettings.deleteConfirm', { slug })"
+            autocomplete="off"
+            block
+          />
+          <GTAlert v-if="deleteError" variant="error" :heading="deleteError" />
+        </div>
+      </GTConfirmDialog>
+    </template>
   </section>
 </template>
+
+<style scoped>
+  .settings-part {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 40rem;
+  }
+</style>

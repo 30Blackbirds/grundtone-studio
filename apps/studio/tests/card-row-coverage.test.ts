@@ -15,8 +15,8 @@ import { join } from 'node:path'
 //
 // WHAT IT READS, AND THEREFORE WHAT IT CANNOT SEE: it greps class strings. A
 // row built from a computed class, or one that expresses the same shape with
-// different utilities, is outside this denominator entirely — so the "7" this
-// guard protects is a count of literal `flex … justify-between … p-4` class
+// different utilities, is outside this denominator entirely — so the count
+// this guard protects is one of literal `flex … justify-between … p-4` class
 // strings, not a count of card rows in the product. Vitest does no layout, so
 // it cannot check that anything actually fits; that acceptance is the browser
 // measurement in the commit.
@@ -51,7 +51,7 @@ describe('every card row of this shape carries the shared treatment', () => {
       0,
     )
     expect(vueFiles().length, 'no .vue files scanned — the reader is broken').toBeGreaterThan(20)
-    expect(total, 'no card rows found — the pattern is broken').toBeGreaterThanOrEqual(7)
+    expect(total, 'no card rows found — the pattern is broken').toBeGreaterThanOrEqual(2)
   })
 
   it('none is missing .card-row or an equivalent min-w-0 on its info column', () => {
@@ -59,9 +59,7 @@ describe('every card row of this shape carries the shared treatment', () => {
     for (const file of vueFiles()) {
       const src = readFileSync(file, 'utf8')
       for (const attr of cardRowClassAttrs(src)) {
-        // ApiKeyManager cured its rows in #298 by putting min-w-0 directly on
-        // the info column. That is the same fix, written out, so it counts —
-        // this guard is about the shape being TREATED, not about the class name.
+        // `min-w-0` on the info column is the same treatment, written out.
         const treated = /\bcard-row\b/.test(attr) || src.includes('min-w-0')
         if (!treated) missing.push(`${file.replace(APP, '')}: class="${attr.slice(0, 60)}…"`)
       }

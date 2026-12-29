@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import { auditLog, orgMember } from '../../db/schema'
-import { auditRow, type AuditAction } from '../audit'
+import type { AuditAction } from '../../../utils/audit-actions'
+import { auditRow } from '../audit'
 import type { Tx } from './links'
 
 /**

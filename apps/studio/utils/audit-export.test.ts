@@ -1,27 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { auditCsv, groupByDay } from './audit-export'
-
-describe('groupByDay', () => {
-  it('groups consecutive rows by local calendar day, preserving order', () => {
-    const rows = [
-      { id: 'a', createdAt: '2026-07-29T10:00:00Z' },
-      { id: 'b', createdAt: '2026-07-29T08:00:00Z' },
-      { id: 'c', createdAt: '2026-07-28T22:00:00Z' },
-    ].map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() }))
-    const groups = groupByDay(rows)
-    // Exact day boundaries depend on the viewer's timezone; the invariants are
-    // stable: order preserved, adjacent same-day rows share a group, total
-    // row count unchanged.
-    expect(groups.flatMap((g) => g.rows.map((r) => r.id))).toEqual(['a', 'b', 'c'])
-    expect(groups.length).toBeGreaterThanOrEqual(1)
-    expect(groups.length).toBeLessThanOrEqual(3)
-    for (const g of groups) expect(g.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  })
-
-  it('returns empty for no rows', () => {
-    expect(groupByDay([])).toEqual([])
-  })
-})
+import { auditCsv } from './audit-export'
 
 describe('auditCsv', () => {
   it('serialises rows with header, semicolons and CRLF', () => {

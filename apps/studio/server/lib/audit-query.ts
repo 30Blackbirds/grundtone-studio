@@ -1,7 +1,7 @@
 import { and, eq, gte, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { auditLog } from '~~/server/db/schema'
-import { AUDIT_ACTIONS } from '~~/server/lib/audit'
+import { AUDIT_ACTIONS } from '~~/utils/audit-actions'
 
 // Query parameters shared by the audit list and its export, so both apply
 // exactly the same filters.

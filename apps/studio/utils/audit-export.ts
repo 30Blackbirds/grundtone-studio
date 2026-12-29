@@ -1,6 +1,4 @@
-// Pure helpers for the audit-log page (R6): day-grouping for the list and
-// CSV serialisation for export. Kept out of the component so the grouping/
-// escaping semantics are unit-testable.
+// The CSV file of the activity page. Pure, so the escaping can be tested.
 
 export interface AuditExportRow {
   id: string
@@ -9,26 +7,6 @@ export interface AuditExportRow {
   actorEmail: string | null
   targetLabel: string | null
   ipAddress: string | null
-}
-
-export interface DayGroup<T> {
-  /** ISO date (YYYY-MM-DD) in the viewer's local timezone — stable group key. */
-  day: string
-  rows: T[]
-}
-
-export function groupByDay<T extends { createdAt: string }>(rows: T[]): DayGroup<T>[] {
-  const groups: DayGroup<T>[] = []
-  for (const row of rows) {
-    const d = new Date(row.createdAt)
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate(),
-    ).padStart(2, '0')}`
-    const last = groups[groups.length - 1]
-    if (last && last.day === day) last.rows.push(row)
-    else groups.push({ day, rows: [row] })
-  }
-  return groups
 }
 
 // A field starting with = + - @ (or tab/CR) is run as a formula by Excel and

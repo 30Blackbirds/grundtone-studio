@@ -1,13 +1,12 @@
 <script setup lang="ts">
   import { organization } from '~~/lib/auth-client'
   import { REDACTED_EMAIL } from '~~/lib/deleted-person'
-  import { groupByDay } from '~~/utils/audit-export'
+  import { AUDIT_ACTIONS } from '~~/utils/audit-actions'
   import {
     actorLabel,
     auditObject,
     dayLabel,
     fullTimestamp,
-    initials,
     machineActor,
     periodStart,
     timeOfDay,
@@ -42,29 +41,11 @@
     nextBeforeId: string | null
   }
 
-  const ACTION_FILTERS = [
-    'all',
-    'member.invited',
-    'member.added',
-    'member.removed',
-    'member.role_changed',
-    'project.created',
-    'api_key.created',
-    'api_key.revoked',
-    'config.published',
-    'config.activated',
-    'config.draft_saved',
-    'project.member.invited',
-    'project.member.added',
-    'project.member.removed',
-    'audit.exported',
-  ] as const
-
   const PERIODS: PeriodFilter[] = ['all', '7d', '30d', '90d']
 
   // Default "all": on a compliance surface a default period would quietly hide
   // older events ([designer] 2026-09-17). "Load older" handles volume.
-  const actionFilter = ref<(typeof ACTION_FILTERS)[number]>('all')
+  const actionFilter = ref('all')
   const actorFilter = ref('all')
   const periodFilter = ref<PeriodFilter>('all')
   const search = ref('')
@@ -108,9 +89,7 @@
   // search are sent along and matched by key on the server.
   function actionsMatchingLabel(q: string): string[] {
     const needle = q.toLowerCase()
-    return ACTION_FILTERS.filter(
-      (a) => a !== 'all' && t(auditActionKey(a)).toLowerCase().includes(needle),
-    )
+    return AUDIT_ACTIONS.filter((a) => t(auditActionKey(a)).toLowerCase().includes(needle))
   }
 
   // The same filters go to the list and to the export.
@@ -159,8 +138,38 @@
     { immediate: true },
   )
 
+  const actionOptions = computed(() => [
+    { value: 'all', label: t(auditActionKey('all')) },
+    ...AUDIT_ACTIONS.map((a) => ({ value: a as string, label: t(auditActionKey(a)) })).sort(
+      (a, b) => a.label.localeCompare(b.label, locale.value),
+    ),
+  ])
+  const filtered = computed(
+    () =>
+      actionFilter.value !== 'all' ||
+      actorFilter.value !== 'all' ||
+      periodFilter.value !== 'all' ||
+      debouncedSearch.value !== '',
+  )
+  function clearFilters() {
+    actionFilter.value = actorFilter.value = periodFilter.value = 'all'
+    search.value = debouncedSearch.value = ''
+  }
+
   const now = new Date()
-  const dayGroups = computed(() => groupByDay(rows.value))
+  const tableRows = computed(() =>
+    rows.value.map((row) => ({
+      id: row.id,
+      day: dayLabel(row.createdAt, now, locale.value),
+      time: timeOfDay(row.createdAt, locale.value),
+      createdAt: row.createdAt,
+      exact: fullTimestamp(row.createdAt, locale.value),
+      who: actorOf(row),
+      what: t(auditActionKey(row.action)),
+      where: auditObject(row),
+      ip: row.ipAddress,
+    })),
+  )
   const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
   function actorOf(row: AuditRow): string {
@@ -212,114 +221,112 @@
 </script>
 
 <template>
-  <section class="p-6 max-w-5xl mx-auto flex flex-col gap-4">
-    <!-- Breadcrumb lives in the app-shell (layouts/app.vue) — no page-local trail. -->
-    <header>
-      <h1 class="m-0 font-heading">{{ t('audit.title') }}</h1>
-      <!-- The time zone note is a standing legal statement: always visible. -->
-      <p class="text-tertiary m-0 mt-1">
-        {{ t('audit.intro') }} · {{ t('audit.timezoneNote', { tz: viewerTimeZone }) }}
-      </p>
-    </header>
+  <section class="p-6 flex flex-col gap-6">
+    <GTPageHeader
+      :title="t('audit.title')"
+      :description="
+        canManageOrgMembers ? t('audit.timezoneNote', { tz: viewerTimeZone }) : undefined
+      "
+    >
+      <template v-if="canManageOrgMembers">
+        <!-- Kept although filters reload by themselves: "has anything happened
+             since I opened this page" is the question this screen answers. -->
+        <GTButton variant="secondary" :loading="loading" @click="loadPage(true)">
+          {{ t('audit.refresh') }}
+        </GTButton>
+        <GTButton v-if="rows.length" variant="secondary" :loading="exporting" @click="exportCsv">
+          {{ t('audit.exportCsv') }}
+        </GTButton>
+      </template>
+    </GTPageHeader>
 
     <GTAlert v-if="!canManageOrgMembers" variant="info" :heading="t('audit.restrictedHeading')">
       {{ t('audit.restrictedBody') }}
     </GTAlert>
 
     <template v-else>
-      <div class="audit-toolbar">
+      <div class="audit-filters">
         <GTInput
           v-model="search"
-          class="audit-toolbar__search"
           type="search"
           :label="t('audit.search')"
-          :placeholder="t('audit.searchPlaceholder')"
-          size="sm"
+          :help-text="t('audit.searchHelp')"
         />
         <GTSelect v-model="actorFilter" :label="t('audit.filterByActor')" :options="actorOptions" />
         <GTSelect
           v-model="actionFilter"
           :label="t('audit.filterByAction')"
-          :options="ACTION_FILTERS.map((a) => ({ value: a, label: t(auditActionKey(a)) }))"
+          :options="actionOptions"
         />
         <GTSelect
           v-model="periodFilter"
           :label="t('audit.filterByPeriod')"
           :options="PERIODS.map((p) => ({ value: p, label: t(`audit.period.${p}`) }))"
         />
-        <div class="audit-toolbar__actions">
-          <!-- Kept although filters reload by themselves: "has anything happened
-               since I opened this page" is the question this screen answers. -->
-          <GTButton variant="outlined" size="sm" :loading="loading" @click="loadPage(true)">
-            {{ t('audit.refresh') }}
-          </GTButton>
-          <GTButton
-            v-if="rows.length"
-            variant="outlined"
-            size="sm"
-            :loading="exporting"
-            @click="exportCsv"
-          >
-            {{ t('audit.exportCsv') }}
-          </GTButton>
-        </div>
       </div>
 
-      <template v-if="dayGroups.length">
-        <div class="audit-table-wrap bg-surface-raised border rounded-lg">
-          <table class="audit-table">
-            <thead>
-              <tr>
-                <th scope="col">{{ t('audit.columns.actor') }}</th>
-                <th scope="col">{{ t('audit.columns.action') }}</th>
-                <th scope="col">{{ t('audit.columns.object') }}</th>
-                <th scope="col" class="audit-table__time">{{ t('audit.columns.time') }}</th>
-              </tr>
-            </thead>
-            <tbody v-for="group in dayGroups" :key="group.day">
-              <tr class="audit-table__day">
-                <th colspan="4" scope="colgroup">{{ dayLabel(group.day, now, locale) }}</th>
-              </tr>
-              <tr v-for="row in group.rows" :key="row.id">
-                <td :data-label="t('audit.columns.actor')">
-                  <span class="audit-actor">
-                    <span class="audit-actor__avatar" aria-hidden="true">
-                      {{ initials(actorOf(row)) }}
-                    </span>
-                    <span class="audit-actor__name">{{ actorOf(row) }}</span>
-                  </span>
-                </td>
-                <td :data-label="t('audit.columns.action')" class="text-secondary">
-                  {{ t(auditActionKey(row.action)) }}
-                </td>
-                <td :data-label="t('audit.columns.object')">
-                  <!-- One mono line "target: before → after"; the IP is always
-                       visible on every row (compliance, [designer]). -->
-                  <code class="audit-object">{{ auditObject(row) }}</code>
-                  <span v-if="row.ipAddress" class="audit-ip">{{ row.ipAddress }}</span>
-                </td>
-                <td
-                  :data-label="t('audit.columns.time')"
-                  class="audit-table__time text-tertiary"
-                  :title="fullTimestamp(row.createdAt, locale)"
-                >
-                  {{ timeOfDay(row.createdAt, locale) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div v-if="hasMore" class="text-center">
-          <GTButton variant="secondary" size="sm" :loading="loading" @click="loadPage(false)">
+      <template v-if="rows.length">
+        <!-- Nothing that matters for an audit hides in a tooltip: what changed
+             and the IP address are on every row. -->
+        <GTTable
+          :caption="t('audit.title')"
+          :columns="[
+            { key: 'when', label: t('audit.columns.time') },
+            { key: 'who', label: t('audit.columns.actor') },
+            { key: 'what', label: t('audit.columns.action') },
+            { key: 'where', label: t('audit.columns.object') },
+            { key: 'ip', label: t('audit.columns.ip') },
+          ]"
+          :rows="tableRows"
+          responsive
+          stack-below="lg"
+        >
+          <template #cell-when="{ row }">
+            <time :datetime="String(row.createdAt)" :title="String(row.exact)"
+              >{{ row.day }}, {{ row.time }}</time
+            >
+          </template>
+          <template #cell-who="{ value }"
+            ><span class="audit-text">{{ value }}</span></template
+          >
+          <template #cell-where="{ value }"
+            ><span class="audit-text">{{ value }}</span></template
+          >
+          <template #cell-ip="{ value }"
+            ><span class="audit-text">{{ value || '–' }}</span></template
+          >
+        </GTTable>
+        <div v-if="hasMore">
+          <GTButton variant="secondary" :loading="loading" @click="loadPage(false)">
             {{ t('audit.loadOlder') }}
           </GTButton>
         </div>
       </template>
+      <GTEmptyState
+        v-else-if="!loading && filtered"
+        :title="t('audit.noMatches')"
+        :text="t('audit.noMatchesBody')"
+        live
+      >
+        <GTButton variant="secondary" @click="clearFilters">{{ t('audit.clear') }}</GTButton>
+      </GTEmptyState>
+      <GTEmptyState v-else-if="!loading" :title="t('audit.empty')" :text="t('audit.emptyBody')" />
 
-      <p v-else-if="!loading" class="text-tertiary text-sm py-12 text-center m-0">
-        {{ debouncedSearch ? t('audit.noMatches') : t('audit.empty') }}
-      </p>
+      <p class="m-0 text-secondary">{{ t('audit.retention') }}</p>
     </template>
   </section>
 </template>
+
+<style scoped>
+  .audit-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+
+  /* An address or a key has no place to break. */
+  .audit-text {
+    overflow-wrap: anywhere;
+  }
+</style>
