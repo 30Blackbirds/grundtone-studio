@@ -93,15 +93,14 @@ async function open() {
           TokenEditor,
           VersionHistory,
           DtcgImport,
-          GTTabs: slot('GTTabs'),
-          GTTabPanel: slot('GTTabPanel'),
+          GTTabs: slot('GTTabs', ['tabs']),
+          GTTabPanel: slot('GTTabPanel', ['id']),
           GTAlert: leaf('GTAlert', ['variant', 'heading']),
           GTBadge: slot('GTBadge'),
           GTDetails: slot('GTDetails'),
           ClientOnly: slot('ClientOnly'),
           TokenPreview: leaf('TokenPreview', ['tokens']),
           BrandAssetsSection: leaf('BrandAssetsSection', ['modelValue', 'projectId', 'canEdit']),
-          ComponentWorkbench: leaf('ComponentWorkbench', ['tokens', 'mode']),
           ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage']),
           ProjectMembersManager: leaf('ProjectMembersManager', ['projectId', 'canManage']),
           DtcgExport: leaf('DtcgExport', ['projectId', 'hasDraft', 'hasActive', 'revision']),
@@ -193,5 +192,15 @@ describe('with unsaved changes', () => {
     await button('project.discard')!.trigger('click')
     expect(page.findComponent(DtcgImport).exists()).toBe(true)
     expect(canGoBack()).toBe(true)
+  })
+})
+
+describe('the tabs', () => {
+  it('has one panel for each tab, in the same order', async () => {
+    const { page } = await open()
+    const tabs = propsOf(page.findComponent({ name: 'GTTabs' })).tabs as { id: string }[]
+    const panels = page.findAllComponents({ name: 'GTTabPanel' }).map((p) => p.props('id'))
+    expect(tabs.map((t) => t.id)).toEqual(['tokens', 'apiKeys', 'versions', 'members'])
+    expect(panels).toEqual(tabs.map((t) => t.id))
   })
 })

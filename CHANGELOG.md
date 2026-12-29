@@ -74,6 +74,13 @@ user-facing change rather than a single release tag. The companion SDK
 - Migration `0003_sentry_style_org_roles.sql` renames existing org `admin` members to `manager` so
   their "admin on every project" semantics survive the five-tier rollout.
 
+### Removed
+
+- **The tab "Components" on a project.** The preview next to the token editor shows the theme on
+  real components. The tab's search, its controls and the code to copy are gone with it.
+- **The page `/sentry-example-page`.** The address now answers 404. The README says how to check
+  your own Sentry.
+
 ### Fixed
 
 - **Import and version history** — the token editor now shows the new values right after a DTCG

@@ -310,8 +310,7 @@
     "publish": "Publish",
     "discard": "Discard changes",
     "unsavedFirst": "You have unsaved changes. Save or discard them first.",
-    "reloadFailed": "The saved values could not be loaded. Reload the page before you change anything.",
-    "tabComponents": "Components"
+    "reloadFailed": "The saved values could not be loaded. Reload the page before you change anything."
   },
   "projectMembers": {
     "title": "Members",
@@ -1013,15 +1012,6 @@
     "deleteConfirm": "Type the organization slug ({slug}) to confirm",
     "deleteSubmit": "Delete organization",
     "deleteError": "Could not delete organization"
-  },
-  "componentLibrary": {
-    "railLabel": "Components",
-    "search": "Search components…",
-    "noMatches": "No components match.",
-    "controlsLabel": "Controls",
-    "slotLabel": "Content (slot)",
-    "copy": "Copy",
-    "copied": "Copied ✓"
   },
   "nav": {
     "dashboard": "Dashboard",

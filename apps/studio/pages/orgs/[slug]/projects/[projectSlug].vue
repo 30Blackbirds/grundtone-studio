@@ -188,10 +188,7 @@
         </GTButton>
         <!-- 🔴 AN ACTION, NOT A TAB (KH-1005 E8, verbatim: "en 'Eksportér
              (DTCG)'-HANDLING på projektsiden, der viser eksport-rapporten, når
-             noget blev udeladt"). The IA prototype names the project tab bar
-             exactly: Tokens/Komponenter/API-nøgler/Versioner/Medlemmer — five
-             tabs, and export is not among them. It shipped as a sixth tab; no
-             decision anywhere named it one. Export is available to every role
+             noget blev udeladt"). Export is available to every role
              that can see the project and on every plan, so it does not sit
              behind `canEdit`: the tokens are the customer's. -->
         <GTButton variant="secondary" @click="showExport = true">
@@ -225,7 +222,6 @@
       v-if="project"
       :tabs="[
         { id: 'tokens', label: t('project.tabTokens') },
-        { id: 'components', label: t('project.tabComponents') },
         { id: 'apiKeys', label: t('apiKeys.title') },
         { id: 'versions', label: t('versions.title') },
         { id: 'members', label: t('projectMembers.title') },
@@ -279,15 +275,6 @@
              (forlæg redesign-brand-assets.html). -->
         <ClientOnly>
           <BrandAssetsSection v-model="tokens" :project-id="project.id" :can-edit="canEdit" />
-        </ClientOnly>
-      </GTTabPanel>
-
-      <!-- Workbench renders the LIVE editor state (previewTokens), so
-           unsaved colour/spacing changes from the tokens tab show up here
-           immediately — that's the point of having it at project level. -->
-      <GTTabPanel id="components">
-        <ClientOnly>
-          <ComponentWorkbench :tokens="previewTokens" :mode="editorMode" />
         </ClientOnly>
       </GTTabPanel>
 
