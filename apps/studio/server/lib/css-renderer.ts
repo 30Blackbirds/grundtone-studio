@@ -1,27 +1,9 @@
 import { fontFileName } from './asset-upload'
-import { FALLBACK_STACKS, type FontSlot, type Tokens } from './tokens'
+import { cssFamilyName, fontChain } from '~~/utils/font-chain'
+import type { FontSlot, Tokens } from './tokens'
 
 function camelToKebab(s: string): string {
   return s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)
-}
-
-/**
- * Font-familienavn saa det kan staa i en CSS-streng.
- *
- * 🔴 Det er en BLOKLISTE, ikke en allowliste — kaldt ved sit rigtige navn
- * efter [copilot] fangede, at kommentaren paastod det modsatte. (Tredje gang
- * i denne PR-serie at en kommentar lover noget koden ikke er; en allowliste
- * ville kraeve at oplistes hvilke tegn der MAA staa, og det kan vi ikke uden
- * at afvise legitime navne paa CJK, kyrillisk og accenttegn.)
- *
- * Den gamle form fjernede KUN apostroffer: et navn der ender paa `\` escaper
- * den afsluttende apostrof, og et raat linjeskift lukker streng-tokenet, saa
- * resten parses som ny CSS. Skemaet afviser nu de tegn (tokens.ts), men
- * rendereren skriver CSS'en og maa vaere korrekt af sig selv — ikke fordi et
- * andet lag opfoerer sig ordentligt.
- */
-function cssFamilyName(family: string): string {
-  return family.replace(/[\p{C}\p{Zl}\p{Zp}\\'"]/gu, '')
 }
 
 /**
@@ -50,17 +32,6 @@ function fontFaceBlocks(slot: FontSlot, slotKey: 'heading' | 'body'): string[] {
     )
   }
   return out
-}
-
-/** CSS font-family-kæden for et slot — spejles 1:1 af UI'ets kæde-feedback. */
-export function fontFamilyChain(slot: FontSlot): string {
-  const parts = [`'${cssFamilyName(slot.family)}'`]
-  for (const key of slot.fallbacks) {
-    parts.push(...FALLBACK_STACKS[key].fonts)
-  }
-  const last = slot.fallbacks[slot.fallbacks.length - 1]
-  parts.push(FALLBACK_STACKS[last].generic)
-  return parts.join(', ')
 }
 
 function colorLines(colors: NonNullable<Tokens['colors']>, indent: string): string[] {
@@ -103,8 +74,12 @@ export function renderTokensCss(tokens: Tokens): string {
   // .base): slots ER den kuraterede måde at styre familierne på; de rå
   // strenge består kun som avanceret/legacy-håndtag.
   const slots = tokens.typography?.slots
-  if (slots?.heading) lines.push(`  --font-family-heading: ${fontFamilyChain(slots.heading)};`)
-  if (slots?.body) lines.push(`  --font-family-base: ${fontFamilyChain(slots.body)};`)
+  if (slots?.heading)
+    lines.push(
+      `  --font-family-heading: ${fontChain(slots.heading.family, slots.heading.fallbacks)};`,
+    )
+  if (slots?.body)
+    lines.push(`  --font-family-base: ${fontChain(slots.body.family, slots.body.fallbacks)};`)
 
   if (tokens.radius) {
     for (const [key, value] of Object.entries(tokens.radius)) {

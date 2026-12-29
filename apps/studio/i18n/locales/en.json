@@ -617,9 +617,6 @@
     "errFontFormat": "Wrong file format — only .woff2 is accepted. Convert your font and try again.",
     "errLicenceRequired": "Tick the licence declaration before uploading — we need to be able to document it.",
     "errFamilyFirst": "Enter the font name before uploading.",
-    "previewLabel": "Live preview — brand context",
-    "previewHeading": "Why we built our own CMS",
-    "previewBody": "Aa Bb Cc · Resonans started as an internal necessity and became a product. Here are the five decisions that shaped it.",
     "slot": {
       "heading": {
         "title": "Font 1",
@@ -645,8 +642,6 @@
       "monospace": "Monospace (SF Mono, Consolas…)"
     },
     "budgetFull": "Max 4 font files in total across the two font slots — remove one to add another.",
-    "previewTitle": "Live preview — combined brand context",
-    "previewSub": "How Font 1 (heading) and Font 2 (body) play together.",
     "budgetCounter": "{used} of {max} font files used",
     "publishTogetherNote": "Logo and fonts publish TOGETHER with the colours — one draft, one click."
   },
@@ -1231,5 +1226,52 @@
   },
   "start": {
     "failed": "Studio could not load your organizations"
+  },
+  "preview": {
+    "captionLight": "Preview, light",
+    "captionDark": "Preview, dark",
+    "showOn": "Show the theme on",
+    "view": {
+      "page": "Page",
+      "components": "Components",
+      "phone": "Phone"
+    },
+    "more": "Show the whole preview",
+    "less": "Show less",
+    "failed": "The theme cannot be shown. The preview is not up to date.",
+    "fontMissing": "The font {name} could not be loaded. You see the fallback font.",
+    "sample": {
+      "events": "Events",
+      "friday": "Friday",
+      "heading": "A heading in your font",
+      "paragraph": "Three bands, one night.",
+      "link": "Read the programme",
+      "buy": "Buy ticket",
+      "save": "Save",
+      "share": "Share",
+      "soldOut": "Sold out",
+      "name": "Name",
+      "namePlaceholder": "Your name",
+      "email": "Email",
+      "emailPlaceholder": "name{'@'}example.com",
+      "emailError": "Write an email address",
+      "tickets": "Tickets",
+      "twoTickets": "Two tickets",
+      "programme": "Send me the programme",
+      "remind": "Remind me",
+      "paid": "Paid",
+      "fewLeft": "Few left",
+      "new": "New",
+      "question": "How do I get in?",
+      "answer": "Show your ticket at the door.",
+      "bought": "The ticket is bought",
+      "fewLeftLong": "There are few tickets left",
+      "payFailed": "The payment did not go through",
+      "event": "Friday at the Main Stage",
+      "doors": "Doors open at 7 pm",
+      "seats": "Seats are not numbered.",
+      "moved": "The entrance has moved",
+      "movedBody": "Use the door on the north side."
+    }
   }
 }

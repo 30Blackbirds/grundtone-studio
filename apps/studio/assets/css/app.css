@@ -460,15 +460,13 @@ main {
   border-radius: var(--radius-md);
 }
 
-/* ── Token editor (redesign R3b) ─────────────────────────────────────────
-   Editor + live preview side by side on wide screens; the two-column grid
-   used to break below ~1100px (UX-audit finding #3) — now the preview stacks
-   under the editor and drops its sticky behaviour. */
-
+/* ── The theme and its preview ───────────────────────────────────────────
+   Side by side on a wide screen. On a small one the preview comes first and
+   stays in view, so a change is seen when it is made. */
 .editor-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.5rem;
 }
 
 /* 🔴 A KEY PREFIX IS ONE UNBREAKABLE WORD. `min-width: 0` lets the flex item
@@ -496,16 +494,31 @@ main {
 
 .editor-layout__preview {
   position: sticky;
-  top: 4.25rem; /* clears the sticky menu bar */
+  top: calc(var(--menubar-height) + 1rem);
   align-self: start;
+  max-height: calc(100vh - var(--menubar-height) - 2rem);
+  overflow-y: auto;
 }
 
 @media (width <= 1100px) {
   .editor-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .editor-layout__preview {
+    top: var(--menubar-height);
+    z-index: 5;
+    order: -1;
+    max-height: none;
+    margin-inline: -1.5rem;
+    padding: 0.75rem 1.5rem 0;
+    overflow: visible;
+    background-color: var(--color-background);
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  /* The whole preview is longer than the screen, so it cannot stay in view. */
+  .editor-layout__preview:has([data-whole='true']) {
     position: static;
   }
 }
@@ -1030,42 +1043,6 @@ main {
 .brand-fallback__chain b {
   color: var(--color-primary);
   font-weight: 600;
-}
-
-.brand-combo-preview {
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-md, 0.5rem);
-  padding: 1.375rem 1.5rem;
-}
-
-.brand-combo-preview__h {
-  font-size: 1.625rem;
-  font-weight: 700;
-  margin: 0 0 0.5rem;
-  letter-spacing: -0.01em;
-}
-
-.brand-combo-preview__b {
-  font-size: 0.8438rem;
-  color: var(--color-text-tertiary);
-  line-height: 1.65;
-  margin: 0;
-  max-width: 35rem;
-}
-
-.brand-combo-preview__caption {
-  display: flex;
-  gap: 1rem;
-  margin-top: 0.875rem;
-  padding-top: 0.875rem;
-  border-top: 1px dashed var(--color-border-light);
-  font-size: 0.6875rem;
-  color: var(--color-text-tertiary);
-}
-
-.brand-combo-preview__caption b {
-  color: var(--color-text);
 }
 
 /* Fælles fontfil-budget-strip (to-slot-forlægget) — tæller + segment-bar. */

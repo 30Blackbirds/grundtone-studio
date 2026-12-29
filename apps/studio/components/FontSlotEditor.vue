@@ -5,6 +5,7 @@
   // aldrig fritekst) + kæde-feedback der spejler serverens fontFamilyChain.
   import { FONT_LICENCE_VERSION } from '~~/lib/legal'
   import type { FontSlot } from '~~/server/lib/tokens'
+  import { FALLBACK_STACKS, fontChain, type FallbackKey } from '~~/utils/font-chain'
 
   const props = defineProps<{
     slotKey: 'heading' | 'body'
@@ -14,11 +15,13 @@
     remainingBudget: number
   }>()
   const model = defineModel<FontSlot | null>({ required: true })
+  /** A file was stored. Its name can be the same as before. */
+  const emit = defineEmits<{ uploaded: [] }>()
 
   const { t } = useI18n()
 
-  // Spejler server-konstanterne (CURATED_FONT_WEIGHTS/FALLBACK_STACKS) —
-  // bevidst lokale kopier: server/lib/tokens.ts er zod-tung og skal ikke i
+  // Spejler server-konstanterne (CURATED_FONT_WEIGHTS) —
+  // bevidst en lokal kopi: server/lib/tokens.ts er zod-tung og skal ikke i
   // klient-bundlet. Kontrakten pinnes af server-tests; divergens fanges af
   // schema-validering ved draft-save.
   const CURATED_WEIGHTS: Record<string, number[]> = {
@@ -36,22 +39,7 @@
     700: '700 Bold',
     800: '800 Extrabold',
   }
-  const FALLBACK_KEYS = [
-    'system-grotesk',
-    'neutral-grotesk',
-    'humanist',
-    'serif-classic',
-    'serif-typewriter',
-    'monospace',
-  ] as const
-  const FALLBACK_CSS: Record<string, { fonts: string[]; generic: string }> = {
-    'system-grotesk': { fonts: ["'Segoe UI'", 'Roboto'], generic: 'sans-serif' },
-    'neutral-grotesk': { fonts: ["'Helvetica Neue'", 'Arial'], generic: 'sans-serif' },
-    humanist: { fonts: ['Verdana', 'Geneva'], generic: 'sans-serif' },
-    'serif-classic': { fonts: ['Georgia', 'Cambria'], generic: 'serif' },
-    'serif-typewriter': { fonts: ["'Times New Roman'", 'Times'], generic: 'serif' },
-    monospace: { fonts: ["'SF Mono'", 'Consolas'], generic: 'monospace' },
-  }
+  const FALLBACK_KEYS = Object.keys(FALLBACK_STACKS) as FallbackKey[]
 
   const mode = ref<'curated' | 'custom'>(model.value?.source ?? 'curated')
   const curatedFamily = ref(
@@ -72,8 +60,8 @@
   watch(licenseAccepted, (accepted) => {
     licenseAcceptedAt.value = accepted ? new Date().toISOString() : null
   })
-  const fallback1 = ref<string>(model.value?.fallbacks[0] ?? 'system-grotesk')
-  const fallback2 = ref<string>(model.value?.fallbacks[1] ?? '')
+  const fallback1 = ref<FallbackKey>(model.value?.fallbacks[0] ?? 'system-grotesk')
+  const fallback2 = ref<FallbackKey | ''>(model.value?.fallbacks[1] ?? '')
   const error = ref<string | null>(null)
   const uploading = ref(false)
   const fileInput = ref<HTMLInputElement | null>(null)
@@ -85,19 +73,14 @@
   const budgetLeft = computed(() => props.remainingBudget)
   const budgetFull = computed(() => budgetLeft.value <= 0)
 
-  function fallbacks(): string[] {
+  function fallbacks(): FallbackKey[] {
     return fallback2.value ? [fallback1.value, fallback2.value] : [fallback1.value]
   }
 
-  /** Spejl af serverens fontFamilyChain — preview og publiceret CSS kan ikke divergere. */
+  /** Same function as the published file uses, so the two cannot differ. */
   const chain = computed(() => {
     const family = mode.value === 'custom' ? customFamily.value.trim() : curatedFamily.value
-    if (!family) return null
-    const parts = [`'${family.replace(/'/g, '')}'`]
-    for (const key of fallbacks()) parts.push(...FALLBACK_CSS[key].fonts)
-    const last = fallbacks()[fallbacks().length - 1]
-    parts.push(FALLBACK_CSS[last].generic)
-    return parts.join(', ')
+    return family ? fontChain(family, fallbacks()) : null
   })
 
   function emitCurated() {
@@ -144,7 +127,6 @@
     curatedWeights.value = curatedWeights.value.filter((w) => availableWeights.value.includes(w))
     if (curatedWeights.value.length === 0) curatedWeights.value = [400]
     if (mode.value === 'curated') emitCurated()
-    void loadCuratedPreview()
   })
 
   watch([fallback1, fallback2], () => {
@@ -180,7 +162,7 @@
       )
       customFiles.value = { ...customFiles.value, [String(res.weight)]: res.file }
       emitCustom()
-      void previewCustomFont(file, res.weight)
+      emit('uploaded')
     } catch (err) {
       const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
       error.value =
@@ -207,44 +189,6 @@
     else if (Object.keys(customFiles.value).length > 0) emitCustom()
     else model.value = null
   }
-
-  // Ægte-font-preview: kuraterede via lazy @fontsource-css (allerede deps,
-  // ingen eksterne kald), custom via FontFace-API'et fra upload-bytes.
-  const curatedCss = import.meta.glob('/node_modules/@fontsource/*/{400,500,600,700,800}.css')
-  const FONT_PKG: Record<string, string> = {
-    'IBM Plex Sans': 'ibm-plex-sans',
-    Inter: 'inter',
-    'Source Sans 3': 'source-sans-3',
-    'Work Sans': 'work-sans',
-    Manrope: 'manrope',
-    'Public Sans': 'public-sans',
-  }
-
-  async function loadCuratedPreview() {
-    const pkg = FONT_PKG[curatedFamily.value]
-    if (!pkg) return
-    await Promise.all(
-      availableWeights.value.map((w) =>
-        curatedCss[`/node_modules/@fontsource/${pkg}/${w}.css`]?.(),
-      ),
-    )
-  }
-
-  async function previewCustomFont(file: File, weight: number) {
-    try {
-      const face = new FontFace(customFamily.value.trim(), await file.arrayBuffer(), {
-        weight: String(weight),
-      })
-      await face.load()
-      document.fonts.add(face)
-    } catch {
-      // Preview-fejl er kosmetisk — uploaden er allerede lykkedes.
-    }
-  }
-
-  onMounted(() => {
-    void loadCuratedPreview()
-  })
 
   defineExpose({ ownFileCount })
 </script>
@@ -351,6 +295,7 @@
         <input
           ref="fileInput"
           type="file"
+          :aria-label="t(`brandAssets.slot.${slotKey}.title`)"
           accept=".woff2,font/woff2"
           class="visually-hidden"
           @change="

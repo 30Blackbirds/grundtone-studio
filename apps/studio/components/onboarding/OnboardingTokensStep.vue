@@ -9,7 +9,7 @@
   const error = ref<string | null>(null)
 
   // Scope the live preview to a single container instead of leaking the
-  // partial theme onto :root globally. Same pattern as TokenPreview.vue.
+  // partial theme onto :root globally. Same pattern as BrandPreview.vue.
   const previewEl = useTemplateRef<HTMLDivElement>('previewEl')
   watchEffect(() => {
     if (!previewEl.value) return

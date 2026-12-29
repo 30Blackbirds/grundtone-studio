@@ -6,9 +6,12 @@
   // Font 2/brødtekst) med Allan-loftet "4 fontfiler i alt" på tværs af begge.
   import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
   import type { FontSlot, Tokens } from '~~/server/lib/tokens'
+  import { brandFileUrl } from '~~/utils/brand-files'
 
   const props = defineProps<{ projectId: string; canEdit: boolean }>()
   const tokens = defineModel<Tokens>({ required: true })
+  /** Counts uploads: a new file can have the name of the old one. */
+  const revision = defineModel<number>('revision', { default: 0 })
 
   const { t } = useI18n()
 
@@ -16,9 +19,9 @@
   const logo = computed(() => tokens.value.assets?.logo ?? null)
   const logoError = ref<string | null>(null)
   const logoUploading = ref(false)
-  // Draft-blobs serveres ikke offentligt (/k = current/), så previewen viser
-  // den netop uploadede fil via objectURL; efter reload vises reference-navnet.
-  const logoPreviewUrl = ref<string | null>(null)
+  const logoUrl = computed(() =>
+    logo.value ? brandFileUrl(props.projectId, logo.value.file, revision.value) : null,
+  )
   const logoInput = ref<HTMLInputElement | null>(null)
 
   async function uploadLogo(file: File) {
@@ -30,8 +33,7 @@
         { method: 'POST', body: file },
       )
       tokens.value = { ...tokens.value, assets: { logo: res } }
-      if (logoPreviewUrl.value) URL.revokeObjectURL(logoPreviewUrl.value)
-      logoPreviewUrl.value = URL.createObjectURL(file)
+      revision.value++
     } catch (err) {
       const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
       logoError.value =
@@ -45,8 +47,6 @@
     const next = { ...tokens.value }
     delete next.assets
     tokens.value = next
-    if (logoPreviewUrl.value) URL.revokeObjectURL(logoPreviewUrl.value)
-    logoPreviewUrl.value = null
   }
 
   // ── Font-slots ──────────────────────────────────────────────────────────
@@ -77,9 +77,6 @@
   }
   const usedFiles = computed(() => slotFiles(headingSlot.value) + slotFiles(bodySlot.value))
   const remainingBudget = computed(() => MAX_FONT_FILES_TOTAL - usedFiles.value)
-
-  const previewHeadingFamily = computed(() => headingSlot.value?.family ?? null)
-  const previewBodyFamily = computed(() => bodySlot.value?.family ?? null)
 </script>
 
 <template>
@@ -88,8 +85,7 @@
       <p class="text-tertiary text-sm mt-0 mb-4">{{ t('brandAssets.logoSub') }}</p>
       <div class="flex gap-4 items-start">
         <div class="brand-logo-preview" aria-hidden="true">
-          <img v-if="logoPreviewUrl" :src="logoPreviewUrl" alt="" />
-          <span v-else-if="logo" class="text-tertiary text-sm">{{ logo.file }}</span>
+          <img v-if="logoUrl" :src="logoUrl" alt="" />
           <span v-else class="text-tertiary">—</span>
         </div>
         <div class="flex-1 flex flex-col gap-2">
@@ -109,6 +105,7 @@
           <input
             ref="logoInput"
             type="file"
+            :aria-label="t('brandAssets.logoTitle')"
             accept=".svg,.png,image/svg+xml,image/png"
             class="visually-hidden"
             @change="
@@ -147,6 +144,7 @@
       :project-id="projectId"
       :can-edit="canEdit"
       :remaining-budget="remainingBudget"
+      @uploaded="revision++"
     />
     <FontSlotEditor
       v-model="bodySlot"
@@ -154,35 +152,7 @@
       :project-id="projectId"
       :can-edit="canEdit"
       :remaining-budget="remainingBudget"
+      @uploaded="revision++"
     />
-
-    <!-- Kombineret preview (forlæggets pointe med to slots: se dem SAMMEN) -->
-    <GTCard :title="t('brandAssets.previewTitle')">
-      <p class="text-tertiary text-sm mt-0 mb-4">{{ t('brandAssets.previewSub') }}</p>
-      <div class="brand-combo-preview">
-        <p
-          class="brand-combo-preview__h"
-          :style="
-            previewHeadingFamily ? { fontFamily: `'${previewHeadingFamily}', sans-serif` } : {}
-          "
-        >
-          {{ t('brandAssets.previewHeading') }}
-        </p>
-        <p
-          class="brand-combo-preview__b"
-          :style="previewBodyFamily ? { fontFamily: `'${previewBodyFamily}', sans-serif` } : {}"
-        >
-          {{ t('brandAssets.previewBody') }}
-        </p>
-        <div class="brand-combo-preview__caption">
-          <span v-if="previewHeadingFamily">
-            <b>{{ t('brandAssets.slot.heading.title') }}</b> {{ previewHeadingFamily }}
-          </span>
-          <span v-if="previewBodyFamily">
-            <b>{{ t('brandAssets.slot.body.title') }}</b> {{ previewBodyFamily }}
-          </span>
-        </div>
-      </div>
-    </GTCard>
   </div>
 </template>

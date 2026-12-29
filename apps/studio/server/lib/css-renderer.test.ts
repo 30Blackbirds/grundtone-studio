@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { fontFamilyChain, renderTokensCss } from './css-renderer'
+import { fontChain } from '~~/utils/font-chain'
+import { renderTokensCss } from './css-renderer'
 import { DEFAULT_TOKENS, tokensSchema, type Tokens } from './tokens'
 
 describe('renderTokensCss', () => {
@@ -255,16 +256,8 @@ describe('@font-face + font-family chains (two-slot revision)', () => {
 // site: en injektion rammer kunden selv, ikke andre tenants. Det ændrer
 // ikke, at rendereren skal være korrekt af sig selv.
 describe('font-familienavn kan ikke bryde ud af CSS-strengen', () => {
-  const slot = (family: string) => ({
-    source: 'custom' as const,
-    family,
-    weights: [400 as const],
-    files: {},
-    fallbacks: ['humanist' as const],
-  })
-
   it('fjerner backslash, saa navnet ikke kan escape sin egen apostrof', () => {
-    const css = fontFamilyChain(slot('a\\'))
+    const css = fontChain('a\\', ['humanist'])
     expect(css).not.toContain('\\')
     expect(css.startsWith("'a'")).toBe(true)
   })
@@ -283,7 +276,7 @@ describe('font-familienavn kan ikke bryde ud af CSS-strengen', () => {
   // esbuilds parser (maalt).
   it('fjerner linjeskift, saa der ikke kan indsaettes CSS-linjer', () => {
     for (const nl of ['\n', '\r\n', '\u2028', '\u2029']) {
-      const css = fontFamilyChain(slot(`a${nl}b`))
+      const css = fontChain(`a${nl}b`, ['humanist'])
       expect(css, `linjeskift ${JSON.stringify(nl)} slap igennem`).toBe(
         "'ab', Verdana, Geneva, sans-serif",
       )
@@ -291,12 +284,12 @@ describe('font-familienavn kan ikke bryde ud af CSS-strengen', () => {
   })
 
   it('fjerner begge citationstegn', () => {
-    expect(fontFamilyChain(slot('a"b'))).not.toContain('"')
-    expect(fontFamilyChain(slot("a'b"))).toBe("'ab', Verdana, Geneva, sans-serif")
+    expect(fontChain('a"b', ['humanist'])).not.toContain('"')
+    expect(fontChain("a'b", ['humanist'])).toBe("'ab', Verdana, Geneva, sans-serif")
   })
 
   it('lader almindelige familienavne vaere i fred', () => {
-    expect(fontFamilyChain(slot('Helvetica Neue'))).toContain("'Helvetica Neue'")
+    expect(fontChain('Helvetica Neue', ['humanist'])).toContain("'Helvetica Neue'")
   })
 })
 
