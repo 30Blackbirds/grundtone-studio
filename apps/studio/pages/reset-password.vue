@@ -13,9 +13,12 @@
   // Studio's own links carry the token in the fragment, which only the browser
   // sees; the auth service's carry it in the query.
   const fromFragment = ref<string>()
+  const next = ref<string>()
   const ready = ref(false)
   onMounted(() => {
-    fromFragment.value = readLinkFragment().token
+    const link = readLinkFragment()
+    fromFragment.value = link.token
+    next.value = link.next
     ready.value = true
   })
   const token = computed(
@@ -54,13 +57,16 @@
     }
     done.value = true
     setTimeout(() => {
-      navigateTo('/login?reset=success')
+      navigateTo({
+        path: '/login',
+        query: { reset: 'success', ...(next.value ? { redirect: next.value } : {}) },
+      })
     }, 3000)
   }
 </script>
 
 <template>
-  <AuthCard :title="t('auth.resetPassword.title')">
+  <AuthCard :title="t(`auth.resetPassword.${authMode === 'local' ? 'titleOwn' : 'title'}`)">
     <template v-if="linkRefused || (ready && (hasInvalidToken || !token))">
       <GTAlert variant="error" :heading="t('auth.resetPassword.invalidToken')" />
       <p class="mt-4">
@@ -73,10 +79,8 @@
     </template>
 
     <template v-else-if="canReset">
-      <p class="text-tertiary">{{ t('auth.resetPassword.body') }}</p>
-      <p v-if="authMode === 'local'" class="text-sm">
-        {{ t('auth.resetPassword.rule') }}
-      </p>
+      <p v-if="authMode === 'local'">{{ t('auth.resetPassword.rule') }}</p>
+      <p v-else class="text-tertiary">{{ t('auth.resetPassword.body') }}</p>
       <form class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
         <GTPasswordInput
           v-model="password"

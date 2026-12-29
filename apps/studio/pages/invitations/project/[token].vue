@@ -5,7 +5,10 @@
 
   const { t } = useI18n()
   const route = useRoute()
-  const invitationId = computed(() => route.params.id as string)
+  const authMode = useAuthMode()
+  const { allowed: maySignUp } = useSignUp(route.path)
+  // Named token, so that a trace never carries it (lib/scrub-links.ts).
+  const invitationId = computed(() => route.params.token as string)
 
   const session = await authClient.getSession()
   const isAuthed = computed(() => Boolean(session.data?.session))
@@ -102,6 +105,14 @@
           {{ t('auth.login.submit') }}
         </NuxtLink>
       </GTAlert>
+      <GTButton
+        v-if="!isAuthed && !invitation.expired && authMode === 'local' && maySignUp"
+        as="a"
+        :href="`/signup?redirect=/invitations/project/${invitationId}`"
+        block
+      >
+        {{ t('auth.signup.submit') }}
+      </GTButton>
 
       <GTAlert v-if="acceptError" variant="error" :heading="acceptError" class="my-4" />
 

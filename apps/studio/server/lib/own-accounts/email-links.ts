@@ -1,27 +1,26 @@
 import { hashPassword } from 'better-auth/crypto'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { getRequestHeader, readBody, type H3Event } from 'h3'
+import { readBody, type H3Event } from 'h3'
 import { z } from 'zod'
 import { isSafeRelativePath } from '~~/lib/verify-flow'
 import { db } from '../../db'
 import { appSession, appUser, localAccount, localUser } from '../../db/schema'
 import { clientAddress } from '../client-address'
-import { email as mail, mailConfigured, mailErrorCode } from '../email'
+import { mailConfigured } from '../email'
 import {
   confirmAccountEmail,
-  localeFromCookieHeader,
+  finishAccountEmail,
   magicLinkEmail,
   passwordChangedEmail,
   resetPasswordEmail,
   type Locale,
-  type RenderedEmail,
 } from '../email-templates'
 import { assertSameOrigin, parseBody } from '../org-membership-input'
 import { SlidingWindowRateLimiter } from '../rate-limit'
 import { auditAccount } from './account-audit'
 import { MIN_PASSWORD_LENGTH, readOwnAccountsConfig } from './config'
-import { assertAllowed, failureReason, guarded, refuse } from './http'
+import { assertAllowed, guarded, refuse } from './http'
 import {
   createLink,
   findLinkUser,
@@ -32,15 +31,12 @@ import {
   type LinkUser,
   type Tx,
 } from './links'
+import { afterwards, assertMayAsk, assertMayMail, localeOf, send } from './mail'
 import { openSession } from './session'
 import { forgetTries } from './sign-in'
 
 const WINDOW_MS = 15 * 60 * 1000
-const MAILS_PER_EMAIL = 5
-const MAILS_PER_ADDRESS = 30
 const USES_PER_ADDRESS = 60
-const mailsByEmail = new SlidingWindowRateLimiter(WINDOW_MS)
-const mailsByAddress = new SlidingWindowRateLimiter(WINDOW_MS)
 const usesByAddress = new SlidingWindowRateLimiter(WINDOW_MS)
 
 const requestBody = z.object({
@@ -60,8 +56,8 @@ export function requestLink(event: H3Event, purpose: LinkPurpose) {
     assertSameOrigin(event)
     if (!mailConfigured()) refuse(501, 'mail_unavailable', 'This Studio cannot send e-mail')
     const { email, callbackURL } = parseBody(requestBody, await readBody(event))
-    assertAllowed(event, mailsByAddress.check(clientAddress(event), MAILS_PER_ADDRESS))
-    assertAllowed(event, mailsByEmail.check(`${purpose} ${email}`, MAILS_PER_EMAIL))
+    assertMayAsk(event)
+    assertMayMail(event, purpose, email)
 
     const next = isSafeRelativePath(callbackURL) ? callbackURL : undefined
     afterwards(event, () => mailLink(email, purpose, localeOf(event), next))
@@ -76,16 +72,18 @@ async function mailLink(email: string, asked: LinkPurpose, locale: Locale, next?
   // A sign-in link must not confirm the address by the way: the account may
   // have been made by someone else, who knows its password. The confirmation
   // e-mail says so and asks.
-  const purpose = asked === 'sign-in' && !user.emailVerified ? 'confirm' : asked
+  // Someone with no password yet chooses one, which confirms the address too.
+  const waiting = !user.emailVerified && asked !== 'password'
+  const purpose = !waiting ? asked : user.hasPassword ? 'confirm' : 'password'
 
   const token = await createLink(db, user, purpose)
   const url = linkUrl(readOwnAccountsConfig().appUrl, purpose, token, {
     email: purpose === 'confirm' ? user.email : undefined,
-    next: purpose === 'password' ? undefined : next,
+    next,
   })
   const render = {
     confirm: confirmAccountEmail,
-    password: resetPasswordEmail,
+    password: waiting ? finishAccountEmail : resetPasswordEmail,
     'sign-in': magicLinkEmail,
   }
   await send(user.email, render[purpose]({ url }, locale))
@@ -181,18 +179,4 @@ async function markConfirmed(tx: Tx, userId: string): Promise<void> {
   const confirmed = { emailVerified: true }
   await tx.update(localUser).set(confirmed).where(eq(localUser.id, userId))
   await tx.update(appUser).set(confirmed).where(eq(appUser.id, userId))
-}
-
-const localeOf = (event: H3Event): Locale =>
-  localeFromCookieHeader(getRequestHeader(event, 'cookie'))
-
-const send = (to: string, message: RenderedEmail) => mail.send({ to, ...message })
-
-/** Work the caller does not wait for. A failure is logged without the address. */
-function afterwards(event: H3Event, work: () => Promise<void>): void {
-  const done = work().catch((err: { code?: string }) => {
-    const reason = err.code ? mailErrorCode(err) : failureReason(err)
-    console.error('[own-accounts] an e-mail was not sent:', reason)
-  })
-  event.waitUntil?.(done)
 }

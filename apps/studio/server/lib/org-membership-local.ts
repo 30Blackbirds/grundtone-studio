@@ -2,11 +2,11 @@ import { createError, type H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
 import type { Db } from '../db'
 import { appUser, organization } from '../db/schema'
-import { email as mailer } from './email'
 import { requirePerson } from './require-person'
 import { localeFromEvent, orgInviteEmail } from './email-templates'
 import * as store from './local-orgs'
 import { LocalOrgError } from './local-orgs'
+import { sendInvitation } from './send-invitation'
 import { readSessionConfig } from './session-config'
 import { canAssignRole, ORG_RANK } from './org-membership-input'
 import type { OrgRole } from './project-access'
@@ -104,7 +104,7 @@ export async function inviteMemberLocal(
     .where(eq(organization.id, orgId))
   const base = (process.env.NUXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')
   // The token is the invitation's secret: it travels only in this e-mail (or,
-  // with SMTP_HOST empty, the server log), never in the API response.
+  // in oidc mode with SMTP_HOST empty, the server log), never in the API response.
   const mail = orgInviteEmail(
     {
       acceptUrl: `${base}/invitations/${inv.token}`,
@@ -113,8 +113,8 @@ export async function inviteMemberLocal(
     },
     localeFromEvent(event),
   )
-  await mailer.send({ to: input.email, ...mail })
-  return { id: inv.id, expiresAt: inv.expiresAt }
+  const emailSent = await sendInvitation({ to: input.email, ...mail })
+  return { id: inv.id, expiresAt: inv.expiresAt, emailSent }
 }
 
 export async function acceptInvitationLocal(db: Db, event: H3Event, token: string) {

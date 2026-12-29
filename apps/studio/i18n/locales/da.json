@@ -217,7 +217,9 @@
         "link_invalid": "Linket er ikke gyldigt. Det er måske allerede brugt.",
         "link_expired": "Linket er udløbet.",
         "password_too_short": "Brug mindst 12 tegn.",
-        "link_wrong_account": "Du er logget ind som en anden. Linket hører til en anden konto."
+        "link_wrong_account": "Du er logget ind som en anden. Linket hører til en anden konto.",
+        "sign_up_closed": "Du skal have en invitation for at oprette en konto her. Åbn linket i din invitation, eller bed om en ny.",
+        "sign_up_other_address": "Invitationen er sendt til en anden emailadresse. Brug den."
       }
     },
     "signup": {
@@ -225,7 +227,12 @@
       "submit": "Opret konto",
       "haveAccount": "Har du allerede en konto?",
       "loginLink": "Log ind",
-      "error": "Kunne ikke oprette konto"
+      "error": "Kunne ikke oprette konto",
+      "inviteOnly": "Du skal have en invitation",
+      "inviteOnlyBody": "Kun inviterede kan oprette en konto i dette Studio. Åbn linket i din invitation, eller bed en fra teamet om at invitere dig.",
+      "closed": "Du kan ikke oprette en konto her",
+      "closedBody": "Dette Studio kan ikke sende email. Bed den, der driver det, om et link.",
+      "passwordLater": "Vi sender en mail med et link, hvor du vælger din adgangskode."
     },
     "captchaError": "Sikkerhedstjek mislykkedes. Prøv igen.",
     "verifyRequired": "Bekræft din e-mail før du logger ind. Tjek din indbakke for linket.",
@@ -253,7 +260,8 @@
       "mismatch": "Adgangskoderne matcher ikke.",
       "requestNewLink": "Anmod om nyt link",
       "error": "Kunne ikke opdatere adgangskode",
-      "rule": "Mindst 12 tegn. Du bliver logget ud alle steder, når adgangskoden ændres."
+      "rule": "Mindst 12 tegn. Du bliver logget ud alle steder, når adgangskoden ændres.",
+      "titleOwn": "Vælg din adgangskode"
     },
     "backToSignIn": "Tilbage til log ind",
     "oidc": {
@@ -995,7 +1003,8 @@
     "inviteSent": "Invitation sendt",
     "inviteResent": "Invitation gensendt",
     "upgraded": "Din plan er opgraderet.",
-    "ownershipTransferred": "Ejerskabet er overdraget"
+    "ownershipTransferred": "Ejerskabet er overdraget",
+    "inviteNotSent": "Invitationen er gemt, men mailen blev ikke sendt. Prøv at gensende den, eller bed den, der driver dette Studio, om et link."
   },
   "dashboard": {
     "title": "Dashboard",

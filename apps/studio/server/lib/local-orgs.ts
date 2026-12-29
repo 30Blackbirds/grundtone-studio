@@ -488,13 +488,39 @@ export async function createInvitation(
   })
 }
 
-const pending = (orgId: string, now: Date) =>
+/** Not accepted, withdrawn or expired. */
+export const isPending = (now: Date) =>
   and(
-    eq(orgInvitation.organizationId, orgId),
     isNull(orgInvitation.acceptedAt),
     isNull(orgInvitation.revokedAt),
     gt(orgInvitation.expiresAt, now),
   )
+
+const pending = (orgId: string, now: Date) =>
+  and(eq(orgInvitation.organizationId, orgId), isPending(now))
+
+/** Whom an open invitation is for. Reading it does not use it up. */
+export async function findPendingInvitation(
+  db: Db | Tx,
+  token: string,
+  now = new Date(),
+): Promise<{ email: string } | null> {
+  const [row] = await db
+    .select({ email: orgInvitation.email })
+    .from(orgInvitation)
+    .where(and(eq(orgInvitation.tokenHash, hash(token)), isPending(now)))
+  return row ?? null
+}
+
+/** Gives an invitation a new token and a new week, and returns the token once. */
+export async function renewInvitation(tx: Tx, id: string, now = new Date()): Promise<string> {
+  const token = randomBytes(32).toString('base64url')
+  await tx
+    .update(orgInvitation)
+    .set({ tokenHash: hash(token), expiresAt: new Date(now.getTime() + INVITATION_TTL_MS) })
+    .where(eq(orgInvitation.id, id))
+  return token
+}
 
 export async function listInvitations(
   db: Db,

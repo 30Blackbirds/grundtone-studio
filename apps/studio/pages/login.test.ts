@@ -28,6 +28,12 @@ vi.stubGlobal('navigateTo', vi.fn())
 vi.stubGlobal('useAuthMode', () => ref('better-auth'))
 vi.stubGlobal('useEmailLinks', () => ref(true))
 vi.stubGlobal('definePageMeta', vi.fn())
+const maySignUp = ref(true)
+vi.stubGlobal('useSignUp', () => ({
+  allowed: maySignUp,
+  next: ref('/invitations/abc'),
+  linkTo: (path: string) => path,
+}))
 vi.stubGlobal('useI18n', () => ({
   t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}(${JSON.stringify(params)})` : key,
@@ -125,7 +131,7 @@ describe('login in oidc mode', () => {
   })
 })
 
-// Studio's own accounts: links by e-mail when there is a mail server, no sign-up yet.
+// Studio's own accounts: links by e-mail when there is a mail server, sign-up when it is allowed.
 describe('login in local mode', () => {
   beforeEach(() => {
     emailMock.mockReset()
@@ -137,11 +143,14 @@ describe('login in local mode', () => {
     vi.stubGlobal('useEmailLinks', () => ref(true))
   })
 
-  it('offers the password form, a link by e-mail and a new password, but no sign-up', () => {
+  it('offers the password form, a link by e-mail and a new password, and sign-up only when allowed', () => {
+    maySignUp.value = false
     const w = mount(Login, { global })
     expect(w.find('form').exists()).toBe(true)
     for (const key of ['magicLink.send', 'forgotPassword']) expect(w.text()).toContain(key)
     for (const key of ['createAccount', 'auth.oidc']) expect(w.text()).not.toContain(key)
+    maySignUp.value = true
+    expect(mount(Login, { global }).text()).toContain('createAccount')
   })
 
   it('offers no link by e-mail without a mail server', () => {
@@ -171,7 +180,10 @@ describe('login in local mode', () => {
     expect(sendLinkMock).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'joan@example.com' }),
     )
-    expect(navigateTo).toHaveBeenCalledWith('/verify-email?email=joan%40example.com')
+    expect(navigateTo).toHaveBeenCalledWith({
+      path: '/verify-email',
+      query: { email: 'joan@example.com', redirect: '/invitations/abc' },
+    })
   })
 
   it('goes on after a good password', async () => {

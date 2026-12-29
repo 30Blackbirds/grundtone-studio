@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { authClient } from '~~/lib/auth-client'
   import { ownAccountError } from '~~/lib/own-account-errors'
+  import { isSafeRelativePath } from '~~/lib/verify-flow'
 
   definePageMeta({ layout: 'auth' })
 
@@ -15,7 +16,10 @@
   // Better Auth's verify endpoint redirects to callbackURL after success;
   // we point it at /dashboard so the freshly-verified user lands inside
   // the onboarding wizard the same way an email/password sign-in would.
-  const callbackURL = '/dashboard'
+  // Someone who was on the way elsewhere, such as to an invitation, goes on there.
+  const next = computed(() =>
+    isSafeRelativePath(route.query.redirect) ? route.query.redirect : undefined,
+  )
 
   async function resend() {
     if (!emailParam.value) return
@@ -23,7 +27,7 @@
     resendError.value = null
     const res = await authClient.sendVerificationEmail({
       email: emailParam.value,
-      callbackURL,
+      callbackURL: next.value ?? '/dashboard',
     })
     resending.value = false
     if (res.error) {
@@ -63,7 +67,9 @@
 
     <hr class="my-6" />
     <p class="text-tertiary">
-      <NuxtLink to="/login">{{ t('verifyEmail.backToLogin') }}</NuxtLink>
+      <NuxtLink :to="next ? { path: '/login', query: { redirect: next } } : '/login'">{{
+        t('verifyEmail.backToLogin')
+      }}</NuxtLink>
     </p>
   </AuthCard>
 </template>

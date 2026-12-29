@@ -11,12 +11,19 @@
 // having verified the address (OIDC_REQUIRE_EMAIL_VERIFIED); with that turned
 // off, whoever can register the address there can take the invitation.
 //
+// With Studio's own accounts (AUTH_MODE=local) only --email works. It also makes
+// the account when there is none, and prints a link (once, valid for 1 hour) where
+// the person chooses a password. --person is their name.
+//
 // Creates the organisation when `--name` is given and it does not exist. If the
 // address already has a Studio user it becomes owner now; otherwise a one-use
 // invitation link is printed (once) for that address to accept after signing in.
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { bootstrapOwner, bootstrapOwnerBySubject, BootstrapError } from '../lib/oidc/bootstrap'
+import { authMode } from '../lib/oidc/config'
+import { readOwnAccountsConfig } from '../lib/own-accounts/config'
+import { makeOwner } from '../lib/own-accounts/first-owner'
 import * as schema from './schema'
 
 function flag(name: string): string | undefined {
@@ -29,9 +36,12 @@ if (!url) throw new Error('DATABASE_URL is not set')
 const email = flag('email')
 const sub = flag('sub')
 const orgSlug = flag('org')
-if (!orgSlug || (!email && !sub) || (email && sub)) {
+const own = authMode() === 'local'
+if (!orgSlug || (!email && !sub) || (email && sub) || (own && sub)) {
   console.error(
-    'usage: bootstrap:owner (--sub <idp-subject> [--issuer <url>] | --email <address>) --org <slug> [--name <organisation name>]',
+    own
+      ? 'usage: bootstrap:owner --email <address> [--person <their name>] --org <slug> [--name <organisation name>]'
+      : 'usage: bootstrap:owner (--sub <idp-subject> [--issuer <url>] | --email <address>) --org <slug> [--name <organisation name>]',
   )
   process.exit(2)
 }
@@ -42,7 +52,22 @@ try {
     typeof bootstrapOwner
   >[0]
   const orgName = flag('name')
-  if (sub) {
+  if (own) {
+    const personName = flag('person')
+    const made = await makeOwner(db, readOwnAccountsConfig().appUrl, {
+      email: email!,
+      orgSlug,
+      ...(orgName ? { orgName } : {}),
+      ...(personName ? { personName } : {}),
+    })
+    console.log(
+      `${made.created ? 'created organisation and ' : ''}made ${email} owner of "${orgSlug}".`,
+    )
+    if (made.link)
+      console.log(
+        `They choose a password here. The link is shown once and lasts 1 hour:\n${made.link}`,
+      )
+  } else if (sub) {
     const issuer = flag('issuer') ?? process.env.OIDC_ISSUER ?? ''
     const r = await bootstrapOwnerBySubject(db, {
       issuer,

@@ -4,22 +4,23 @@ import { auditLog, orgMember } from '../../db/schema'
 import { auditRow, type AuditAction } from '../audit'
 import type { Tx } from './links'
 
-/** An account belongs to no organisation, so each one the person is in gets the entry. */
+/**
+ * An account belongs to no organisation, so each one the person is in gets the
+ * entry, or the ones given for a person who is not in them yet.
+ */
 export async function auditAccount(
   tx: Tx,
   event: H3Event | null,
   user: { id: string; email: string },
   action: AuditAction,
   actor: { actorUserId?: string; actorEmail: string },
+  organizationIds?: string[],
 ): Promise<void> {
-  const orgs = await tx
-    .select({ id: orgMember.organizationId })
-    .from(orgMember)
-    .where(eq(orgMember.userId, user.id))
-  for (const org of orgs) {
+  const ids = organizationIds ?? (await organizationsOf(tx, user.id))
+  for (const organizationId of ids) {
     await tx.insert(auditLog).values(
       auditRow(event, {
-        organizationId: org.id,
+        organizationId,
         action,
         targetType: 'member',
         targetId: user.id,
@@ -28,4 +29,12 @@ export async function auditAccount(
       }),
     )
   }
+}
+
+async function organizationsOf(tx: Tx, userId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: orgMember.organizationId })
+    .from(orgMember)
+    .where(eq(orgMember.userId, userId))
+  return rows.map((r) => r.id)
 }

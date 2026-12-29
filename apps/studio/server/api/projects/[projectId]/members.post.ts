@@ -4,7 +4,7 @@ import { db } from '~~/server/db'
 import { projectInvitation } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { PROJECT_ROLES, requireProjectAccess } from '~~/server/lib/project-access'
-import { email } from '~~/server/lib/email'
+import { sendInvitation } from '~~/server/lib/send-invitation'
 import { localeFromEvent, projectInviteEmail } from '~~/server/lib/email-templates'
 
 const INVITE_TTL_DAYS = 7
@@ -91,7 +91,7 @@ export default defineEventHandler(async (event) => {
   const baseUrl = useRuntimeConfig(event).public.appUrl || 'http://localhost:3000'
   const acceptUrl = `${baseUrl}/invitations/project/${row.id}`
 
-  await email.send({
+  const emailSent = await sendInvitation({
     to: parsed.data.email,
     ...projectInviteEmail(
       {
@@ -105,5 +105,5 @@ export default defineEventHandler(async (event) => {
     ),
   })
 
-  return row
+  return { ...row, emailSent }
 })

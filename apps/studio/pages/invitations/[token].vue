@@ -6,12 +6,14 @@
   definePageMeta({ layout: 'auth' })
 
   const { t } = useI18n()
+  const route = useRoute()
   // The page decides what to ask for from the mode, so wait for it.
   await useFetch('/api/features', { key: 'features' })
   const authMode = useAuthMode()
+  const { allowed: maySignUp } = useSignUp(route.path)
   const isOwn = ownsIdentity(authMode.value)
-  const route = useRoute()
-  const invitationId = computed(() => route.params.id as string)
+  // Named token, so that a trace never carries it (lib/scrub-links.ts).
+  const invitationId = computed(() => route.params.token as string)
 
   const session = await authClient.getSession()
   const isAuthed = computed(() => Boolean(session.data?.session))
@@ -80,6 +82,14 @@
           {{ t('auth.login.submit') }}
         </NuxtLink>
       </GTAlert>
+      <GTButton
+        v-if="!isAuthed && authMode === 'local' && maySignUp"
+        as="a"
+        :href="`/signup?redirect=/invitations/${invitationId}`"
+        block
+      >
+        {{ t('auth.signup.submit') }}
+      </GTButton>
 
       <GTAlert v-if="acceptError" variant="error" :heading="acceptError" class="my-4" />
 

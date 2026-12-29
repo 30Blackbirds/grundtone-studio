@@ -11,6 +11,8 @@ export const OWN_ACCOUNT_ERRORS = [
   'link_expired',
   'link_wrong_account',
   'password_too_short',
+  'sign_up_closed',
+  'sign_up_other_address',
 ] as const
 
 export type OwnAccountError = (typeof OWN_ACCOUNT_ERRORS)[number]

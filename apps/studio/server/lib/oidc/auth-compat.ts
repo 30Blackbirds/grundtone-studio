@@ -22,6 +22,7 @@ const UUID = /^[0-9a-f-]{36}$/i
 const links = () => import('../own-accounts/email-links')
 const OWN_ACCOUNT_POSTS: Record<string, (event: H3Event) => Promise<unknown>> = {
   'sign-in/email': async (e) => (await import('../own-accounts/sign-in')).signInWithPassword(e),
+  'sign-up/email': async (e) => (await import('../own-accounts/sign-up')).signUp(e),
   'sign-in/magic-link': async (e) => (await links()).requestLink(e, 'sign-in'),
   'sign-in/link': async (e) => (await links()).signInWithLink(e),
   'send-verification-email': async (e) => (await links()).requestLink(e, 'confirm'),

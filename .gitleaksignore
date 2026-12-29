@@ -1,3 +1,6 @@
 # A made-up password in two tests, in one commit. It has been replaced since.
 3affdd05519b359fed1359a3d8c0a7136db54a43:apps/studio/pages/own-account-links.test.ts:generic-api-key:191
 3affdd05519b359fed1359a3d8c0a7136db54a43:apps/studio/server/lib/own-accounts/email-links.pg.test.ts:generic-api-key:31
+# The same in two tests of sign-up.
+de56bd890ffe4f7e87f42fe6d47b9956e625145c:apps/studio/pages/sign-up.test.ts:generic-api-key:146
+de56bd890ffe4f7e87f42fe6d47b9956e625145c:apps/studio/server/lib/own-accounts/sign-up.pg.test.ts:generic-api-key:29

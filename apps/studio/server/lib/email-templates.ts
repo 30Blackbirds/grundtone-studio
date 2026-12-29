@@ -115,6 +115,45 @@ export function confirmAccountEmail(
       )
 }
 
+/** For a new account, and for one that was asked for before but never finished. */
+export function finishAccountEmail(
+  { url }: MagicLinkArgs,
+  locale: Locale = DEFAULT_LOCALE,
+): RenderedEmail {
+  return locale === 'da'
+    ? linkEmail(
+        'Gør din konto i Grundtone Studio færdig',
+        'Der venter en konto i Grundtone Studio til denne e-mailadresse. Vælg en adgangskode for at bruge den. Gør det kun, hvis du selv har bedt om en konto:',
+        url,
+        'Linket virker én gang og udløber om 1 time. Var det ikke dig, så ignorer e-mailen. Så kan ingen bruge kontoen.',
+      )
+    : linkEmail(
+        'Finish your Grundtone Studio account',
+        'An account in Grundtone Studio is waiting for this email address. Choose a password to use it. Do so only if you asked for an account:',
+        url,
+        "The link works once and expires in 1 hour. If it wasn't you, ignore this email. Then nobody can use the account.",
+      )
+}
+
+export function accountExistsEmail(
+  { url }: MagicLinkArgs,
+  locale: Locale = DEFAULT_LOCALE,
+): RenderedEmail {
+  return locale === 'da'
+    ? linkEmail(
+        'Du har allerede en konto i Grundtone Studio',
+        'Nogen ville oprette en konto med denne e-mailadresse, men du har allerede en. Log ind her:',
+        url,
+        'Har du glemt adgangskoden, kan du vælge en ny på login-siden. Var det ikke dig, kan du ignorere e-mailen. Din konto er ikke ændret.',
+      )
+    : linkEmail(
+        'You already have a Grundtone Studio account',
+        'Someone tried to create an account with this email address, but you already have one. Sign in here:',
+        url,
+        "If you forgot the password, you can choose a new one on the sign-in page. If it wasn't you, ignore this email. Your account has not changed.",
+      )
+}
+
 export function passwordChangedEmail(locale: Locale = DEFAULT_LOCALE): RenderedEmail {
   const [subject, body] =
     locale === 'da'

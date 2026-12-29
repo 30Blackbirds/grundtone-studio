@@ -19,14 +19,29 @@ describe('scrubLinks', () => {
   it('removes the query parameters a trace carries as attributes', () => {
     const attributes = {
       'query.token': 'abc-123',
+      'params.token': 'abc-123',
+      'url.path.parameter.token': 'abc-123',
       'query.email': 'joan@example.com',
       'query.x': '1',
     }
     expect(scrubLinks({ attributes }).attributes).toEqual({
       'query.token': '[removed]',
+      'params.token': '[removed]',
+      'url.path.parameter.token': '[removed]',
       'query.email': '[removed]',
       'query.x': '1',
     })
+  })
+
+  it('takes invitations out, as a page and as the place someone is going', () => {
+    for (const [before, after] of [
+      ['/invitations/abc-123?x=1', '/invitations/[removed]?x=1'],
+      ['/invitations/project/abc-123', '/invitations/project/[removed]'],
+      ['/login?redirect=/invitations/abc-123', '/login?redirect=/invitations/[removed]'],
+      ['/signup?redirect=%2Finvitations%2Fabc-123', '/signup?redirect=%2Finvitations%2F[removed]'],
+      ['/orgs/invitations', '/orgs/invitations'],
+    ])
+      expect(scrubLinks(before)).toBe(after)
   })
 
   it('survives a report that refers to itself', () => {

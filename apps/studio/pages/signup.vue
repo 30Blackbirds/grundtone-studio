@@ -1,42 +1,60 @@
 <script setup lang="ts">
-  import { ownsIdentity } from '~~/lib/account-identity'
-  import { signUp } from '~~/lib/auth-client'
+  import { authClient, signUp } from '~~/lib/auth-client'
   import { solveAltchaChallenge } from '~~/composables/useAltcha'
+  import { ownAccountError } from '~~/lib/own-account-errors'
 
   definePageMeta({ layout: 'auth' })
 
   const { t } = useI18n()
   const authMode = useAuthMode()
-  // oidc: accounts are created at the identity provider. local: nobody can sign up yet.
-  watch(authMode, (m) => ownsIdentity(m) && navigateTo('/login'), { immediate: true })
+  const { signUp: policy, next, allowed, linkTo } = useSignUp()
+  const own = computed(() => authMode.value === 'local')
+  // Accounts are created at the identity provider.
+  watch(authMode, (m) => m === 'oidc' && navigateTo('/login'), { immediate: true })
   const name = ref('')
   const email = ref('')
   const password = ref('')
   const error = ref<string | null>(null)
   const pending = ref(false)
 
+  /** One of Studio's own accounts: the password is chosen through the link in the e-mail. */
+  const createOwn = () =>
+    authClient.$fetch('/sign-up/email', {
+      method: 'POST',
+      body: { name: name.value, email: email.value, callbackURL: next.value },
+    })
+
+  async function createCentral() {
+    const captchaToken = await solveAltchaChallenge()
+    const headers: Record<string, string> = {}
+    if (captchaToken) headers['x-captcha-response'] = captchaToken
+    return signUp.email({
+      email: email.value,
+      password: password.value,
+      name: name.value,
+      callbackURL: '/dashboard',
+      fetchOptions: { headers },
+    })
+  }
+
   async function submit() {
     pending.value = true
     error.value = null
     try {
-      const captchaToken = await solveAltchaChallenge()
-      const headers: Record<string, string> = {}
-      if (captchaToken) headers['x-captcha-response'] = captchaToken
-
-      const res = await signUp.email({
-        email: email.value,
-        password: password.value,
-        name: name.value,
-        callbackURL: '/dashboard',
-        fetchOptions: { headers },
-      })
+      const res = await (own.value ? createOwn() : createCentral())
       if (res.error) {
-        error.value = res.error.message ?? t('auth.signup.error')
+        const code = ownAccountError(res.error)
+        error.value = code
+          ? t(`auth.login.errors.${code}`)
+          : (res.error.message ?? t('auth.signup.error'))
         return
       }
-      await navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`)
+      await navigateTo({
+        path: '/verify-email',
+        query: { email: email.value, ...(own.value && next.value ? { redirect: next.value } : {}) },
+      })
     } catch {
-      error.value = t('auth.captchaError')
+      error.value = t(own.value ? 'auth.signup.error' : 'auth.captchaError')
     } finally {
       pending.value = false
     }
@@ -45,7 +63,14 @@
 
 <template>
   <AuthCard :title="t('auth.signup.title')">
-    <form class="flex flex-col gap-4" @submit.prevent="submit">
+    <GTAlert
+      v-if="!allowed"
+      variant="info"
+      :heading="t(`auth.signup.${policy === 'invite' ? 'inviteOnly' : 'closed'}`)"
+    >
+      {{ t(`auth.signup.${policy === 'invite' ? 'inviteOnlyBody' : 'closedBody'}`) }}
+    </GTAlert>
+    <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
       <GTInput v-model="name" :label="t('auth.name')" required autocomplete="name" />
       <GTInput
         v-model="email"
@@ -54,7 +79,9 @@
         required
         autocomplete="email"
       />
+      <p v-if="own" class="m-0 text-sm">{{ t('auth.signup.passwordLater') }}</p>
       <GTPasswordInput
+        v-else
         v-model="password"
         :label="t('auth.password')"
         required
@@ -65,7 +92,7 @@
     </form>
     <p class="mt-4 mb-0 text-sm text-tertiary text-center">
       {{ t('auth.signup.haveAccount') }}
-      <NuxtLink to="/login">{{ t('auth.signup.loginLink') }}</NuxtLink>
+      <NuxtLink :to="linkTo('/login')">{{ t('auth.signup.loginLink') }}</NuxtLink>
     </p>
   </AuthCard>
 </template>
