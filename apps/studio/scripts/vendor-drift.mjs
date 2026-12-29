@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Drift check for the vendored @klanghaus packages in server/vendor/ (KH-944,
-// Allan 2026-10-24: vendor @klanghaus/auth-jwt and @klanghaus/permissions-client
+// Allan 2026-10-24: vendor @klanghaus/auth-jwt and @klanghaus/permissions-client (since F.5 the permissions client comes from 30Blackbirds/permissions gen/ts)
 // into studio, as account did with eventcontract, instead of fetching them from
 // GitHub Packages with a token).
 //
