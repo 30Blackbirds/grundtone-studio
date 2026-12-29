@@ -20,10 +20,10 @@ const templates = () => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) walk(full)
-      else if (full.endsWith('.vue')) files.push(full)
+      else if (/\.(vue|ts)$/.test(full) && !full.endsWith('.test.ts')) files.push(full)
     }
   }
-  for (const dir of ['pages', 'components', 'layouts']) walk(join(appRoot, dir))
+  for (const dir of ['pages', 'components', 'layouts', 'lib']) walk(join(appRoot, dir))
   return files
 }
 
@@ -42,17 +42,17 @@ describe('the icon registry studio provides', () => {
   it('resolves every icon name studio actually asks for', () => {
     const used = new Map<string, string>()
     for (const file of templates()) {
-      for (const m of readFileSync(file, 'utf8').matchAll(/<GTIcon[^>]*\sname="([^"]+)"/g)) {
-        used.set(m[1]!, file.slice(appRoot.length + 1))
+      for (const m of readFileSync(file, 'utf8').matchAll(
+        // An icon in a tag, or handed on by name: icon="folder", icon: 'users'.
+        /<GTIcon[^>]*\sname="([^"]+)"|\sicon(?:="|: ')([a-z-]+)/g,
+      )) {
+        used.set((m[1] ?? m[2])!, file.slice(appRoot.length + 1))
       }
     }
 
     // The denominator, stated rather than assumed: a walker that found nothing
     // would otherwise pass this cell by measuring an empty set.
-    expect(
-      used.size,
-      'no <GTIcon name="…"> found at all — the sweep is broken',
-    ).toBeGreaterThanOrEqual(3)
+    expect(used.size, 'hardly any icon names found — the sweep is broken').toBeGreaterThanOrEqual(8)
 
     expect([...used].filter(([name]) => !(name in iconRegistry))).toEqual([])
   })

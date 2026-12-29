@@ -182,8 +182,8 @@ Use Nuxt's own layering, which exists for exactly this and requires no patching 
    slicing in section 4):
    - a Nitro plugin hook or `useRuntimeConfig` key selecting the `EntitlementsProvider` (default:
      self-host provider);
-   - a **navigation registry** so the sidebar shows "Billing" only when a layer registered an item,
-     replacing the `billing` flag;
+   - a **navigation registry** so the account menu shows "Billing" only when a layer registered an
+     item, replacing the `billing` flag;
    - a **legal-processors registry** so the sub-processor table is data a layer can extend;
    - the brand-count-changed hook called from publish and activate (today `reportBrandCount` is
      called inline in both routes).

@@ -296,21 +296,33 @@
     "switch": "Skift organisation"
   },
   "projects": {
-    "title": "Projekter",
-    "new": "Nyt projekt",
-    "empty": "Ingen projekter endnu.",
+    "title": "Brands",
+    "new": "Nyt brand",
+    "empty": "Ingen brands endnu.",
     "nameLabel": "Navn",
     "slugLabel": "Slug"
   },
   "project": {
-    "tabTokens": "Tokens",
-    "active": "Aktiv version: v{version}",
+    "active": "Live: version {version}",
     "notPublished": "Endnu ikke publiceret",
     "saveDraft": "Gem kladde",
     "publish": "Publicér",
     "discard": "Kassér ændringer",
     "unsavedFirst": "Du har ændringer, der ikke er gemt. Gem eller kassér dem først.",
-    "reloadFailed": "De gemte værdier kunne ikke hentes. Genindlæs siden, før du ændrer noget."
+    "reloadFailed": "De gemte værdier kunne ikke hentes. Genindlæs siden, før du ændrer noget.",
+    "all": "Alle brands",
+    "parts": {
+      "theme": "Tema",
+      "versions": "Versioner",
+      "keys": "API-nøgler",
+      "people": "Personer"
+    },
+    "partsLabel": "Dele af {name}",
+    "draftWaiting": "Kladde, der ikke er publiceret",
+    "notFound": "Brandet blev ikke fundet",
+    "loadFailed": "Brandet kunne ikke hentes. Genindlæs siden, og prøv igen.",
+    "keysAdminOnly": "Kun administratorer af brandet kan se og lave API-nøgler",
+    "keysAdminOnlyBody": "Bed en ejer eller manager i organisationen om en nøgle eller om at blive administrator."
   },
   "projectMembers": {
     "title": "Medlemmer",
@@ -707,7 +719,7 @@
     "colCreated": "Oprettet"
   },
   "members": {
-    "title": "Medlemmer",
+    "title": "Personer",
     "active": "Aktive medlemmer",
     "pending": "Afventende invitationer",
     "invite": "Inviter medlem",
@@ -812,7 +824,7 @@
     "retry": "Prøv igen"
   },
   "audit": {
-    "title": "Revisionslog",
+    "title": "Aktivitet",
     "intro": "Append-only register over aktivitet i organisationen.",
     "filterByAction": "Filtrér efter handling",
     "refresh": "Genindlæs",
@@ -1002,7 +1014,7 @@
     }
   },
   "orgSettings": {
-    "title": "Organisationsindstillinger",
+    "title": "Indstillinger",
     "nameLabel": "Navn",
     "slugLabel": "Slug",
     "saved": "Organisation opdateret",
@@ -1014,13 +1026,14 @@
     "deleteError": "Kunne ikke slette organisation"
   },
   "nav": {
+    "main": "Hovedmenu",
+    "home": "Grundtone Studio, alle brands",
+    "brands": "Brands",
     "dashboard": "Dashboard",
-    "menu": "Menu",
-    "global": "Global navigation",
-    "orgAdmin": "Organisation",
-    "openMenu": "Åbn menu",
-    "closeMenu": "Luk menu",
-    "breadcrumb": "Brødkrumme"
+    "people": "Personer",
+    "activity": "Aktivitet",
+    "settings": "Indstillinger",
+    "accountMenu": "kontomenu"
   },
   "confirm": {
     "confirm": "Bekræft",

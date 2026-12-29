@@ -118,6 +118,31 @@ export async function resolveSession(
   }
 }
 
+/**
+ * Remembers the team last visited, so the next visit opens on it. A preference,
+ * never a grant: access is always read from the membership. False when the
+ * person is not in that team; then nothing changes.
+ */
+export async function rememberOrganization(
+  db: Db,
+  token: string | undefined,
+  userId: string,
+  organizationId: string,
+): Promise<boolean> {
+  if (!token || token.length > 256) return false
+  const [member] = await db
+    .select({ userId: orgMember.userId })
+    .from(orgMember)
+    .where(and(eq(orgMember.organizationId, organizationId), eq(orgMember.userId, userId)))
+  if (!member) return false
+  const updated = await db
+    .update(appSession)
+    .set({ activeOrganizationId: organizationId })
+    .where(and(eq(appSession.tokenHash, hash(token)), eq(appSession.userId, userId)))
+    .returning({ id: appSession.id })
+  return updated.length > 0
+}
+
 /** Ends one session; returns its id_token (the logout hint) when it existed. */
 export async function destroySession(db: Db, token: string | undefined): Promise<string | null> {
   if (!token || token.length > 256) return null

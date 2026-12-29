@@ -2,8 +2,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { Suspense, defineComponent, h, ref } from 'vue'
-import ProjectPage from '../pages/orgs/[slug]/projects/[projectSlug].vue'
+import { Suspense, defineComponent, h, reactive, ref } from 'vue'
+import ProjectPage from '../pages/orgs/[slug]/projects/[projectSlug]/[part].vue'
 
 // The editor keeps its own copy of the tokens. An import and a go-back both
 // change what the server holds, so the copy must follow, or the next save
@@ -17,9 +17,11 @@ interface Config {
 
 const colors = (primary: string) => ({ colors: { primary } })
 let server: Config
+let projectsError: Error | null = null
 const saved: unknown[] = []
 
 vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unknown }) => {
+  if (url === '/api/projects' && projectsError) throw projectsError
   if (url === '/api/projects') return [{ id: 'p1', slug: 'main', name: 'Main' }]
   if (opts?.method === 'POST') {
     saved.push(opts.body)
@@ -29,8 +31,13 @@ vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unk
   return structuredClone(server)
 })
 vi.stubGlobal('useAsyncData', async (_key: unknown, fn: () => Promise<unknown>) => {
-  const data = ref(await fn())
+  const data = ref<unknown>(null)
   const error = ref<Error | null>(null)
+  try {
+    data.value = await fn()
+  } catch (e) {
+    error.value = e as Error
+  }
   const refresh = async () => {
     try {
       data.value = await fn()
@@ -44,9 +51,18 @@ vi.stubGlobal('useAsyncData', async (_key: unknown, fn: () => Promise<unknown>) 
 })
 vi.stubGlobal('useAppConfig', () => ({ studio: {} }))
 vi.stubGlobal('definePageMeta', () => {})
-vi.stubGlobal('useRoute', () => ({ params: { slug: 'org', projectSlug: 'main' } }))
+vi.stubGlobal('useHead', () => {})
+vi.stubGlobal('navigateTo', vi.fn())
+const route = reactive({ params: { slug: 'org', projectSlug: 'main', part: 'theme' } })
+vi.stubGlobal('useRoute', () => route)
+const goTo = async (part: string) => {
+  route.params.part = part
+  await flushPromises()
+}
 vi.stubGlobal('useRequestHeaders', () => ({}))
-vi.stubGlobal('useProjectRole', () => ({ canEdit: ref(true), canManage: ref(true) }))
+const role = ref<string | null>('admin')
+const canManage = ref(true)
+vi.stubGlobal('useProjectRole', () => ({ role, canEdit: ref(true), canManage }))
 
 const slot = (name: string, props: string[] = []) =>
   defineComponent({
@@ -93,8 +109,9 @@ async function open() {
           TokenEditor,
           VersionHistory,
           DtcgImport,
-          GTTabs: slot('GTTabs', ['tabs']),
-          GTTabPanel: slot('GTTabPanel', ['id']),
+          NuxtLink: slot('NuxtLink', ['to']),
+          PageBackLink: leaf('PageBackLink', ['to', 'label']),
+          EmptyState: slot('EmptyState', ['title', 'icon']),
           GTAlert: leaf('GTAlert', ['variant', 'heading']),
           GTBadge: slot('GTBadge'),
           GTDetails: slot('GTDetails'),
@@ -123,6 +140,10 @@ async function open() {
 
 beforeEach(() => {
   saved.length = 0
+  Object.assign(route.params, { projectSlug: 'main', part: 'theme' })
+  role.value = 'admin'
+  canManage.value = true
+  projectsError = null
   server = {
     draft: null,
     active: { id: 'v1', version: 1, tokens: colors('#111111') },
@@ -162,8 +183,9 @@ describe('after a go-back', () => {
   it('shows the version that is active now', async () => {
     const { page, shown } = await open()
     server.active = { id: 'v0', version: 0, tokens: colors('#000000') }
+    await goTo('versions')
     page.findComponent(VersionHistory).vm.$emit('activated')
-    await flushPromises()
+    await goTo('theme')
     expect(shown()).toEqual(colors('#000000'))
   })
 
@@ -171,8 +193,9 @@ describe('after a go-back', () => {
     server.draft = { id: 'd2', version: 2, tokens: colors('#222222') }
     const { page, shown } = await open()
     server.active = { id: 'v0', version: 0, tokens: colors('#000000') }
+    await goTo('versions')
     page.findComponent(VersionHistory).vm.$emit('activated')
-    await flushPromises()
+    await goTo('theme')
     expect(shown()).toEqual(colors('#222222'))
   })
 })
@@ -180,12 +203,15 @@ describe('after a go-back', () => {
 describe('with unsaved changes', () => {
   it('asks to save or discard first, so neither action can drop them', async () => {
     const { page, button, edit, alerts, canGoBack } = await open()
+    await goTo('versions')
     expect(canGoBack()).toBe(true)
+    await goTo('theme')
     edit(colors('#333333'))
     await flushPromises()
     await button('dtcgImport.action')!.trigger('click')
-
     expect(page.findComponent(DtcgImport).exists()).toBe(false)
+
+    await goTo('versions')
     expect(canGoBack()).toBe(false)
     expect(alerts().filter((a) => a === 'project.unsavedFirst')).toHaveLength(2)
 
@@ -193,14 +219,64 @@ describe('with unsaved changes', () => {
     expect(page.findComponent(DtcgImport).exists()).toBe(true)
     expect(canGoBack()).toBe(true)
   })
+
+  it('keeps them while another part of the brand is open', async () => {
+    const { shown, edit } = await open()
+    edit(colors('#333333'))
+    await goTo('keys')
+    await goTo('theme')
+    expect(shown()).toEqual(colors('#333333'))
+  })
 })
 
-describe('the tabs', () => {
-  it('has one panel for each tab, in the same order', async () => {
+describe('the parts', () => {
+  const links = (page: ReturnType<typeof mount>) =>
+    page.findAllComponents({ name: 'NuxtLink' }).map((l) => ({
+      to: propsOf(l).to,
+      current: l.attributes('aria-current'),
+    }))
+
+  it('each have their own address, and the menu marks the open one', async () => {
     const { page } = await open()
-    const tabs = propsOf(page.findComponent({ name: 'GTTabs' })).tabs as { id: string }[]
-    const panels = page.findAllComponents({ name: 'GTTabPanel' }).map((p) => p.props('id'))
-    expect(tabs.map((t) => t.id)).toEqual(['tokens', 'apiKeys', 'versions', 'members'])
-    expect(panels).toEqual(tabs.map((t) => t.id))
+    await goTo('versions')
+    expect(links(page)).toEqual(
+      ['theme', 'versions', 'keys', 'people'].map((id) => ({
+        to: `/orgs/org/projects/main/${id}`,
+        current: id === 'versions' ? 'page' : undefined,
+      })),
+    )
+  })
+
+  it('say who can see the keys, when this person may not', async () => {
+    role.value = 'viewer'
+    canManage.value = false
+    const { page, alerts } = await open()
+    await goTo('keys')
+    expect(alerts()).toEqual(['project.keysAdminOnly'])
+    expect(page.findComponent({ name: 'ApiKeyManager' }).exists()).toBe(false)
+  })
+})
+
+describe('a brand that cannot be shown', () => {
+  const missing = (page: ReturnType<typeof mount>) =>
+    page.findAllComponents({ name: 'EmptyState' }).map((e) => propsOf(e).title)
+
+  it('is not found when the team has no such brand', async () => {
+    route.params.projectSlug = 'gone'
+    const { page } = await open()
+    expect(missing(page)).toEqual(['project.notFound'])
+  })
+
+  it('is not found when the team is not mine', async () => {
+    projectsError = Object.assign(new Error('no'), { statusCode: 404 })
+    const { page } = await open()
+    expect(missing(page)).toEqual(['project.notFound'])
+  })
+
+  it('says that loading failed when the server fails', async () => {
+    projectsError = Object.assign(new Error('down'), { statusCode: 500 })
+    const { page, alerts } = await open()
+    expect(missing(page)).toEqual([])
+    expect(alerts()).toEqual(['project.loadFailed'])
   })
 })

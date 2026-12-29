@@ -5,7 +5,7 @@ import { stubKeyFor } from '../dev-auth-stub'
 import { assertSameOrigin } from '../org-membership-input'
 import { readSessionConfig } from '../session-config'
 import { authMode } from './config'
-import { destroySession, resolveSession } from './sessions'
+import { destroySession, rememberOrganization, resolveSession } from './sessions'
 
 // The browser's org and session reads, answered from Studio's own tables.
 //
@@ -159,8 +159,15 @@ export async function answerAuthPath(event: H3Event): Promise<unknown> {
   }
 
   if (key === 'organization/set-active' && method === 'POST') {
-    // The active organisation is the URL in Studio; nothing is stored per session.
-    actorOf(event)
+    assertSameOrigin(event)
+    const actor = actorOf(event)
+    const body = (await readBody(event)) as { organizationId?: unknown } | null
+    const id = body?.organizationId
+    if (typeof id !== 'string' || !UUID.test(id)) throw createError({ statusCode: 400 })
+    const { db } = await stores()
+    const token = getCookie(event, readSessionConfig().cookie.name)
+    if (!(await rememberOrganization(db, token, actor.id, id)))
+      throw createError({ statusCode: 404 })
     return {}
   }
 

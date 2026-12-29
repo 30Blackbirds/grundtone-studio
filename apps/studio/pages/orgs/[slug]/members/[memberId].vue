@@ -176,7 +176,7 @@
 
 <template>
   <section class="p-6 max-w-4xl mx-auto flex flex-col gap-4">
-    <!-- Breadcrumb lives in the app-shell (layouts/app.vue) — no page-local trail. -->
+    <PageBackLink :to="`/orgs/${slug}/members`" :label="t('nav.people')" />
     <h1 class="m-0 mb-4 font-heading">
       {{ member?.user?.name || member?.user?.email || t('memberDetail.loading') }}
     </h1>
@@ -254,7 +254,7 @@
           <span>{{ t('memberDetail.projectsHeading') }}</span>
           <span>{{ t('memberDetail.projectRole') }}</span>
           <NuxtLink
-            :to="`/orgs/${slug}/projects`"
+            :to="`/orgs/${slug}`"
             class="text-primary no-underline normal-case tracking-normal font-normal text-sm"
           >
             {{ t('memberDetail.addToProject') }}
