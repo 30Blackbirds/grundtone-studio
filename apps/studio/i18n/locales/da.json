@@ -310,8 +310,7 @@
     "publish": "Publicér",
     "discard": "Kassér ændringer",
     "unsavedFirst": "Du har ændringer, der ikke er gemt. Gem eller kassér dem først.",
-    "reloadFailed": "De gemte værdier kunne ikke hentes. Genindlæs siden, før du ændrer noget.",
-    "tabComponents": "Komponenter"
+    "reloadFailed": "De gemte værdier kunne ikke hentes. Genindlæs siden, før du ændrer noget."
   },
   "projectMembers": {
     "title": "Medlemmer",
@@ -1013,15 +1012,6 @@
     "deleteConfirm": "Skriv organisationens slug ({slug}) for at bekræfte",
     "deleteSubmit": "Slet organisation",
     "deleteError": "Kunne ikke slette organisation"
-  },
-  "componentLibrary": {
-    "railLabel": "Komponenter",
-    "search": "Søg komponent…",
-    "noMatches": "Ingen komponenter matcher.",
-    "controlsLabel": "Kontroller",
-    "slotLabel": "Indhold (slot)",
-    "copy": "Kopiér",
-    "copied": "Kopieret ✓"
   },
   "nav": {
     "dashboard": "Dashboard",
