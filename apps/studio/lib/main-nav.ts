@@ -2,7 +2,7 @@
 // bottom on a phone.
 
 export interface MainNavItem {
-  id: 'brands' | 'dashboard' | 'people' | 'activity' | 'settings'
+  id: 'brands' | 'people' | 'activity' | 'settings'
   to: string
   icon: string
   labelKey: string
@@ -20,7 +20,6 @@ export function mainNav({ slug, isMember, canManageOrgMembers }: MainNavContext)
   const org = `/orgs/${slug}`
   const items: (MainNavItem | false)[] = [
     slug !== null && { id: 'brands', to: org, icon: 'layers', labelKey: 'nav.brands' },
-    { id: 'dashboard', to: '/dashboard', icon: 'layout-grid', labelKey: 'nav.dashboard' },
     slug !== null &&
       isMember && { id: 'people', to: `${org}/members`, icon: 'users', labelKey: 'nav.people' },
     slug !== null &&

@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fakeEvent, mockH3 } from '~~/tests/helpers/endpoint-fixtures'
+import type { BrandsPayload } from '~~/server/lib/brands'
 
-// dashboard.get.ts relies on Nuxt auto-imports for these two.
+// brands.get.ts relies on Nuxt auto-imports for these two.
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn)
+vi.stubGlobal('defineRouteMeta', () => {})
 vi.stubGlobal('createError', mockH3().createError)
+vi.stubGlobal('getQuery', (e: { query: unknown }) => e.query)
 
 vi.mock('h3', () => mockH3())
 
@@ -34,6 +37,11 @@ const tables = {
 }
 vi.mock('~~/server/db/schema', () => tables)
 
+const projectRows = [
+  { id: 'p1', slug: 'shop', name: 'Shop' },
+  { id: 'p2', slug: 'secret', name: 'Secret' },
+]
+
 const queries: Array<{ table: string; where: unknown; limit?: number }> = []
 vi.mock('~~/server/db', () => {
   const select = () => ({
@@ -43,7 +51,7 @@ vi.mock('~~/server/db', () => {
         where: null,
       }
       queries.push(q)
-      const rows: unknown[] = []
+      const rows: unknown[] = table._name === 'project' ? projectRows : []
       const builder = {
         innerJoin: () => builder,
         where: (pred: unknown) => {
@@ -66,13 +74,26 @@ vi.mock('~~/server/db', () => {
 })
 
 const orgRole = { value: 'owner' }
+const inTeam = { value: true }
 vi.mock('~~/server/lib/org-lookup', () => ({
-  listCallerOrgs: () => Promise.resolve([{ id: 'org-1', slug: 'acme', name: 'Acme' }]),
-  lookupOrgById: () => Promise.resolve({ members: [{ userId: 'user-1', role: orgRole.value }] }),
+  lookupOrgBySlug: () =>
+    Promise.resolve(
+      inTeam.value ? { id: 'org-1', members: [{ userId: 'user-1', role: orgRole.value }] } : null,
+    ),
 }))
 
-const route = await import('./dashboard.get')
-const handler = route.default as unknown as (event: unknown) => Promise<{ activity: unknown[] }>
+type Verdict = 'allowed' | 'denied' | 'unavailable'
+const verdicts: Record<string, Record<string, Verdict>> = {}
+vi.mock('~~/server/lib/authorizer', () => ({
+  batchCheckProjects: (_e: unknown, ids: string[], action: string) =>
+    Promise.resolve(Object.fromEntries(ids.map((id) => [id, verdicts[action]?.[id] ?? 'denied']))),
+}))
+vi.mock('~~/server/lib/project-access', () => ({
+  orgRoleHelpers: { canManageOrgMembers: (r: string) => r === 'owner' || r === 'manager' },
+}))
+
+const route = await import('./brands.get')
+const handler = route.default as unknown as (event: unknown) => Promise<BrandsPayload>
 const { AUDIT_ACTIONS } = await import('~~/server/lib/audit')
 
 function find(node: unknown, op: string): { col: unknown; vals: unknown } | null {
@@ -86,24 +107,27 @@ function find(node: unknown, op: string): { col: unknown; vals: unknown } | null
   return null
 }
 
-const event = () => fakeEvent({ context: { auth: { sub: 'user-1', tenant: 'org-1' } } } as never)
+const event = (organizationSlug = 'acme') =>
+  Object.assign(fakeEvent({ context: { auth: { sub: 'user-1', tenant: 'org-1' } } } as never), {
+    query: { organizationSlug },
+  })
 
 beforeEach(() => {
   queries.length = 0
   orgRole.value = 'owner'
+  inTeam.value = true
+  verdicts.can_view = { p1: 'allowed', p2: 'allowed' }
+  verdicts.can_edit = { p1: 'allowed' }
 })
 
-describe('GET /api/dashboard — activity feed', () => {
+describe('GET /api/brands: latest changes', () => {
   it('keeps draft saves out of the activity query itself, before the 8-row limit', async () => {
     await handler(event())
 
     const activity = queries.find((q) => q.table === 'audit_log')
     expect(activity).toBeDefined()
     expect(activity!.limit).toBe(8)
-    expect(find(activity!.where, 'inArray')).toEqual({
-      col: tables.auditLog.organizationId,
-      vals: ['org-1'],
-    })
+    expect(find(activity!.where, 'eq')).toMatchObject({ col: tables.auditLog.organizationId })
     expect(find(activity!.where, 'notInArray')).toEqual({
       col: tables.auditLog.action,
       vals: ['config.draft_saved', 'asset.font_uploaded', 'asset.logo_uploaded', 'audit.exported'],
@@ -121,5 +145,40 @@ describe('GET /api/dashboard — activity feed', () => {
 
     expect(queries.some((q) => q.table === 'audit_log')).toBe(false)
     expect(res.activity).toEqual([])
+  })
+})
+
+describe('GET /api/brands: which brands', () => {
+  const names = async () => (await handler(event())).brands.map((b) => [b.name, b.canEdit])
+
+  it('lists only brands the person may see, and says which they may edit', async () => {
+    expect(await names()).toEqual([
+      ['Secret', false],
+      ['Shop', true],
+    ])
+    verdicts.can_view = { p1: 'allowed' }
+    expect(await names()).toEqual([['Shop', true]])
+  })
+
+  it('answers 503 when access cannot be checked, never an empty list', async () => {
+    verdicts.can_view = { p1: 'unavailable', p2: 'unavailable' }
+    await expect(handler(event())).rejects.toMatchObject({ statusCode: 503 })
+  })
+
+  it('answers 404 outside the team and 400 without a team', async () => {
+    await expect(handler(event(''))).rejects.toMatchObject({ statusCode: 400 })
+    inTeam.value = false
+    await expect(handler(event())).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('lets everyone in the team but billing create a brand, as the server does', async () => {
+    for (const [role, may] of [
+      ['owner', true],
+      ['member', true],
+      ['billing', false],
+    ] as const) {
+      orgRole.value = role
+      expect((await handler(event())).canCreate, role).toBe(may)
+    }
   })
 })

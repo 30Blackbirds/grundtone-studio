@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { contrastRatio, evaluatePair, parseColor, relativeLuminance, wcagLevel } from './contrast'
+import {
+  contrastRatio,
+  evaluatePair,
+  parseColor,
+  relativeLuminance,
+  wcagLevel,
+  inkOn,
+} from './contrast'
 
 describe('parseColor', () => {
   it('parses 6-digit hex', () => {
@@ -122,5 +129,28 @@ describe('evaluatePair', () => {
     // Ratio that lands between AA-large and AA-normal thresholds.
     expect(evaluatePair('#767676', '#FFFFFF')!.level).toBe('AA') // ~4.54 normal
     expect(evaluatePair('#767676', '#FFFFFF', { size: 'large' })!.level).toBe('AAA') // exceeds 4.5
+  })
+})
+
+describe('inkOn', () => {
+  it('takes light text on dark and dark text on light', () => {
+    expect(inkOn('#00695c')).toBe('#ffffff')
+    expect(inkOn('#e0a100')).toBe('#050409')
+  })
+
+  it('reads at 4.5 or better on every colour', () => {
+    const steps = [0, 51, 102, 119, 128, 153, 204, 255]
+    const hex = (n: number) => n.toString(16).padStart(2, '0')
+    for (const r of steps)
+      for (const g of steps)
+        for (const b of steps) {
+          const color = `#${hex(r)}${hex(g)}${hex(b)}`
+          expect(evaluatePair(inkOn(color), color)!.ratio, color).toBeGreaterThanOrEqual(4.5)
+        }
+  })
+
+  it('has no answer for a colour it cannot read', () => {
+    expect(inkOn('var(--x)')).toBeNull()
+    expect(inkOn(null)).toBeNull()
   })
 })

@@ -7,7 +7,7 @@
   const { t, locale, locales, setLocale } = useI18n()
   const { orgs, activeOrg, activeSlug, canManageOrgMembers, canManageBilling } = useOrgContext()
   const route = useRoute()
-  const { billingEnabled } = useFeatures()
+  const { billingEnabled, canCreateOrgs } = useFeatures()
   const session = useSession()
   const appConfig = useAppConfig()
 
@@ -21,13 +21,23 @@
 
   const homePath = computed(() => (activeSlug.value ? `/orgs/${activeSlug.value}` : '/dashboard'))
   const teamName = computed(() => activeOrg.value?.name ?? activeSlug.value ?? '')
-  const teamItems = computed<OverflowMenuItem[]>(() =>
-    (orgs.value ?? []).map((o) => ({
-      label: o.name,
-      value: o.slug,
-      current: o.slug === activeSlug.value,
-    })),
-  )
+  const showNewTeam = ref(false)
+  const teamGroups = computed<OverflowMenuGroup[]>(() => [
+    {
+      items: (orgs.value ?? []).map((o) => ({
+        label: o.name,
+        value: `/orgs/${o.slug}`,
+        current: o.slug === activeSlug.value,
+      })),
+    },
+    ...(canCreateOrgs.value
+      ? [{ items: [{ label: t('orgs.new'), value: 'new', icon: 'plus' }] }]
+      : []),
+  ])
+  function onTeam({ value = '' }: OverflowMenuItem) {
+    if (value === 'new') showNewTeam.value = true
+    else return navigateTo(value)
+  }
 
   const userName = computed(
     () => session.value?.data?.user?.name || session.value?.data?.user?.email || '',
@@ -88,11 +98,11 @@
     </NuxtLink>
 
     <GTOverflowMenu
-      v-if="teamItems.length > 1"
+      v-if="(orgs?.length ?? 0) > (canCreateOrgs ? 0 : 1)"
       class="menubar__team"
-      :items="teamItems"
+      :groups="teamGroups"
       align="left"
-      @select="navigateTo(`/orgs/${$event.value}`)"
+      @select="onTeam"
     >
       <template #trigger>
         <span class="truncate">{{ teamName }}</span>
@@ -128,5 +138,6 @@
         <span class="visually-hidden">, {{ t('nav.accountMenu') }}</span>
       </template>
     </GTOverflowMenu>
+    <NewTeamModal v-model:open="showNewTeam" />
   </header>
 </template>

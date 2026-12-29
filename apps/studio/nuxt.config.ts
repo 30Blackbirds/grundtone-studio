@@ -27,6 +27,8 @@ export default defineNuxtConfig({
     // NOTE: `pages/index.vue` is deleted with this rule. Remove the rule and `/`
     // becomes a 404, not a loading screen.
     '/': { redirect: '/dashboard' },
+    // Only finds the right page and goes on (pages/dashboard.vue), in the browser.
+    '/dashboard': { ssr: false },
     '/orgs/**': { ssr: false },
     '/account': { ssr: false },
   },

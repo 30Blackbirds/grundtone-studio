@@ -58,9 +58,14 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Changed
 
-- **New menu.** The side menu is now a bar at the top with Brands, Dashboard, People, Activity and
-  Settings. On a phone it is a bar at the bottom, so a section is one tap away. Switch team, account
-  and language are in the top bar.
+- **New menu.** The side menu is now a bar at the top with Brands, People, Activity and Settings. On
+  a phone it is a bar at the bottom, so a section is one tap away. Switch team, account and language
+  are in the top bar.
+- **Brands replaces the dashboard.** Every brand is a card in its own colour that says which version
+  is live, if a draft waits, and how many colour pairs are hard to read. Below are the things that
+  wait for you and the latest changes. The counts of organizations and tokens are gone.
+- **A brand's page is painted in its colour.** The colour follows the editor while you change it.
+- You only see brands you have access to, also in a team where you handle billing.
 - **Each part of a brand has its own address:** Theme, Versions, API keys and People. You can
   bookmark it, share it and use the back button. The old address of a brand still works.
 - Studio opens on the team you visited last.

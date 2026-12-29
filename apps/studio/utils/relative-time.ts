@@ -36,13 +36,3 @@ export function absoluteDate(date: Date, locale: string): string {
 export function dayOnly(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)
 }
-
-// Dot colour for a dashboard activity row, mapped against the prototype's three
-// examples: publish = primary, member changes = success, everything else neutral.
-export type ActivityTone = 'publish' | 'member' | 'neutral'
-
-export function activityTone(action: string): ActivityTone {
-  if (action === 'config.published' || action === 'config.activated') return 'publish'
-  if (action.startsWith('member.') || action.startsWith('project.member.')) return 'member'
-  return 'neutral'
-}

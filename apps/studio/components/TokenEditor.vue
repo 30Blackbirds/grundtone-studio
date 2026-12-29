@@ -1,7 +1,7 @@
 <script setup lang="ts">
-  import { createTheme } from '@grundtone/core'
   import { isCssLength } from '~~/utils/css-values'
   import type { Tokens, ColorSlot } from '~~/server/lib/tokens'
+  import { LISTED_CONTRAST, resolvedColors } from '~~/utils/contrast-pairs'
   import {
     COLOR_SLOT_GROUPS,
     INLINE_CONTRAST,
@@ -65,13 +65,7 @@
   // ikke — ren spread over defaultColorPreset), og UI'et siger det ærligt i
   // tooltip'en. Den dag core afleder, viser denne computed automatisk det
   // rigtige tal — intet i editoren skal ændres.
-  const resolved = computed(() => {
-    const theme = createTheme({
-      light: tokens.value.colors ?? {},
-      dark: { ...tokens.value.colors, ...darkOverrides.value },
-    })
-    return (mode.value === 'dark' ? theme.dark : theme.light).colors as Record<ColorSlot, string>
-  })
+  const resolved = computed(() => resolvedColors(tokens.value, mode.value))
 
   /** Er slotten eksplicit sat i det lag vi redigerer (base eller dark-override)? */
   function isOverridden(slot: ColorSlot): boolean {
@@ -292,25 +286,12 @@
            dem brugere glemmer. -->
       <div class="token-grid gap-3">
         <ContrastBadge
-          :label="t('contrast.pair.textSecondaryOnBackground')"
-          :fg="resolved.textSecondary"
-          :bg="resolved.background"
-        />
-        <ContrastBadge
-          :label="t('contrast.pair.textTertiaryOnBackground')"
-          :fg="resolved.textTertiary"
-          :bg="resolved.background"
-          size="large"
-        />
-        <ContrastBadge
-          :label="t('contrast.pair.onPrimaryOnPrimaryDark')"
-          :fg="resolved.onPrimary"
-          :bg="resolved.primaryDark"
-        />
-        <ContrastBadge
-          :label="t('contrast.pair.onPrimaryOnPrimaryLight')"
-          :fg="resolved.onPrimary"
-          :bg="resolved.primaryLight"
+          v-for="pair in LISTED_CONTRAST"
+          :key="pair.labelKey"
+          :label="t(`contrast.pair.${pair.labelKey}`)"
+          :fg="resolved[pair.fg]"
+          :bg="resolved[pair.bg]"
+          :size="pair.size"
         />
       </div>
     </section>
