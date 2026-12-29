@@ -1,50 +1,84 @@
 import { createTheme } from '@grundtone/core'
 import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
-import { INLINE_CONTRAST } from './color-slot-groups'
-import { evaluatePair, type WcagOptions } from './contrast'
+import { evaluatePair, type WcagLevel } from './contrast'
 
-export interface ContrastPair {
+interface ContrastPair {
   fg: ColorSlot
   bg: ColorSlot
-  labelKey: string
-  size?: WcagOptions['size']
+  /** The least contrast that passes: 4.5 for text, 3 for large text. */
+  needs: 4.5 | 3
 }
 
-/**
- * Pairs the editor lists on their own. The rest stand next to a colour field
- * (INLINE_CONTRAST): one number in two places could come to differ.
- */
-export const LISTED_CONTRAST: readonly ContrastPair[] = [
-  { fg: 'textSecondary', bg: 'background', labelKey: 'textSecondaryOnBackground' },
-  { fg: 'textTertiary', bg: 'background', labelKey: 'textTertiaryOnBackground', size: 'large' },
-  { fg: 'onPrimary', bg: 'primaryDark', labelKey: 'onPrimaryOnPrimaryDark' },
-  { fg: 'onPrimary', bg: 'primaryLight', labelKey: 'onPrimaryOnPrimaryLight' },
+/** The pairs Studio checks. The brands page and the editor both count these. */
+export const CONTRAST_PAIRS: readonly ContrastPair[] = [
+  { fg: 'text', bg: 'background', needs: 4.5 },
+  { fg: 'text', bg: 'surface', needs: 4.5 },
+  { fg: 'text', bg: 'secondary', needs: 4.5 },
+  { fg: 'textSecondary', bg: 'background', needs: 4.5 },
+  { fg: 'textTertiary', bg: 'background', needs: 3 },
+  { fg: 'onPrimary', bg: 'primary', needs: 4.5 },
+  { fg: 'onPrimary', bg: 'primaryDark', needs: 4.5 },
+  { fg: 'onPrimary', bg: 'primaryLight', needs: 4.5 },
 ]
 
-const ALL_PAIRS: readonly ContrastPair[] = [...Object.values(INLINE_CONTRAST), ...LISTED_CONTRAST]
+type Colors = Record<ColorSlot, string>
+export type Mode = 'base' | 'dark'
+
+const evaluate = (colors: Colors, pair: ContrastPair) =>
+  evaluatePair(colors[pair.fg], colors[pair.bg], { size: pair.needs === 3 ? 'large' : 'normal' })
 
 /** Every colour of a theme, with the design system's own for slots not set. */
-export function resolvedColors(tokens: Tokens, mode: 'base' | 'dark'): Record<ColorSlot, string> {
+export function resolvedColors(tokens: Tokens, mode: Mode): Colors {
   const theme = createTheme({
     light: tokens.colors ?? {},
     dark: { ...tokens.colors, ...tokens.dark?.colors },
   })
-  return (mode === 'dark' ? theme.dark : theme.light).colors as Record<ColorSlot, string>
+  return (mode === 'dark' ? theme.dark : theme.light).colors as Colors
+}
+
+export interface SlotContrast {
+  /** The colour it is measured with. */
+  other: ColorSlot
+  needs: number
+  /** null when it cannot be calculated, for example with transparency. */
+  result: { ratio: number; level: WcagLevel } | null
+  poor: boolean
 }
 
 /**
- * How many pairs are hard to read, as the editor shows them. Dark counts only
- * when the brand has dark colours. A colour that cannot be read as hex is not
- * counted: no answer is not a warning.
+ * The contrast that says most about one colour: the pair furthest below what it
+ * needs. A pair that cannot be calculated comes before one that passes, so it is
+ * never taken for a pass. null when the colour is in no pair.
  */
-export function contrastWarnings(tokens: Tokens): number {
-  const dark = Object.keys(tokens.dark?.colors ?? {}).length > 0
-  return (dark ? (['base', 'dark'] as const) : (['base'] as const)).reduce((sum, mode) => {
+export function slotContrast(colors: Colors, slot: ColorSlot): SlotContrast | null {
+  const found = CONTRAST_PAIRS.filter((p) => p.fg === slot || p.bg === slot).map((pair) => {
+    const result = evaluate(colors, pair)
+    const share = result ? result.ratio / pair.needs : 1
+    return {
+      other: pair.fg === slot ? pair.bg : pair.fg,
+      needs: pair.needs,
+      result,
+      poor: share < 1,
+      share,
+    }
+  })
+  if (!found.length) return null
+  const { share: _share, ...worst } = found.reduce((a, b) => (b.share < a.share ? b : a))
+  return worst
+}
+
+/**
+ * Every pair that is hard to read. Dark counts only when the brand has dark
+ * colours. A colour that cannot be calculated is not in it: no answer is not a
+ * warning.
+ */
+export function poorPairs(tokens: Tokens): Array<ContrastPair & { mode: Mode }> {
+  const hasDark = Object.keys(tokens.dark?.colors ?? {}).length > 0
+  return (hasDark ? (['base', 'dark'] as const) : (['base'] as const)).flatMap((mode) => {
     const colors = resolvedColors(tokens, mode)
-    const poor = ALL_PAIRS.filter((p) => {
-      const level = evaluatePair(colors[p.fg], colors[p.bg], { size: p.size })?.level
-      return level === 'fail' || level === 'AA-large'
-    })
-    return sum + poor.length
-  }, 0)
+    return CONTRAST_PAIRS.filter((pair) => {
+      const result = evaluate(colors, pair)
+      return result !== null && result.ratio < pair.needs
+    }).map((pair) => ({ ...pair, mode }))
+  })
 }

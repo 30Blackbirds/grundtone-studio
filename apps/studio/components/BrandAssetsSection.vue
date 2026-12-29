@@ -8,7 +8,7 @@
   import type { FontSlot, Tokens } from '~~/server/lib/tokens'
   import { brandFileUrl } from '~~/utils/brand-files'
 
-  const props = defineProps<{ projectId: string; canEdit: boolean }>()
+  const props = defineProps<{ projectId: string; part: 'logo' | 'fonts' }>()
   const tokens = defineModel<Tokens>({ required: true })
   /** Counts uploads: a new file can have the name of the old one. */
   const revision = defineModel<number>('revision', { default: 0 })
@@ -80,8 +80,8 @@
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 mt-6">
-    <GTCard :title="t('brandAssets.logoTitle')">
+  <div class="flex flex-col gap-4">
+    <GTCard v-show="part === 'logo'" :title="t('brandAssets.logoTitle')">
       <p class="text-tertiary text-sm mt-0 mb-4">{{ t('brandAssets.logoSub') }}</p>
       <div class="flex gap-4 items-start">
         <div class="brand-logo-preview" aria-hidden="true">
@@ -90,7 +90,6 @@
         </div>
         <div class="flex-1 flex flex-col gap-2">
           <button
-            v-if="canEdit"
             type="button"
             class="brand-dropzone"
             :disabled="logoUploading"
@@ -117,7 +116,7 @@
           />
           <p class="text-tertiary text-xs m-0">{{ t('brandAssets.logoRules') }}</p>
           <GTAlert v-if="logoError" variant="error" :heading="logoError" />
-          <GTButton v-if="logo && canEdit" variant="secondary" size="sm" @click="removeLogo">
+          <GTButton v-if="logo" variant="secondary" size="sm" @click="removeLogo">
             {{ t('brandAssets.removeLogo') }}
           </GTButton>
         </div>
@@ -125,7 +124,7 @@
     </GTCard>
 
     <!-- Fælles fil-tæller (designer-forlæg: strip over begge font-kort) -->
-    <div class="brand-file-budget">
+    <div v-show="part === 'fonts'" class="brand-file-budget">
       <span>{{
         t('brandAssets.budgetCounter', { used: usedFiles, max: MAX_FONT_FILES_TOTAL })
       }}</span>
@@ -139,18 +138,18 @@
       </div>
     </div>
     <FontSlotEditor
+      v-show="part === 'fonts'"
       v-model="headingSlot"
       slot-key="heading"
       :project-id="projectId"
-      :can-edit="canEdit"
       :remaining-budget="remainingBudget"
       @uploaded="revision++"
     />
     <FontSlotEditor
+      v-show="part === 'fonts'"
       v-model="bodySlot"
       slot-key="body"
       :project-id="projectId"
-      :can-edit="canEdit"
       :remaining-budget="remainingBudget"
       @uploaded="revision++"
     />

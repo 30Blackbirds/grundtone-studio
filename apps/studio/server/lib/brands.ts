@@ -1,4 +1,4 @@
-import { contrastWarnings } from '~~/utils/contrast-pairs'
+import { poorPairs } from '~~/utils/contrast-pairs'
 import type { Tokens } from './tokens'
 
 // Shapes the answer of GET /api/brands. Apart from the endpoint, so the states
@@ -84,7 +84,7 @@ export function assembleBrands(input: {
               }
             : null,
           hasDraft: Boolean(draft),
-          warnings: current ? contrastWarnings(current) : 0,
+          warnings: current ? poorPairs(current).length : 0,
           canEdit: input.editable.has(p.id),
         }
       })

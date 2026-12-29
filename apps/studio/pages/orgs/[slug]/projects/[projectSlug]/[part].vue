@@ -147,6 +147,8 @@
     tokens.value =
       config.value?.draft?.tokens ?? config.value?.active?.tokens ?? config.value?.defaults ?? {}
     initialTokens.value = JSON.stringify(tokens.value)
+    // The fields hold text of their own, also text that is not a colour.
+    editorKey.value++
   }
 
   // Import and go-back change the tokens on the server. The editor holds its own
@@ -160,10 +162,16 @@
     discardChanges()
   }
 
+  const editorKey = ref(0)
   const editorMode = ref<'base' | 'dark'>('base')
   const fileRevision = ref(0)
 
   const hasDraft = computed(() => Boolean(config.value?.draft))
+  const draftState = computed(() => {
+    if (isDirty.value) return t('project.state.unsaved')
+    if (hasDraft.value) return t('project.state.draft')
+    return config.value?.active ? t('project.state.live') : t('project.state.new')
+  })
 
   // Follows the editor, so the page changes with the colour. A brand nobody has
   // worked on yet has no colour of its own: the defaults are not its choice.
@@ -223,6 +231,9 @@
 
     <section class="p-6">
       <div class="flex flex-wrap gap-3 mb-6">
+        <p v-if="part === 'theme'" class="m-0 self-center text-secondary" role="status">
+          {{ draftState }}
+        </p>
         <GTButton
           v-if="isDirty"
           variant="secondary"
@@ -280,27 +291,6 @@
       </GTAlert>
 
       <template v-if="part === 'theme'">
-        <!-- 🔴 THE PUBLISH BAR (KH-1029, redesign-brand-assets.html). It says
-             what state this tab's content is in and that the three things in
-             it — colours, logo, fonts — are ONE draft. The prototype puts it
-             directly under the menu of parts, above the first card, because the note
-             is about everything below it and not about the brand section alone.
-
-             🔴 IT CARRIES NO PUBLISH BUTTON, AND THE PROTOTYPE HAS ONE. Publish
-             already lives in the page header a few centimetres above, together
-             with Discard and Save draft, and a second button firing the same
-             action is a usability decision rather than an implementation
-             detail — two publish buttons on one screen invite the question of
-             whether they do the same thing. The riff's gap list names "the
-             pubbar with 'Kladde' badge and the note", not the button.
-             [designer] decides whether the action should be duplicated here. -->
-        <div v-if="canEdit || hasDraft" class="pubbar">
-          <strong class="pubbar__title">{{ t('project.parts.theme') }}</strong>
-          <span class="pubbar__note text-tertiary">
-            {{ t('brandAssets.publishTogetherNote') }}
-          </span>
-        </div>
-
         <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-
              flowet er support-driver #1 — forklaringen bor hvor beslutningen
              tages, ikke i et eksternt dok. -->
@@ -312,18 +302,17 @@
           </ul>
         </GTDetails>
         <div class="editor-layout">
-          <div>
-            <TokenEditor v-model="tokens" v-model:mode="editorMode" />
-            <!-- Logo and fonts are published with the colours, in one draft. -->
-            <ClientOnly>
-              <BrandAssetsSection
-                v-model="tokens"
-                v-model:revision="fileRevision"
-                :project-id="project.id"
-                :can-edit="canEdit"
-              />
-            </ClientOnly>
-          </div>
+          <!-- Not before the role is known, or an editor sees "View only" first. -->
+          <TokenEditor
+            v-if="role"
+            :key="editorKey"
+            v-model="tokens"
+            v-model:mode="editorMode"
+            v-model:revision="fileRevision"
+            :project-id="project.id"
+            :can-edit="canEdit"
+          />
+          <div v-else />
           <div class="editor-layout__preview">
             <ClientOnly>
               <BrandPreview

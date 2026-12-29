@@ -321,7 +321,13 @@
     "notFound": "Brandet blev ikke fundet",
     "loadFailed": "Brandet kunne ikke hentes. Genindlæs siden, og prøv igen.",
     "keysAdminOnly": "Kun administratorer af brandet kan se og lave API-nøgler",
-    "keysAdminOnlyBody": "Bed en ejer eller manager i organisationen om en nøgle eller om at blive administrator."
+    "keysAdminOnlyBody": "Bed en ejer eller manager i organisationen om en nøgle eller om at blive administrator.",
+    "state": {
+      "unsaved": "Ikke gemt",
+      "draft": "Kladden er gemt",
+      "live": "Samme som det, der er live",
+      "new": "Ingen kladde endnu"
+    }
   },
   "projectMembers": {
     "title": "Medlemmer",
@@ -508,28 +514,24 @@
     "title": "Import (DTCG)"
   },
   "tokens": {
-    "colors": "Farver",
-    "typography": "Typografi",
-    "radius": "Border radius",
-    "spacing": "Spacing",
-    "spacingHint": "Basis-spacing-skala brugt af gap-, padding- og margin-utilities. CSS-længdeværdier (rem, px, em).",
-    "contrast": "Kontrast (WCAG 2.1)",
-    "contrastHint": "Parrene nedenfor tjekkes mod WCAG 2.1 — AAA for komfortabel læsning, AA for det lovmæssige minimum.",
+    "radius": "Hjørner",
+    "spacing": "Afstande",
+    "spacingHint": "Luften i og mellem elementer. Skriv en længde, for eksempel 16px eller 1rem.",
     "color": {
-      "primary": "Primær",
-      "primaryLight": "Primær — lys",
-      "primaryDark": "Primær — mørk",
-      "onPrimary": "Tekst på primær",
-      "secondary": "Sekundær",
+      "primary": "Knapper og links",
+      "primaryLight": "Knapper og links, lysere",
+      "primaryDark": "Knapper og links, mørkere",
+      "onPrimary": "Tekst på knapper",
+      "secondary": "Anden farve",
       "success": "Succes",
       "warning": "Advarsel",
       "error": "Fejl",
       "info": "Info",
-      "background": "Baggrund",
-      "surface": "Overflade",
+      "background": "Sidens baggrund",
+      "surface": "Flade",
       "text": "Tekst",
-      "secondaryLight": "Sekundær, lys",
-      "secondaryDark": "Sekundær, mørk",
+      "secondaryLight": "Anden farve, lysere",
+      "secondaryDark": "Anden farve, mørkere",
       "successLight": "Succes, lys",
       "successDark": "Succes, mørk",
       "warningLight": "Advarsel, lys",
@@ -541,13 +543,13 @@
       "backgroundAlt": "Baggrund, alternativ",
       "surfaceAlt": "Flade, alternativ",
       "surfaceRaised": "Flade, hævet",
-      "surfaceOverlay": "Flade, overlay",
-      "modalBackdrop": "Modal-bagtæppe",
-      "textSecondary": "Tekst, sekundær",
-      "textTertiary": "Tekst, tertiær",
-      "textInverse": "Tekst, inverteret",
-      "textPlaceholder": "Tekst, pladsholder",
-      "textDisabled": "Tekst, deaktiveret",
+      "surfaceOverlay": "Flade oven på siden",
+      "modalBackdrop": "Baggrund bag dialoger",
+      "textSecondary": "Sekundær tekst",
+      "textTertiary": "Svag tekst",
+      "textInverse": "Tekst på modsat baggrund",
+      "textPlaceholder": "Eksempeltekst i felter",
+      "textDisabled": "Tekst der er slået fra",
       "borderLight": "Kant, let",
       "borderMedium": "Kant, medium",
       "borderStrong": "Kant, kraftig",
@@ -560,15 +562,14 @@
       "titlebarStripe": "Vinduets titellinje, striber"
     },
     "font": {
-      "base": "Brødtekst-skrifttype",
-      "heading": "Overskrift-skrifttype"
+      "base": "Brødtekst",
+      "heading": "Overskrifter"
     },
-    "modeLabel": "Redigeringstilstand",
-    "modeBase": "Basis",
-    "modeDark": "Dark",
-    "clearDark": "Nulstil dark-overrides",
-    "darkHint": "Dark-overrides",
-    "darkHintBody": "Dark er et override-lag: kun de farver du ændrer her afviger fra basis. Ryd et felt for at falde tilbage til basis-værdien. Typografi, radius og spacing deles med basis.",
+    "modeLabel": "Tema",
+    "modeBase": "Lys",
+    "modeDark": "Mørk",
+    "clearDark": "Fjern alle mørke farver",
+    "darkHint": "Kun de farver, I ændrer her, er anderledes i mørk. Resten er som i lys.",
     "group": {
       "brand": "Brand",
       "surfaces": "Baggrund & flader",
@@ -578,25 +579,43 @@
       "status": "Status",
       "neutral": "Neutral"
     },
-    "editor": {
-      "showDerived": "Vis afledte ({count})",
-      "hideDerived": "Skjul afledte",
-      "auto": "auto",
-      "autoHint": "Stock-værdi fra grundtone (ikke afledt af dine valg). Udfyld for at tilpasse.",
-      "customized": "tilpasset",
-      "resetToAuto": "Nulstil til auto",
-      "modeLight": "Lys",
-      "modeDark": "Mørk",
-      "inheritsLight": "Arver lys tilstand: {value} — måske ikke tilsigtet i mørk",
-      "inheritsLightShort": "arver lys",
-      "inheritsLightCount": "{count} arver lys"
+    "pick": "{name}, vælg farve",
+    "code": "{name}, farvekode",
+    "partsLabel": "Dele af temaet",
+    "part": {
+      "colors": "Farver",
+      "logo": "Logo",
+      "fonts": "Skrifttyper",
+      "shape": "Hjørner og afstande"
+    },
+    "all": "Alle {count} farver",
+    "source": {
+      "set": "Sat af jer",
+      "light": "Samme som lys",
+      "default": "Standard"
+    },
+    "useDefault": "Brug standard til {name}",
+    "useDefaultShort": "Brug standard",
+    "useLight": "Brug den lyse farve til {name}",
+    "useLightShort": "Brug den lyse",
+    "viewOnly": "Du kan kun se temaet",
+    "viewOnlyBody": "Redaktører og administratorer af brandet kan ændre det.",
+    "noLogo": "Intet logo",
+    "families": "Skriv selv en skrifttype",
+    "familiesHint": "Til en skrifttype, jeres app allerede har. En skrifttype valgt ovenfor bruges først.",
+    "radiusHint": "Hvor runde hjørnerne er. Skriv en længde, for eksempel 8px eller 0.5rem.",
+    "size": {
+      "sm": "Lille",
+      "md": "Mellem",
+      "lg": "Stor",
+      "xl": "Ekstra stor"
     }
   },
   "brandAssets": {
     "logoTitle": "Logo",
     "logoSub": "SVG eller PNG, maks. 512 KB. Vises i produkt-header og på e-mails.",
-    "dropzone": "📁 Træk fil hertil, eller klik for at vælge",
-    "fontDropzone": "📁 Træk .woff2-fil hertil, eller klik for at vælge",
+    "dropzone": "Træk fil hertil, eller klik for at vælge",
+    "fontDropzone": "Træk .woff2-fil hertil, eller klik for at vælge",
     "logoRules": "SVG/PNG · maks. 512 KB · saniteres automatisk (scripts/eksterne referencer fjernes fra SVG)",
     "fontRules": "Kun .woff2 · maks. 512 KB · én fil = én vægt (upload flere gange for flere vægte)",
     "removeLogo": "Fjern logo",
@@ -619,14 +638,14 @@
     "errFamilyFirst": "Angiv fontens navn før du uploader.",
     "slot": {
       "heading": {
-        "title": "Font 1",
-        "role": "Overskrift-rollen — bruges til titler og headings.",
-        "fallbackExpl": "Bruges mens fonten indlæses, og hvis CDN'en er utilgængelig. Vælg fra kuraterede stakke — ikke fritekst."
+        "title": "Overskrifter",
+        "role": "Skrifttypen i titler og overskrifter.",
+        "fallbackExpl": "Bruges, mens skrifttypen indlæses, og hvis den ikke kan hentes."
       },
       "body": {
-        "title": "Font 2",
-        "role": "Brødtekst-rollen — bruges til løbende tekst.",
-        "fallbackExpl": "Samme kuraterede liste som Font 1 — uafhængigt valg pr. slot."
+        "title": "Brødtekst",
+        "role": "Skrifttypen i almindelig tekst.",
+        "fallbackExpl": "Bruges, mens skrifttypen indlæses, og hvis den ikke kan hentes."
       }
     },
     "fallbackTitle": "System-fallbacks",
@@ -643,31 +662,17 @@
     },
     "budgetFull": "Maks. 4 fontfiler i alt på tværs af de to font-slots — fjern en for at tilføje en anden.",
     "budgetCounter": "{used} af {max} fontfiler brugt",
-    "publishTogetherNote": "Logo og skrifttyper publiceres SAMMEN med farverne — én kladde, ét klik."
+    "modeLabel": "Hvor skrifttypen kommer fra"
   },
   "contrast": {
-    "unparseable": "Kan ikke læse denne farve — brug #RRGGBB",
-    "level": {
-      "AAA": "AAA",
-      "AA": "AA",
-      "AA-large": "AA (kun store skrifttyper)",
-      "fail": "Fejl"
-    },
-    "pair": {
-      "textOnBackground": "Tekst på baggrund",
-      "textOnSurface": "Tekst på overflade",
-      "textSecondaryOnBackground": "Sekundær tekst på baggrund",
-      "textTertiaryOnBackground": "Tertiær tekst på baggrund",
-      "onPrimaryOnPrimary": "On-primær på primær",
-      "onPrimaryOnPrimaryDark": "On-primær på primær mørk",
-      "onPrimaryOnPrimaryLight": "tekst på primær, lys"
-    },
-    "inline": {
-      "onPrimaryOnPrimary": "tekst på primær",
-      "textOnSecondary": "tekst på sekundær",
-      "textOnBackground": "mod baggrund",
-      "textOnSurface": "mod flade"
-    }
+    "poor": "For lidt kontrast: {ratio}:1 med {other} (kræver {needs}:1)",
+    "good": "{ratio}:1 med {other}. Kan læses",
+    "great": "{ratio}:1 med {other}. Meget let at læse",
+    "unknown": "Kontrasten med {other} kan ikke beregnes. Skriv farverne som #RRGGBB uden gennemsigtighed.",
+    "pair": "{fg} med {bg}",
+    "summary": "Ét farvepar er svært at læse. {pairs} | {count} farvepar er svære at læse. {pairs}",
+    "none": "Teksten kan læses på alle de farver, der kan beregnes.",
+    "inMode": "{mode}: {pairs}."
   },
   "apiKeys": {
     "title": "API-nøgler",
@@ -1047,7 +1052,7 @@
     "inviteNotSent": "Invitationen er gemt, men mailen blev ikke sendt. Prøv at gensende den, eller bed den, der driver dette Studio, om et link."
   },
   "validation": {
-    "cssColor": "Ugyldig CSS-farve (fx #0059b3, rgb(...), var(--...))",
+    "cssColor": "Skriv en farve, for eksempel #0059b3",
     "cssLength": "Ugyldig CSS-længde (fx 0.5rem, 8px, 50%)"
   },
   "invite": {
@@ -1069,7 +1074,7 @@
   "help": {
     "publishHelp": {
       "summary": "Hvordan virker publicering?",
-      "draft": "Kladde: dine ændringer gemmes som en kladde, som kun jeres team kan se. Intet er live endnu.",
+      "draft": "Kladde: dine ændringer gemmes som en kladde, som kun jeres team kan se. Intet er live endnu. Farver, logo og skrifttyper er én kladde.",
       "publish": "Publicér: kladden bliver til en ny, nummereret version — og CDN-adressen opdateres med det samme, så alle apps der bruger projektets nøgle får de nye tokens.",
       "versions": "Versioner er urørlige: du kan altid se historikken under Versioner-fanen og aktivere en tidligere version, hvis noget skal rulles tilbage."
     },

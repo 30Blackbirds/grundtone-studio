@@ -8,6 +8,12 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Colours with plain names in the theme editor.** The five most used colours come first, and all
+  42 are under them. Each has a picker and a code that follow each other. Text that is not a colour
+  is shown with an error and never reaches the draft. Contrast is written in words next to the
+  colour, and one notice sums up light and dark. A warning never stops you from saving. The editor
+  has four parts: colours, logo, fonts, and corners and spacing, and it says whether there are
+  unsaved changes. People who may only look see the values, and who can change them.
 - **A large preview in the theme editor.** It shows the theme as a page, as a set of components and
   on a phone, in light or dark, with the name, logo and fonts of the brand. It follows changes
   before they are saved, stays in view while you edit, and says so when the theme or a font cannot
