@@ -64,7 +64,7 @@ async function fillIn() {
   const [name, email, password] = w.findAll('input')
   await name!.setValue('Lydia Lunch')
   await email!.setValue('lydia@example.com')
-  await password?.setValue('kool-thing-1990')
+  await password?.setValue('kool-thing-again')
   await w.find('form').trigger('submit')
   await flushPromises()
   return w
@@ -143,7 +143,7 @@ describe('/signup', () => {
     policy.value = 'open'
     await fillIn()
     expect(signUpMock.mock.calls[0]![0]).toMatchObject({
-      password: 'kool-thing-1990',
+      password: 'kool-thing-again',
       callbackURL: '/dashboard',
       fetchOptions: { headers: { 'x-captcha-response': 'answer' } },
     })
