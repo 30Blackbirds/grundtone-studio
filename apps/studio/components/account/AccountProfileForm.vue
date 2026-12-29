@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { updateUser, useSession } from '~~/lib/auth-client'
+  import { authErrorText } from '~~/lib/own-account-errors'
 
   const { t } = useI18n()
   const session = useSession()
@@ -23,7 +24,7 @@
     const res = await updateUser({ name: name.value })
     pending.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('account.profile.error')
+      error.value = authErrorText(t, res.error, 'account.profile.error')
       return
     }
     saved.value = true

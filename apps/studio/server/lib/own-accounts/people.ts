@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
-import { appUser, localUser } from '../../db/schema'
+import { appUser, localUser, projectMember } from '../../db/schema'
 import { findLinkUser, type FoundUser, type Tx } from './links'
 
 /**
@@ -36,3 +36,20 @@ export async function findOrCreatePerson(
 
 /** Whether the person can sign in without choosing a password first. */
 export const isReady = (user: FoundUser): boolean => user.emailVerified && user.hasPassword
+
+/** A new name or address, everywhere Studio shows the person as they are now. */
+export async function updatePerson(
+  tx: Tx,
+  id: string,
+  change: { name: string } | { email: string },
+): Promise<void> {
+  await tx.update(appUser).set(change).where(eq(appUser.id, id))
+  await tx
+    .update(localUser)
+    .set({ ...change, updatedAt: new Date() })
+    .where(eq(localUser.id, id))
+  await tx
+    .update(projectMember)
+    .set('name' in change ? { memberName: change.name } : { memberEmail: change.email })
+    .where(eq(projectMember.userId, id))
+}

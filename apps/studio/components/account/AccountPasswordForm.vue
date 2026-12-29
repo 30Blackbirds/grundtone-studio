@@ -1,7 +1,9 @@
 <script setup lang="ts">
   import { changePassword } from '~~/lib/auth-client'
+  import { authErrorText } from '~~/lib/own-account-errors'
 
   const { t } = useI18n()
+  const authMode = useAuthMode()
 
   const currentPassword = ref('')
   const newPassword = ref('')
@@ -24,7 +26,7 @@
     })
     pending.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('account.security.error')
+      error.value = authErrorText(t, res.error, 'account.security.error')
       return
     }
     saved.value = true
@@ -36,6 +38,7 @@
 
 <template>
   <form class="flex flex-col gap-4" @submit.prevent="submit">
+    <p v-if="authMode === 'local'" class="text-tertiary m-0">{{ t('account.security.rule') }}</p>
     <GTPasswordInput
       v-model="currentPassword"
       :label="t('account.security.currentPassword')"

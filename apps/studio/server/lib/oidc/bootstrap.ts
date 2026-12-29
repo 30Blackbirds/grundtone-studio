@@ -9,6 +9,7 @@ import {
   organization,
   userIdentity,
 } from '../../db/schema'
+import { holdPerson } from '../hold-person'
 import { auditRow } from '../audit'
 import { INVITATION_TTL_MS } from '../local-orgs'
 
@@ -56,6 +57,12 @@ export async function findOrCreateOrg(tx: Tx, input: { orgSlug: string; orgName?
   return { org: org!, created: true }
 }
 
+/** An owner must be someone who can sign in, also when they are deleted at this very moment. */
+export async function holdOwner(tx: Tx, userId: string): Promise<void> {
+  if (!(await holdPerson(tx, userId)))
+    throw new BootstrapError('the person was deleted or is disabled')
+}
+
 /**
  * Owner by IdP identity (issuer + subject), the form to prefer: it depends on
  * no e-mail address, so it cannot be claimed by whoever can register that
@@ -71,12 +78,13 @@ export async function bootstrapOwnerBySubject(
   if (!issuer || !subject || subject.length > 255)
     throw new BootstrapError('invalid issuer or subject')
   return db.transaction(async (tx) => {
-    const { org, created } = await findOrCreateOrg(tx, input)
-    const orgId = org.id
     const [known] = await tx
       .select({ userId: userIdentity.userId })
       .from(userIdentity)
       .where(and(eq(userIdentity.issuer, issuer), eq(userIdentity.subject, subject)))
+    if (known) await holdOwner(tx, known.userId)
+    const { org, created } = await findOrCreateOrg(tx, input)
+    const orgId = org.id
     let userId = known?.userId
     if (!userId) {
       userId = randomUUID()
@@ -112,6 +120,14 @@ export async function bootstrapOwner(
   const email = parseOwnerEmail(input.email)
 
   return db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ id: appUser.id })
+      .from(appUser)
+      .where(sql`lower(${appUser.email}) = ${email}`)
+      // Several people may share an address: an enabled one first.
+      .orderBy(sql`${appUser.disabledAt} nulls first`)
+      .limit(1)
+    if (user) await holdOwner(tx, user.id)
     const { org, created } = await findOrCreateOrg(tx, input)
     const orgId = org.id
     const audit = (action: 'member.added' | 'member.invited', targetLabel: string) =>
@@ -126,10 +142,6 @@ export async function bootstrapOwner(
         }),
       )
 
-    const [user] = await tx
-      .select({ id: appUser.id })
-      .from(appUser)
-      .where(sql`lower(${appUser.email}) = ${email}`)
     if (user) {
       await tx
         .insert(orgMember)

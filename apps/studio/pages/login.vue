@@ -19,6 +19,7 @@
   // The IdP's own page does the signing in; this only hands the visitor over,
   // and carries on to where they were going.
   const idpHref = computed(() => `/api/oidc/login?next=${encodeURIComponent(redirect.value)}`)
+  const deleted = computed(() => route.query.deleted === 'success')
   const resetSuccess = computed(() => route.query.reset === 'success')
 
   // ── Magic-link (task #13, the R9 prototype's "eller"-path) ────────────────
@@ -114,6 +115,7 @@
 
 <template>
   <AuthCard :title="t('auth.login.title')">
+    <GTAlert v-if="deleted" variant="success" :heading="t('auth.login.deleted')" class="mb-4" />
     <div v-if="authMode === 'oidc'" class="flex flex-col gap-4">
       <p class="m-0 text-tertiary">{{ t('auth.oidc.intro') }}</p>
       <GTButton :href="idpHref" block>{{ t('auth.oidc.continue') }}</GTButton>

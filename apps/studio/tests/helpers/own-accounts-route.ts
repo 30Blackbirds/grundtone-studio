@@ -15,6 +15,9 @@ export interface Sent {
   cookie?: string
   headers?: Record<string, string>
   address?: string
+  /** Another route than /api/auth/**; `path` is then the whole path. */
+  route?: unknown
+  params?: Record<string, string>
 }
 
 let n = 0
@@ -23,12 +26,13 @@ export const randomAddress = () => `203.0.${Math.floor(++n / 250)}.${(n % 250) +
 
 export async function send(method: string, path: string, sent: Sent = {}) {
   const middleware = (await import('~~/server/middleware/auth')).default as unknown as Handler
-  const authRoute = (await import('~~/server/api/auth/[...]')).default as unknown as Handler
+  const route = (sent.route ??
+    (await import('~~/server/api/auth/[...]')).default) as unknown as Handler
   const socket = new Socket()
   Object.defineProperty(socket, 'remoteAddress', { value: sent.address ?? randomAddress() })
   const req = new IncomingMessage(socket)
   req.method = method
-  req.url = `/api/auth/${path}`
+  req.url = sent.route ? path : `/api/auth/${path}`
   req.headers = {
     host: 'studio.example.com',
     origin: ORIGIN,
@@ -39,8 +43,9 @@ export async function send(method: string, path: string, sent: Sent = {}) {
   Object.assign(req, { body: sent.body })
   const res = new ServerResponse(req)
   const event = createEvent(req, res)
+  event.context.params = sent.params
   await middleware(event)
-  const out = await authRoute(event).then(
+  const out = await route(event).then(
     (body) => ({ status: 200, code: undefined as string | undefined, body }),
     (e: { statusCode?: number; data?: { code?: string } }) => ({
       status: e.statusCode ?? 500,

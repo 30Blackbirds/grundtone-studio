@@ -4,8 +4,8 @@ Studio can keep its own accounts, with an e-mail address and a password, so an i
 nothing but PostgreSQL and object storage. Company sign-in with OpenID Connect stays an option.
 
 **Status:** being built. The first owner, invitations, sign-up, signing in and out and links by
-e-mail work. People cannot change or delete their account yet. The mode is off unless it is chosen,
-and it is not ready for a real installation.
+e-mail and the account page work. Company sign-in next to own accounts does not exist yet. The mode
+is off unless it is chosen.
 
 ## How it works
 
@@ -64,6 +64,8 @@ the same address twice: Studio never joins two sign-ins because their addresses 
 | Confirm an address | 24 hours   | `/verify`         | Marks the address as confirmed. Opens no session                                 |
 | Choose a password  | 1 hour     | `/reset-password` | Sets the password, confirms the address, ends every session and every other link |
 | Sign in            | 10 minutes | `/sign-in-link`   | Opens a session when the person presses the button                               |
+| Leave an address   | 1 hour     | `/change-email`   | Sent to the current address. Sends the next link to the new one                  |
+| Take a new address | 24 hours   | `/change-email`   | Sent to the new address. Changes it, and ends every other link                   |
 
 - **Studio makes the links itself.** The library's confirmation link works until it expires, however
   often it is opened. Studio's are rows that are deleted when they are used, inside the transaction
@@ -91,6 +93,43 @@ Without a mail server (`SMTP_HOST` unset) no link is sent or logged. The pages s
 operator can make a link: `pnpm account:link --email <address> --for password`. Sign-up is closed
 too.
 
+## The account page
+
+- **Name.** Shown everywhere at once, also in the member lists of brands.
+- **Password.** Needs the current one. Every other session and every waiting link ends; the session
+  that made the change goes on. The person gets an e-mail about it.
+- **E-mail address.** The current address confirms first, then the new one. An open session is
+  therefore not enough to take an account over, and nobody gets an address that is not theirs. Until
+  both have confirmed, the person signs in with the current address, and the page shows what is
+  waiting and can cancel it. Asking again replaces the change that waits.
+- **An address that has an account already is not revealed.** The person who asks sees the same
+  either way. The owner of that address gets an e-mail that explains it, without a link.
+- **The address that was left gets an e-mail** when the change is done. It does not say the new one.
+- **Someone who has lost the current mailbox cannot change the address themselves.**
+- **Sessions.** The page lists where the person is signed in: browser, start and last use. They can
+  end one, or all but the one they are using. What a browser calls itself is kept with the session
+  and deleted with it. Network addresses are not kept.
+- **Download.** A JSON file with what Studio knows about the person, once an hour. It has no
+  password, no session token and no key.
+- **Deletion.** Needs the password. The person, their sessions, links, sign-in identities and roles
+  are deleted, and so is every invitation sent to their address. Invitations that are over go when
+  the person leaves an address. The address is taken off versions, keys and invitations they made.
+  Those belong to the organisation and stay.
+- **The only owner of an organisation cannot delete their account.** A disabled owner does not
+  count. Two owners who delete at the same moment wait for each other, and the second is stopped.
+- **Nobody is given a role while they are being deleted.** Accepting an invitation, making an
+  organisation, roles from claims and the operator's commands hold the person first
+  (`server/lib/hold-person.ts`).
+- **The activity log keeps its entries**, as the privacy policy says, until they expire with the
+  rest. Other entries may hold the address. The entry about the deletion itself holds neither name
+  nor address. Proof of font licences is kept too (`server/lib/forget-person.ts` says why).
+- Ten wrong passwords in 15 minutes stop both the change and the deletion, for that person.
+
+With company sign-in (`AUTH_MODE=oidc`) the page has the sessions, the download and the deletion.
+Name, address and password belong to the identity provider. Deletion asks for no password, because
+Studio has none, and the company account stays: signing in again makes a new person, with nothing
+but the roles the provider's claims give (`OIDC_ROLE_MAP`).
+
 ## Rules
 
 - A wrong password and an unknown address get the same answer.
@@ -109,5 +148,4 @@ too.
 
 ## Still to come
 
-1. The account page: name, password, e-mail, sessions, deletion.
-2. Company sign-in next to own accounts.
+Company sign-in next to own accounts.

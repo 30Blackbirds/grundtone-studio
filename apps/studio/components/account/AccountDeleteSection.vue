@@ -1,9 +1,13 @@
 <script setup lang="ts">
   import { deleteUser, signOut, useSession } from '~~/lib/auth-client'
+  import { authErrorText } from '~~/lib/own-account-errors'
   import { checkAccountDeletionGuards } from '~~/composables/useAccountDeletionGuards'
 
   const { t } = useI18n()
   const session = useSession()
+  const authMode = useAuthMode()
+  // With company sign-in Studio has no password to ask for, and only its own data goes.
+  const managedByIdp = computed(() => authMode.value === 'oidc')
 
   const showConfirm = ref(false)
   const password = ref('')
@@ -18,20 +22,22 @@
     if (guard.value?.blocked) return
     pending.value = true
     error.value = null
-    const res = await deleteUser({ password: password.value })
+    const res = await deleteUser(managedByIdp.value ? {} : { password: password.value })
     pending.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('account.delete.error')
+      error.value = authErrorText(t, res.error, 'account.delete.error')
       return
     }
     await signOut()
-    await navigateTo('/login')
+    await navigateTo({ path: '/login', query: { deleted: 'success' } })
   }
 </script>
 
 <template>
   <GTCard :title="t('account.delete.title')" class="border-error">
-    <p class="text-tertiary">{{ t('account.delete.body') }}</p>
+    <p class="text-tertiary">
+      {{ t(managedByIdp ? 'account.delete.bodyIdp' : 'account.delete.body') }}
+    </p>
 
     <template v-if="guard?.blocked">
       <GTAlert variant="warning" :heading="t('account.delete.blocked')">
@@ -54,6 +60,7 @@
 
       <form v-else class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
         <GTPasswordInput
+          v-if="!managedByIdp"
           v-model="password"
           :label="t('account.delete.password')"
           required

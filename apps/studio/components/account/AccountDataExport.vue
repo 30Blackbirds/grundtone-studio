@@ -4,6 +4,14 @@
   const pending = ref(false)
   const error = ref<string | null>(null)
 
+  function message(err: unknown): string {
+    const { data } = err as { data?: { data?: { code?: string; retryAt?: string } } }
+    const { code, retryAt } = data?.data ?? {}
+    if (code !== 'export_too_soon' || !retryAt) return t('account.privacy.exportError')
+    const minutes = Math.max(1, Math.ceil((Date.parse(retryAt) - Date.now()) / 60_000))
+    return t('account.privacy.exportTooSoon', { minutes }, minutes)
+  }
+
   async function download() {
     pending.value = true
     error.value = null
@@ -19,7 +27,7 @@
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      error.value = (err as Error).message ?? t('account.privacy.exportError')
+      error.value = message(err)
     } finally {
       pending.value = false
     }

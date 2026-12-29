@@ -112,7 +112,7 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
 
   it('refuses paths it does not answer, and never proxies', async () => {
     const u = await user()
-    for (const p of ['sign-in/email', 'change-password', 'delete-user', 'organization/leave'])
+    for (const p of ['sign-in/email', 'change-password', 'change-email', 'organization/leave'])
       expect(await status(compat.answerAuthPath(ev(u, 'POST', p)))).toBe(501)
     expect(await status(compat.answerAuthPath(ev(u, 'POST', 'get-session')))).toBe(501)
   })

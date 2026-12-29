@@ -206,8 +206,9 @@ refuses to start when one is missing or invalid.
 
 People sign in with an e-mail address and a password that Studio keeps itself; no other service is
 needed. They can also sign in, confirm their address or choose a new password with a link by e-mail.
-**People cannot change or delete their account yet**, so wait with a real installation. How it
-works, and the plan, is in [docs/design/own-accounts.md](docs/design/own-accounts.md).
+On their account page they change their name, password and address, see and end their sessions,
+download their data and delete their account. How it works, and what is still to come, is in
+[docs/design/own-accounts.md](docs/design/own-accounts.md).
 
 | Variable      | Default  | Notes                                                                                          |
 | ------------- | -------- | ---------------------------------------------------------------------------------------------- |

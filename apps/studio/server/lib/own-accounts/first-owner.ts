@@ -1,7 +1,7 @@
 import type { Db } from '../../db'
 import { auditLog, orgMember } from '../../db/schema'
 import { auditRow } from '../audit'
-import { BootstrapError, findOrCreateOrg, parseOwnerEmail } from '../oidc/bootstrap'
+import { BootstrapError, findOrCreateOrg, holdOwner, parseOwnerEmail } from '../oidc/bootstrap'
 import { createLink, linkUrl } from './links'
 import { findOrCreatePerson, isReady } from './people'
 
@@ -22,6 +22,7 @@ export async function makeOwner(
   return db.transaction(async (tx) => {
     const user = await findOrCreatePerson(tx, { email, name })
     if (!user) throw new BootstrapError('the person with that address is disabled')
+    await holdOwner(tx, user.id)
     const { org, created } = await findOrCreateOrg(tx, input)
     await tx
       .insert(orgMember)

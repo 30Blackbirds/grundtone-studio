@@ -1,10 +1,12 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
-import { project, projectInvitation, projectMember } from '~~/server/db/schema'
+import { appUser, project, projectInvitation, projectMember } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { grantProjectRole } from '~~/server/lib/authorizer'
+import { holdPerson } from '~~/server/lib/hold-person'
 import { assertInvitee } from '~~/server/lib/invitee'
+import { ownsIdentity } from '~~/server/lib/oidc/config'
 import { PROJECT_ROLES, type ProjectRole } from '~~/server/lib/project-access'
 
 function asProjectRole(role: string): ProjectRole {
@@ -54,6 +56,21 @@ export default defineEventHandler(async (event) => {
   await grantProjectRole(event, invite.projectId, actor.sub, role)
 
   const result = await db.transaction(async (tx) => {
+    if (ownsIdentity() && !(await holdPerson(tx, actor.sub))) {
+      // Deleted just now: take back what the grant above may have written. A
+      // disabled person keeps their roles, for when they are enabled again.
+      const known = await tx
+        .select({ id: appUser.id })
+        .from(appUser)
+        .where(eq(appUser.id, actor.sub))
+      if (known.length === 0)
+        await tx
+          .delete(projectMember)
+          .where(
+            and(eq(projectMember.projectId, invite.projectId), eq(projectMember.userId, actor.sub)),
+          )
+      return null
+    }
     await tx
       .insert(projectMember)
       .values({
@@ -75,6 +92,8 @@ export default defineEventHandler(async (event) => {
 
     return { projectId: invite.projectId, role: invite.role }
   })
+
+  if (!result) throw createError({ statusCode: 401, statusMessage: 'Sign in to accept' })
 
   // Audited only after the PDP grant and the membership write both succeeded
   // (riff mfhvuk8515gubxh30puab9ch). The invitation carries only the project id,

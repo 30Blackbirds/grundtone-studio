@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { auditLog, orgMember, orgMemberClaim, organization } from '../../db/schema'
 import { auditRow, type AuditEventInput } from '../audit'
+import { holdPerson } from '../hold-person'
 import { ORG_RANK } from '../org-membership-input'
 import type { ClaimRole, RoleMapping } from './config'
 
@@ -50,6 +51,7 @@ export async function syncClaimRoles(
   const desired = desiredRoles(mapping, values)
   const result: ClaimSyncResult = { added: [], changed: [], removed: [] }
   await db.transaction(async (tx) => {
+    if (!(await holdPerson(tx, userId))) return
     const orgs = desired.size
       ? await tx
           .select({ id: organization.id, slug: organization.slug })

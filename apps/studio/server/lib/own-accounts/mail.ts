@@ -17,8 +17,14 @@ export function assertMayAsk(event: H3Event): void {
   assertAllowed(event, mailsByAddress.check(clientAddress(event), MAILS_PER_ADDRESS))
 }
 
-/** Counts one e-mail to an address. */
-export function assertMayMail(event: H3Event, kind: LinkPurpose | 'sign-up', to: string): void {
+type MailKind = LinkPurpose | 'sign-up'
+
+/** Counts one e-mail to an address. False when there have been too many. */
+export const mayMail = (kind: MailKind, to: string): boolean =>
+  mailsByEmail.check(`${kind} ${to}`, MAILS_PER_EMAIL).ok
+
+/** The same, where the person who asks may know. */
+export function assertMayMail(event: H3Event, kind: MailKind, to: string): void {
   assertAllowed(event, mailsByEmail.check(`${kind} ${to}`, MAILS_PER_EMAIL))
 }
 

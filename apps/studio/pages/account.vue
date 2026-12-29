@@ -7,13 +7,13 @@
   const session = useSession()
   const { t } = useI18n()
   const authMode = useAuthMode()
-  // Name, e-mail, password and account deletion belong to the identity provider
-  // in oidc mode, and cannot be changed yet with Studio's own accounts, so those
-  // parts are not offered here.
-  const readOnly = computed(() => ownsIdentity(authMode.value))
+  // With company sign-in, name, e-mail and password belong to the identity
+  // provider. The sessions are Studio's own, unless the auth service keeps them.
+  const managedByIdp = computed(() => authMode.value === 'oidc')
+  const hasSessions = computed(() => ownsIdentity(authMode.value))
   const tabs = computed(() => [
     { id: 'profile', label: t('account.tabs.profile') },
-    ...(readOnly.value ? [] : [{ id: 'security', label: t('account.tabs.security') }]),
+    { id: 'security', label: t('account.tabs.security') },
     { id: 'organizations', label: t('account.tabs.organizations') },
     { id: 'privacy', label: t('account.tabs.privacy') },
   ])
@@ -33,9 +33,7 @@
     <GTTabs :tabs="tabs">
       <GTTabPanel id="profile">
         <GTCard :title="t('account.tabs.profile')">
-          <p v-if="readOnly" class="m-0 text-tertiary">
-            {{ t(authMode === 'local' ? 'account.ownAccounts' : 'account.idpManaged') }}
-          </p>
+          <p v-if="managedByIdp" class="m-0 text-tertiary">{{ t('account.idpManaged') }}</p>
           <template v-else>
             <AccountProfileForm />
             <hr class="my-6" />
@@ -44,9 +42,12 @@
         </GTCard>
       </GTTabPanel>
 
-      <GTTabPanel v-if="!readOnly" id="security">
-        <GTCard :title="t('account.tabs.security')">
+      <GTTabPanel id="security">
+        <GTCard v-if="!managedByIdp" :title="t('auth.password')" class="mb-6">
           <AccountPasswordForm />
+        </GTCard>
+        <GTCard v-if="hasSessions" :title="t('account.sessions.title')">
+          <AccountSessions />
         </GTCard>
       </GTTabPanel>
 
@@ -60,7 +61,7 @@
         <GTCard :title="t('account.privacy.export')" class="mb-6">
           <AccountDataExport />
         </GTCard>
-        <AccountDeleteSection v-if="!readOnly" />
+        <AccountDeleteSection />
       </GTTabPanel>
     </GTTabs>
   </section>

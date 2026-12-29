@@ -20,6 +20,8 @@ const MEMBER_PAGE = 200
 const UUID = /^[0-9a-f-]{36}$/i
 
 const links = () => import('../own-accounts/email-links')
+const profile = () => import('../own-accounts/profile')
+const emailChange = () => import('../own-accounts/email-change')
 const OWN_ACCOUNT_POSTS: Record<string, (event: H3Event) => Promise<unknown>> = {
   'sign-in/email': async (e) => (await import('../own-accounts/sign-in')).signInWithPassword(e),
   'sign-up/email': async (e) => (await import('../own-accounts/sign-up')).signUp(e),
@@ -29,6 +31,10 @@ const OWN_ACCOUNT_POSTS: Record<string, (event: H3Event) => Promise<unknown>> = 
   'verify-email': async (e) => (await links()).confirmEmail(e),
   'request-password-reset': async (e) => (await links()).requestLink(e, 'password'),
   'reset-password': async (e) => (await links()).resetPassword(e),
+  'update-user': async (e) => (await profile()).changeName(e),
+  'change-password': async (e) => (await profile()).changePassword(e),
+  'change-email': async (e) => (await emailChange()).requestEmailChange(e),
+  'change-email/confirm': async (e) => (await emailChange()).confirmEmailChange(e),
 }
 
 function unsupported(key: string): never {
@@ -86,6 +92,9 @@ export async function answerAuthPath(event: H3Event): Promise<unknown> {
     const answer = OWN_ACCOUNT_POSTS[key]
     if (answer) return answer(event)
   }
+
+  if (key === 'delete-user' && method === 'POST')
+    return (await import('../account-deletion')).deleteOwnAccount(event)
 
   if (key === 'sign-out' && method === 'POST') {
     assertSameOrigin(event)

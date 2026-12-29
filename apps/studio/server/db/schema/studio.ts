@@ -457,6 +457,8 @@ export const appSession = pgTable(
   'app_session',
   {
     tokenHash: text().primaryKey(),
+    // What the person's own list calls the session. It opens nothing.
+    id: uuid().notNull().defaultRandom(),
     userId: text()
       .notNull()
       .references(() => appUser.id, { onDelete: 'cascade' }),
@@ -464,12 +466,15 @@ export const appSession = pgTable(
     activeOrganizationId: text(),
     // Kept server-side only, as the id_token_hint of RP-initiated logout.
     idToken: text(),
+    // So the person can tell their sessions apart. Gone with the session.
+    userAgent: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     // Absolute end of life; idle timeout is checked against lastSeenAt.
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [
+    uniqueIndex('app_session_id_unique_idx').on(t.id),
     index('app_session_user_idx').on(t.userId),
     index('app_session_expires_idx').on(t.expiresAt),
   ],
@@ -534,10 +539,12 @@ export const localLink = pgTable(
     userId: text()
       .notNull()
       .references(() => localUser.id, { onDelete: 'cascade' }),
-    // `confirm`, `password` or `sign-in` (server/lib/own-accounts/links.ts).
+    // A LinkPurpose (server/lib/own-accounts/links.ts).
     purpose: text().notNull(),
     // The address it was made for: a link dies when the address changes.
     email: text().notNull(),
+    // The address the person is changing to. Only for the links of that change.
+    newEmail: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },

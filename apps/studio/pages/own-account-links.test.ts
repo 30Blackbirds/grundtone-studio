@@ -3,6 +3,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import ChangeEmail from './change-email.vue'
 import ForgotPassword from './forgot-password.vue'
 import ResetPassword from './reset-password.vue'
 import SignInLink from './sign-in-link.vue'
@@ -15,7 +16,12 @@ const post = vi.hoisted(() => vi.fn())
 const resetMock = vi.hoisted(() => vi.fn())
 const signOutMock = vi.hoisted(() => vi.fn(async () => ({})))
 vi.mock('~~/lib/auth-client', () => ({
-  authClient: { $fetch: post, signOut: signOutMock, sendVerificationEmail: vi.fn() },
+  authClient: {
+    $fetch: post,
+    signOut: signOutMock,
+    sendVerificationEmail: vi.fn(),
+    useSession: () => ({ value: { data: null }, __v_isRef: true }),
+  },
   resetPassword: resetMock,
 }))
 vi.mock('~~/composables/useAltcha', () => ({ solveAltchaChallenge: vi.fn(async () => '') }))
@@ -121,6 +127,42 @@ describe('/sign-in-link when signed in as someone else', () => {
     await flushPromises()
     expect(signOutMock).toHaveBeenCalled()
     expect(navigateTo).toHaveBeenCalledWith('/dashboard')
+  })
+})
+
+describe('/change-email', () => {
+  async function press(answer: object) {
+    post.mockResolvedValueOnce(answer)
+    open('/change-email#token=abc&email=joan%40example.com')
+    const w = mount(ChangeEmail, { global })
+    await flushPromises()
+    expect(post).not.toHaveBeenCalled()
+    expect(window.location.href).not.toContain('abc')
+    await w.find('button').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/change-email/confirm', {
+      method: 'POST',
+      body: { token: 'abc' },
+    })
+    return w
+  }
+
+  it.each(['sent', 'changed'])('waits for a press and says what happened: %s', async (step) => {
+    const w = await press({ data: { step }, error: null })
+    expect(w.text()).toContain(`changeEmail.${step}Heading`)
+    expect(w.find('a').exists()).toBe(step === 'changed')
+  })
+
+  it('explains a used link, and lets another signed-in person sign out and go on', async () => {
+    const used = await press(failed('link_invalid'))
+    expect(used.text()).toContain('auth.login.errors.link_invalid')
+    post.mockReset()
+    const other = await press(failed('link_wrong_account'))
+    post.mockResolvedValueOnce({ data: { step: 'sent' }, error: null })
+    await other.find('button').trigger('click')
+    await flushPromises()
+    expect(signOutMock).toHaveBeenCalled()
+    expect(other.text()).toContain('changeEmail.sentHeading')
   })
 })
 
