@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// The endpoint reads no data, but a policy it asks lives next to code that does.
+vi.mock('~~/server/db', () => ({ db: {} }))
 vi.stubGlobal('defineRouteMeta', () => {})
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn)
 const features = (await import('./features.get')).default as unknown as () => {
