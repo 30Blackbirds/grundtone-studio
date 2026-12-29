@@ -1,10 +1,9 @@
 ## What and why
 
-<!-- What does this change, and why? Link the issue it closes: `Closes #N`. -->
+<!-- What does this change, and why? -->
 
 ## Checklist
 
-- [ ] Issue linked (`Closes #N`)
 - [ ] Tests added or updated
 - [ ] `pnpm lint && pnpm typecheck && pnpm test` pass locally
 - [ ] Docs updated, if behaviour, configuration or an API contract changed
