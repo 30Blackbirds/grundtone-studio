@@ -81,3 +81,16 @@ export function fontFileName(family: string, weight: number, slot?: 'heading' | 
   // aldrig kollidere i storage — uploads er per-slot.
   return slot ? `fonts/${slot}-${slug}-${weight}.woff2` : `fonts/${slug}-${weight}.woff2`
 }
+
+const ASSET_TYPES: Record<string, string> = {
+  'logo.svg': 'image/svg+xml',
+  'logo.png': 'image/png',
+}
+export const FONT_FILE = /^fonts\/[a-z0-9-]+\.woff2$/
+
+/** The type of a file a brand can have; null for any other name. */
+export function assetContentType(file: string): string | null {
+  if (Object.hasOwn(ASSET_TYPES, file)) return ASSET_TYPES[file]
+  if (FONT_FILE.test(file)) return 'font/woff2'
+  return null
+}

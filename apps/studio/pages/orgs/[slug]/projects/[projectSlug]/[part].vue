@@ -160,15 +160,8 @@
     discardChanges()
   }
 
-  // Editor mode drives the live preview: in dark mode the preview renders the
-  // EFFECTIVE tokens (base with dark.colors merged) — mirrors the server-side
-  // resolveMode without pulling that (zod-adjacent) module into the client.
   const editorMode = ref<'base' | 'dark'>('base')
-  const previewTokens = computed<Tokens>(() => {
-    const { dark, ...base } = tokens.value
-    if (editorMode.value !== 'dark' || !dark?.colors) return base
-    return { ...base, colors: { ...base.colors, ...dark.colors } }
-  })
+  const fileRevision = ref(0)
 
   const hasDraft = computed(() => Boolean(config.value?.draft))
 
@@ -319,19 +312,30 @@
           </ul>
         </GTDetails>
         <div class="editor-layout">
-          <TokenEditor v-model="tokens" v-model:mode="editorMode" />
+          <div>
+            <TokenEditor v-model="tokens" v-model:mode="editorMode" />
+            <!-- Logo and fonts are published with the colours, in one draft. -->
+            <ClientOnly>
+              <BrandAssetsSection
+                v-model="tokens"
+                v-model:revision="fileRevision"
+                :project-id="project.id"
+                :can-edit="canEdit"
+              />
+            </ClientOnly>
+          </div>
           <div class="editor-layout__preview">
             <ClientOnly>
-              <TokenPreview :tokens="previewTokens" />
+              <BrandPreview
+                :tokens="tokens"
+                :mode="editorMode"
+                :name="project.name"
+                :project-id="project.id"
+                :file-revision="fileRevision"
+              />
             </ClientOnly>
           </div>
         </div>
-        <!-- Brand-assets (logo + skrifttype) — sektion HER, ikke egen fane:
-             assets publiceres med farve-tokens i samme kladde/publicér-cyklus
-             (forlæg redesign-brand-assets.html). -->
-        <ClientOnly>
-          <BrandAssetsSection v-model="tokens" :project-id="project.id" :can-edit="canEdit" />
-        </ClientOnly>
       </template>
 
       <template v-else-if="part === 'keys'">

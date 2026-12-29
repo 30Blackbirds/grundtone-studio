@@ -1,3 +1,4 @@
+import { FALLBACK_STACKS, type FallbackKey } from '~~/utils/font-chain'
 import { z } from 'zod'
 import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
 import { CSS_COLOR_PATTERN, CSS_LENGTH_PATTERN } from '~~/utils/css-values'
@@ -111,21 +112,6 @@ const fontWeight = z.union([
   z.literal(700),
   z.literal(800),
 ])
-
-// System-fallback-stakke (to-slot-revisionen 2026-08-04): kuraterede NØGLER,
-// aldrig frie CSS-strenge fra klienten — serveren ejer resolutionen til den
-// faktiske stak, og det generiske nøgleord udledes af SIDSTE valgte fallback
-// (forlæggets kæde-eksempler). Labels bor i i18n; her bor kun CSS-data.
-export const FALLBACK_STACKS = {
-  'system-grotesk': { fonts: ["'Segoe UI'", 'Roboto'], generic: 'sans-serif' },
-  'neutral-grotesk': { fonts: ["'Helvetica Neue'", 'Arial'], generic: 'sans-serif' },
-  humanist: { fonts: ['Verdana', 'Geneva'], generic: 'sans-serif' },
-  'serif-classic': { fonts: ['Georgia', 'Cambria'], generic: 'serif' },
-  'serif-typewriter': { fonts: ["'Times New Roman'", 'Times'], generic: 'serif' },
-  monospace: { fonts: ["'SF Mono'", 'Consolas'], generic: 'monospace' },
-} as const
-
-export type FallbackKey = keyof typeof FALLBACK_STACKS
 
 const fallbackKey = z.enum(Object.keys(FALLBACK_STACKS) as [FallbackKey, ...FallbackKey[]])
 

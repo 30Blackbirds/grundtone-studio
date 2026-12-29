@@ -1,3 +1,4 @@
+import { assetContentType, FONT_FILE } from '~~/server/lib/asset-upload'
 import { createHash } from 'node:crypto'
 import { eq, isNull, isNotNull, and } from 'drizzle-orm'
 import {
@@ -21,18 +22,6 @@ import { SlidingWindowRateLimiter } from '~~/server/lib/rate-limit'
 // (fonts/<slug>.woff2 har to segmenter), så mønstrene ER traversal-værnet.
 // Asset-navnene spejler tokens-schemaets logoFile/fontFile-mønstre.
 const TOKEN_FILES = new Set(['tokens.json', 'tokens.css'])
-const ASSET_TYPES: Record<string, string> = {
-  'logo.svg': 'image/svg+xml',
-  'logo.png': 'image/png',
-}
-const FONT_FILE = /^fonts\/[a-z0-9-]+\.woff2$/
-
-function assetContentType(file: string): string | null {
-  if (file in ASSET_TYPES) return ASSET_TYPES[file]
-  if (FONT_FILE.test(file)) return 'font/woff2'
-  return null
-}
-
 // Plaintext API key in the URL is intentional — see docs/api/cdn-keys.md
 // for the full rationale (the publishable-key model: keys with no
 // confidentiality value, scoped read-only access, hashed at rest).

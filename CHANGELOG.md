@@ -8,6 +8,11 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A large preview in the theme editor.** It shows the theme as a page, as a set of components and
+  on a phone, in light or dark, with the name, logo and fonts of the brand. It follows changes
+  before they are saved, stays in view while you edit, and says so when the theme or a font cannot
+  be shown. Logo and fonts are now shown after a reload too: `GET /api/projects/{id}/assets/{file}`
+  answers with the file in the draft, for people with access to the brand.
 - **Audit log** — append-only `/orgs/[slug]/audit` page for managers and owners. Captures member
   invitations, role changes, project creations, API-key actions, publishes, and activations with
   before/after data. Cursor-paginated, filterable by action.

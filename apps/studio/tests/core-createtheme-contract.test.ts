@@ -11,7 +11,7 @@ import { createTheme } from '@grundtone/core'
 // of them turns this file red instead of shipping the default brand.
 
 describe('createTheme honours the override forms Studio passes', () => {
-  // TokenPreview.vue: createTheme({ light: tokens }) with the published shape.
+  // utils/preview-theme.ts: createTheme({ light: tokens, dark }) with the published shape.
   it('{ light: tokens } — the published token shape', () => {
     const tokens = {
       colors: { primary: '#123456' },

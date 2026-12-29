@@ -62,7 +62,7 @@
       Client-only: grundtone's GTInput/GTSelect mint auto-IDs from a global
       counter that diverges between SSR and the client (different render
       order), and the wizard is a stateful one-time flow with no SEO value
-      anyway. Same workaround as TokenPreview.
+      anyway. Same workaround as the preview.
     -->
     <ClientOnly>
       <!-- 🔴 A SEGMENTED BAR, NOT GTStepper. The R8 prototype draws four 4px
