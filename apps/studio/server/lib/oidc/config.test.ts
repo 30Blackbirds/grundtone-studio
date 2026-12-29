@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   authMode,
+  hasCompanySignIn,
   isSafeNext,
   oidcSessionCookie,
   oidcStateCookie,
   AuthConfigError,
+  readCompanyConfig,
   readOidcConfig,
   parseRoleMapping,
 } from './config'
@@ -161,6 +163,36 @@ describe('oidcSessionCookie', () => {
       name: 'studio_session',
       secure: false,
     })
+  })
+})
+
+describe('company sign-in', () => {
+  const local = { ...base, AUTH_MODE: 'local' }
+
+  it('is there in oidc mode, and next to own accounts only when it is set up', () => {
+    expect(hasCompanySignIn({ ...base, AUTH_MODE: 'oidc' })).toBe(true)
+    expect(hasCompanySignIn(local)).toBe(true)
+    expect(hasCompanySignIn({ AUTH_MODE: 'local' })).toBe(false)
+    expect(hasCompanySignIn(base)).toBe(false)
+    expect(readCompanyConfig({ AUTH_MODE: 'local' })).toBeNull()
+    expect(readCompanyConfig(local)).toMatchObject({ clientId: 'studio' })
+  })
+
+  it('refuses to start when it is half set up', () => {
+    expect(() => readCompanyConfig({ ...local, OIDC_ISSUER: '' })).toThrow(/OIDC_ISSUER/)
+    expect(() => readCompanyConfig({ ...local, OIDC_CLIENT_ID: '' })).toThrow(/OIDC_CLIENT_ID/)
+    expect(() =>
+      readCompanyConfig({ AUTHORIZER: 'local', AUTH_MODE: 'local', OIDC_ROLE_MAP: 'a=acme:admin' }),
+    ).toThrow(/OIDC_ISSUER/)
+  })
+
+  it.each([
+    ['OIDC_SESSION_IDLE_HOURS', '2'],
+    ['OIDC_SESSION_MAX_DAYS', '1'],
+    ['OIDC_REQUIRE_EMAIL_VERIFIED', 'false'],
+  ])('next to own accounts, refuses %s rather than ignoring it', (name, value) => {
+    expect(() => readCompanyConfig({ ...local, [name]: value })).toThrow(name)
+    expect(readCompanyConfig({ ...local, AUTH_MODE: 'oidc', [name]: value })).not.toBeNull()
   })
 })
 

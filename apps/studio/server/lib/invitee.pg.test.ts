@@ -80,6 +80,9 @@ describe.skipIf(!DATABASE_URL)('project invitations in oidc mode (real Postgres)
     const email = `inv-${id.slice(0, 8)}@example.com`
     userIds.push(id)
     await db.insert(schema.appUser).values({ id, email, emailVerified })
+    await db
+      .insert(schema.userIdentity)
+      .values({ issuer: process.env.OIDC_ISSUER!, subject: id, userId: id })
     const { token } = await sessions.createSession(
       db,
       { sessionMaxMs: 60 * 60 * 1000 },

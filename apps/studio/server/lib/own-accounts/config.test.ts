@@ -42,8 +42,9 @@ describe('signUpPolicy', () => {
 
 describe('readSessionConfig', () => {
   it('own accounts: a confirmed address is always required, and https gives a __Host- cookie', () => {
-    expect(readSessionConfig({ ...base, OIDC_REQUIRE_EMAIL_VERIFIED: 'false' })).toMatchObject({
+    expect(readSessionConfig(base)).toMatchObject({
       requireEmailVerified: true,
+      companyIssuer: null,
       cookie: { name: '__Host-studio_account_session', secure: true },
     })
     expect(

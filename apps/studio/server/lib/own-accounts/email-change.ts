@@ -27,7 +27,7 @@ import {
   type EmailChangePurpose,
 } from './links'
 import { afterwards, assertMayAsk, assertMayMail, localeOf, mayMail, send } from './mail'
-import { updatePerson } from './people'
+import { refuseCompanyAccount, updatePerson } from './people'
 import { lockPerson } from './session'
 
 const requestBody = z.object({ newEmail: z.string().trim().toLowerCase().max(320).email() })
@@ -50,7 +50,7 @@ export function requestEmailChange(event: H3Event) {
         .select({ id: localUser.id, email: localUser.email })
         .from(localUser)
         .where(eq(localUser.id, sub))
-      if (!me) refuse(401, 'signed_out', 'Sign in again')
+      if (!me) refuseCompanyAccount()
       if (me.email === newEmail) refuse(400, 'same_email', 'That is the current address')
       assertMayMail(event, 'email-from', me.email)
       await spendLinks(tx, sub, EMAIL_CHANGE)
@@ -85,7 +85,7 @@ export async function confirmEmailChange(event: H3Event) {
     if (await isTaken(tx, newEmail)) refuse(400, 'link_invalid', 'The link is not valid')
     await updatePerson(tx, link.id, { email: newEmail })
     // Deleting the account later would not find what was sent to this one.
-    await forgetAddress(tx, link.email, { onlyOver: true })
+    await forgetAddress(tx, link.id, link.email, { onlyOver: true })
     await spendLinks(tx, link.id)
     // The log gets the address it knew already. It does not say the new one.
     await auditAccount(tx, event, link, 'account.email_changed', {

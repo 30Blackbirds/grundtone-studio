@@ -46,7 +46,7 @@ function appOrigin(env: NodeJS.ProcessEnv): string {
   return parseUrl('NUXT_PUBLIC_APP_URL', raw).origin
 }
 
-export function ownSessionConfig(env: NodeJS.ProcessEnv): SessionConfig {
+export function ownSessionConfig(env: NodeJS.ProcessEnv): Omit<SessionConfig, 'companyIssuer'> {
   return {
     // Its own name, so a company session does not live on after a change of mode.
     cookie: sessionCookie(appOrigin(env), 'studio_account_session'),

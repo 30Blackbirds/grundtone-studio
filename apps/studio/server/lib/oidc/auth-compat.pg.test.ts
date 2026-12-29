@@ -79,6 +79,9 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     const email = `u-${id.slice(0, 8)}@example.com`
     userIds.push(id)
     await db.insert(schema.appUser).values({ id, email, emailVerified: true, name: 'Ada' })
+    await db
+      .insert(schema.userIdentity)
+      .values({ issuer: 'https://idp.example.com', subject: id, userId: id })
     return { id, email }
   }
   const ev = (

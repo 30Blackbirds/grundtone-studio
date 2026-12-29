@@ -283,8 +283,10 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         expect(await status(accept(thief, token))).toBe(404)
         expect(await status(accept(unverified, token))).toBe(403)
         expect(await status(accept(unverified, 'nope'))).toBe(404)
+        // Own accounts refuse to start with this setting (oidc/config.test.ts).
+        if (mode === 'local') return
         vi.stubEnv('OIDC_REQUIRE_EMAIL_VERIFIED', 'false')
-        expect(await status(accept(unverified, token))).toBe(mode === 'oidc' ? 'ok' : 403)
+        expect(await status(accept(unverified, token))).toBe('ok')
       })
 
       it('a member may not invite (403), an outsider gets 404, and nothing is mailed', async () => {

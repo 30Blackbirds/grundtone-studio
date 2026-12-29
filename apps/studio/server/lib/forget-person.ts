@@ -3,6 +3,7 @@ import { REDACTED_EMAIL } from '~~/lib/deleted-person'
 import type { Db } from '../db'
 import {
   activeVersion,
+  appUser,
   apiKey,
   configVersion,
   emailEvent,
@@ -65,14 +66,30 @@ export async function forgetPerson(
 
 /**
  * Removes what was sent to an address its owner gives up: every invitation, or
- * only those that are over, when the person goes on with another address.
+ * only those that are over, when the person goes on with another address. Someone
+ * else may have the address too, with a company account: then it is theirs.
  */
 export async function forgetAddress(
-  db: Pick<Db, 'delete'>,
+  db: Pick<Db, 'delete' | 'select' | 'execute'>,
+  userId: string,
   address: string,
   { onlyOver = false } = {},
 ): Promise<void> {
   const email = address.toLowerCase()
+  // Two people with the address who leave at the same time: the last one clears it.
+  await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${email}, 0))`)
+  const others = await db
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(
+      and(
+        eq(sql`lower(${appUser.email})`, email),
+        eq(appUser.emailVerified, true),
+        ne(appUser.id, userId),
+      ),
+    )
+    .limit(1)
+  if (others.length > 0) return
   const now = new Date()
   await db
     .delete(orgInvitation)

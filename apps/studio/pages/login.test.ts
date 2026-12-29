@@ -28,6 +28,8 @@ vi.stubGlobal('navigateTo', vi.fn())
 vi.stubGlobal('useAuthMode', () => ref('better-auth'))
 vi.stubGlobal('useEmailLinks', () => ref(true))
 vi.stubGlobal('definePageMeta', vi.fn())
+const companySignIn = ref(false)
+vi.stubGlobal('useCompanySignIn', () => companySignIn)
 const maySignUp = ref(true)
 vi.stubGlobal('useSignUp', () => ({
   allowed: maySignUp,
@@ -119,15 +121,42 @@ describe('login magic-link', () => {
 
 // In oidc mode the page hands over to the IdP instead of showing a password form.
 describe('login in oidc mode', () => {
+  afterEach(() => {
+    vi.stubGlobal('useRoute', () => ({ query: {} }))
+    vi.stubGlobal('useAuthMode', () => ref('better-auth'))
+  })
+
+  it.each(['not_allowed', 'cancelled', 'expired', 'unavailable'])(
+    'says why it did not go through (%s), and offers another try',
+    (company) => {
+      vi.stubGlobal('useAuthMode', () => ref('oidc'))
+      vi.stubGlobal('useRoute', () => ({ query: { company } }))
+      const w = mount(Login, { global })
+      expect(w.text()).toContain(`auth.oidc.errors.${company}`)
+      expect(w.text()).toContain('auth.oidc.retry')
+    },
+  )
+
+  it('shows nothing for a reason it does not know', () => {
+    vi.stubGlobal('useAuthMode', () => ref('oidc'))
+    vi.stubGlobal('useRoute', () => ({ query: { company: 'call 555-0100' } }))
+    expect(mount(Login, { global }).text()).not.toContain('auth.oidc.errors')
+  })
+
   it('shows one continue link to /api/oidc/login carrying the redirect, and no form', async () => {
     vi.stubGlobal('useAuthMode', () => ref('oidc'))
     vi.stubGlobal('useRoute', () => ({ query: { redirect: '/orgs/acme' } }))
     const w = mount(Login, { global })
     await flushPromises()
     expect(w.find('form').exists()).toBe(false)
-    expect(w.text()).toContain('auth.oidc.continue')
-    vi.stubGlobal('useRoute', () => ({ query: {} }))
-    vi.stubGlobal('useAuthMode', () => ref('better-auth'))
+    const link = w.findAll('[data-test="GTButton"]')
+    expect(link).toHaveLength(1)
+    expect(link[0]!.text()).toBe('auth.oidc.continue')
+    // A button element ignores `href`: it must be a link.
+    expect(link[0]!.attributes()).toMatchObject({
+      as: 'a',
+      href: '/api/oidc/login?next=%2Forgs%2Facme',
+    })
   })
 })
 
@@ -151,6 +180,23 @@ describe('login in local mode', () => {
     for (const key of ['createAccount', 'auth.oidc']) expect(w.text()).not.toContain(key)
     maySignUp.value = true
     expect(mount(Login, { global }).text()).toContain('createAccount')
+  })
+
+  it('offers company sign-in too when it is set up, also without a mail server', () => {
+    companySignIn.value = true
+    for (const links of [true, false]) {
+      vi.stubGlobal('useEmailLinks', () => ref(links))
+      const w = mount(Login, { global })
+      expect(w.find('form').exists()).toBe(true)
+      expect(w.text()).toContain('auth.login.or')
+      const link = w.findAll('[data-test="GTButton"]').at(-1)!
+      expect(link.text()).toBe('auth.oidc.company')
+      expect(link.attributes()).toMatchObject({
+        as: 'a',
+        href: '/api/oidc/login?next=%2Fdashboard',
+      })
+    }
+    companySignIn.value = false
   })
 
   it('offers no link by e-mail without a mail server', () => {

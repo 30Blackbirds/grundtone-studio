@@ -3,9 +3,9 @@
 Studio can keep its own accounts, with an e-mail address and a password, so an installation needs
 nothing but PostgreSQL and object storage. Company sign-in with OpenID Connect stays an option.
 
-**Status:** being built. The first owner, invitations, sign-up, signing in and out and links by
-e-mail and the account page work. Company sign-in next to own accounts does not exist yet. The mode
-is off unless it is chosen.
+**Status:** complete, but not the default yet: the mode is off unless it is chosen. The first owner,
+invitations, sign-up, signing in and out, links by e-mail, the account page and company sign-in next
+to own accounts work.
 
 ## How it works
 
@@ -93,6 +93,39 @@ Without a mail server (`SMTP_HOST` unset) no link is sent or logged. The pages s
 operator can make a link: `pnpm account:link --email <address> --for password`. Sign-up is closed
 too.
 
+## Company sign-in next to own accounts
+
+When `OIDC_ISSUER` and `OIDC_CLIENT_ID` are set too, the sign-in page also has "Sign in with a
+company account". It is the same sign-in as in `oidc` mode
+([standalone-oidc.md](standalone-oidc.md)), and people with either kind work in the same teams. With
+an `OIDC_*` setting but not both of these, Studio refuses to start.
+
+- **The same address in both ways is two people.** Studio never joins them, whoever comes first. A
+  password never opens a company account, and an account in Studio is never found by the company's
+  claims.
+- **What kind a person has follows the person, not the mode.** Someone without a row in `local_user`
+  has a company account. Name, address and password are then changed at the company, and Studio
+  answers 403 (`company_account`) to an attempt.
+- **Deleting a company account asks for no password**, because Studio has none. An own account
+  always needs its password, also when company sign-in is set up.
+- **An invitation is for an address.** When two people have it, both confirmed, the first to accept
+  it gets it. It stays for the other one when one of them is deleted.
+- **The company must have confirmed the address** before it opens an invitation.
+  `OIDC_REQUIRE_EMAIL_VERIFIED=false` refuses to start here.
+- **Turning company sign-in off, or changing `OIDC_ISSUER`, ends company sessions at once.** A
+  session of a company account counts only while its issuer is the one set up.
+- **Sessions follow the rules below for everyone.** `OIDC_SESSION_IDLE_HOURS` and
+  `OIDC_SESSION_MAX_DAYS` refuse to start here rather than being ignored.
+- **`SIGN_UP` is about own accounts only.** Anyone the company lets in gets a person in Studio, with
+  no access until someone gives it. `OIDC_JIT=off` and `OIDC_ALLOWED_EMAIL_DOMAINS` narrow that.
+- Signing in ends the session the browser had. Signing out ends Studio's session, not the company's.
+- A link on another site does not start a company sign-in for someone who is signed in already.
+- Without a mail server, `account:link --for company-invitation` prints the page of an invitation
+  and makes no account.
+- Disabling an own account does not stop the same human at the company from coming in as a new
+  person with no access: close both.
+- `bootstrap:owner --sub` makes someone with a company account owner; `--email` is an own account.
+
 ## The account page
 
 - **Name.** Shown everywhere at once, also in the member lists of brands.
@@ -125,7 +158,7 @@ too.
   nor address. Proof of font licences is kept too (`server/lib/forget-person.ts` says why).
 - Ten wrong passwords in 15 minutes stop both the change and the deletion, for that person.
 
-With company sign-in (`AUTH_MODE=oidc`) the page has the sessions, the download and the deletion.
+With a company account, in either mode, the page has the sessions, the download and the deletion.
 Name, address and password belong to the identity provider. Deletion asks for no password, because
 Studio has none, and the company account stays: signing in again makes a new person, with nothing
 but the roles the provider's claims give (`OIDC_ROLE_MAP`).
@@ -145,7 +178,3 @@ but the roles the provider's claims give (`OIDC_ROLE_MAP`).
   changes.
 - Request bodies never go to error monitoring, and a failed query is logged without its values. The
   browser takes link tokens and e-mail addresses out of page addresses before it reports an error.
-
-## Still to come
-
-Company sign-in next to own accounts.

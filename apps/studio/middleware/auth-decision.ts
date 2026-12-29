@@ -1,3 +1,5 @@
+import { companyFailure } from '../lib/company-sign-in'
+
 // Pure decision helper extracted from auth.global.ts so the routing logic
 // is testable in isolation. The middleware wrapper handles the
 // Nuxt-specific side effects (session fetch + navigateTo); this function
@@ -113,7 +115,8 @@ export function isInformationalPath(path: string): boolean {
  *   intended path encoded as `?redirect=` so post-login the user lands
  *   where they were headed.
  * - Authed user hitting /login or /signup → redirect to /dashboard.
- *   They've already signed in; showing the auth form is just noise.
+ *   They've already signed in; showing the auth form is just noise. Unless
+ *   the page has to say why a company sign-in did not go through.
  * - Everything else → allow.
  */
 export function resolveAuthAction(opts: {
@@ -124,7 +127,8 @@ export function resolveAuthAction(opts: {
   if (!opts.authed && !isPublicPath(opts.path)) {
     return { type: 'redirect', to: `/login?redirect=${encodeURIComponent(opts.fullPath)}` }
   }
-  if (opts.authed && isAuthPath(opts.path)) {
+  const failed = companyFailure(new URLSearchParams(opts.fullPath.split('?')[1]).get('company'))
+  if (opts.authed && isAuthPath(opts.path) && !failed) {
     return { type: 'redirect', to: '/dashboard' }
   }
   return ALLOW

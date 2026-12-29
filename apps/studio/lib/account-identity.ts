@@ -6,7 +6,8 @@
 //                refreshed at every login. Verifying the address is the IdP's
 //                job, so there is no "resend" and no change-email form here.
 //   local        Studio's own account, read through the same session call as
-//                better-auth (Studio answers it itself)
+//                better-auth (Studio answers it itself). With company sign-in
+//                next to it, the session says which kind the person has
 
 export type AuthMode = 'better-auth' | 'oidc' | 'local'
 
@@ -16,6 +17,7 @@ export const ownsIdentity = (mode: AuthMode) => mode !== 'better-auth'
 interface SessionUserLike {
   email?: string | null
   emailVerified?: boolean | null
+  companyAccount?: boolean
 }
 
 export interface AccountIdentity {
@@ -49,6 +51,6 @@ export function resolveAccountIdentity(input: {
     loaded: input.betterAuth.pending !== true,
     email: u?.email ?? '',
     emailVerified: u?.emailVerified === true,
-    managedByIdp: false,
+    managedByIdp: input.mode === 'local' && u?.companyAccount === true,
   }
 }

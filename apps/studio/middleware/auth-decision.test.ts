@@ -320,3 +320,11 @@ describe('unauthed reachability (drift guard)', () => {
     }
   })
 })
+
+it('shows someone signed in why a company sign-in failed, but only for a known reason', () => {
+  const to = (query: string) =>
+    resolveAuthAction({ path: '/login', fullPath: `/login?${query}`, authed: true }).type
+  expect(to('company=cancelled')).toBe('allow')
+  expect(to('company=whatever')).toBe('redirect')
+  expect(to('redirect=/x')).toBe('redirect')
+})

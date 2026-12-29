@@ -6,12 +6,15 @@ import { findOrCreatePerson, isReady } from './people'
 
 export class OperatorLinkError extends Error {}
 
-export type OperatorPurpose = LinkPurpose | 'invitation'
+export type OperatorPurpose = LinkPurpose | 'invitation' | 'company-invitation'
 
 export const isOperatorPurpose = (value: string | undefined): value is OperatorPurpose =>
-  value === 'invitation' || Object.hasOwn(LINK_TTL_MS, value ?? '')
+  value === 'invitation' ||
+  value === 'company-invitation' ||
+  Object.hasOwn(LINK_TTL_MS, value ?? '')
 
 const BY_OPERATOR = { actorEmail: 'operator' }
+const NO_INVITATION = 'no open invitation was sent to that address'
 const NOBODY = 'no enabled person with an own account has that address'
 
 /**
@@ -27,6 +30,7 @@ export async function makeOperatorLink(
   const { purpose } = input
   return db.transaction(async (tx) => {
     if (purpose === 'invitation') return invitationLink(tx, appUrl, email)
+    if (purpose === 'company-invitation') return companyInvitationLink(tx, appUrl, email)
     const user = await findLinkUser(tx, email)
     if (!user) throw new OperatorLinkError(NOBODY)
     if (purpose === 'sign-in' && !user.emailVerified)
@@ -39,13 +43,23 @@ export async function makeOperatorLink(
   })
 }
 
+/** The page of the invitation, for someone who signs in at the company: no account is made. */
+async function companyInvitationLink(tx: Tx, appUrl: string, email: string): Promise<string> {
+  const invitation = await reopenInvitation(tx, email)
+  if (!invitation) throw new OperatorLinkError(NO_INVITATION)
+  await auditAccount(tx, null, { id: email, email }, 'account.link_created', BY_OPERATOR, [
+    invitation.organizationId,
+  ])
+  return appUrl + invitation.path
+}
+
 /** One link that takes an invited person all the way: choose a password, sign in, accept. */
 async function invitationLink(tx: Tx, appUrl: string, email: string): Promise<string> {
   // The person first, then the invitation: the order everything else locks in.
   const user = await findOrCreatePerson(tx, { email })
   if (!user) throw new OperatorLinkError(NOBODY)
   const invitation = await reopenInvitation(tx, email)
-  if (!invitation) throw new OperatorLinkError('no open invitation was sent to that address')
+  if (!invitation) throw new OperatorLinkError(NO_INVITATION)
   await auditAccount(tx, null, user, 'account.link_created', BY_OPERATOR, [
     invitation.organizationId,
   ])

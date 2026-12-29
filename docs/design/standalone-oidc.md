@@ -94,8 +94,11 @@ Flow:
    token's `sub`.
 6. On success Studio creates a session (below) and redirects to the validated `next`.
 
-All failures return a generic error page and log a stable reason code (never tokens, codes or claim
-values).
+A sign-in that does not go through leads back to `/login?company=<code>`, where the page says in
+plain words what to do: `not_allowed`, `cancelled`, `expired` or `unavailable`. The exact reason is
+only logged, as a stable code (never tokens, codes or claim values).
+
+The same flow runs next to Studio's own accounts: see [own-accounts.md](own-accounts.md).
 
 **As built:** the ID token is accepted with exactly one signing algorithm, `OIDC_ID_TOKEN_ALG`
 (default `RS256`), rather than any asymmetric algorithm discovery lists. Code:

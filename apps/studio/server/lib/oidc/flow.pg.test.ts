@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   clearDiscoveryCache,
@@ -27,9 +27,15 @@ let cfg: OidcConfig
 
 const REDIRECT = 'https://studio.example.com/api/oidc/callback'
 
+const hash = (state: string) => createHash('sha256').update(state).digest('hex')
+/** Only what this file made: other test files sign in at the same time, in the same table. */
+const begun: string[] = []
+const mine = () => inArray(schema.oidcLogin.stateHash, begun.map(hash))
+
 /** One browser: start a login, return what the IdP would see and the cookie. */
 async function begin(next?: string) {
   const { url, state } = await startLogin(db, cfg, next)
+  begun.push(state)
   const auth = new URL(url)
   return { auth, state, nonce: auth.searchParams.get('nonce')! }
 }
@@ -63,13 +69,13 @@ describe.skipIf(!DATABASE_URL)('OIDC login flow (fake IdP, real Postgres)', () =
     idp.next = {}
     idp.userinfo = null
     idp.tokenRequests.length = 0
-    await db.delete(schema.oidcLogin)
+    await db.delete(schema.oidcLogin).where(mine())
   })
 
   afterAll(async () => {
     await idp?.close()
     if (db) {
-      await db.delete(schema.oidcLogin)
+      await db.delete(schema.oidcLogin).where(mine())
       await db.$client.end()
     }
   })
@@ -188,7 +194,7 @@ describe.skipIf(!DATABASE_URL)('OIDC login flow (fake IdP, real Postgres)', () =
 
     it('keeps the verifier and nonce server-side, and only the hash of the state', async () => {
       const { state } = await begin()
-      const [row] = await db.select().from(schema.oidcLogin)
+      const [row] = await db.select().from(schema.oidcLogin).where(mine())
       expect(row!.stateHash).toBe(createHash('sha256').update(state).digest('hex'))
       expect(row!.stateHash).not.toContain(state)
       expect(row!.codeVerifier.length).toBeGreaterThanOrEqual(43)
@@ -297,9 +303,12 @@ describe.skipIf(!DATABASE_URL)('OIDC login flow (fake IdP, real Postgres)', () =
 
     it('purges unfinished attempts when a new login starts', async () => {
       await begin()
-      await db.update(schema.oidcLogin).set({ expiresAt: new Date(Date.now() - 1000) })
+      await db
+        .update(schema.oidcLogin)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(mine())
       await begin()
-      expect(await db.select().from(schema.oidcLogin)).toHaveLength(1)
+      expect(await db.select().from(schema.oidcLogin).where(mine())).toHaveLength(1)
     })
   })
 
@@ -310,7 +319,7 @@ describe.skipIf(!DATABASE_URL)('OIDC login flow (fake IdP, real Postgres)', () =
     const rows = await db
       .select()
       .from(schema.oidcLogin)
-      .where(eq(schema.oidcLogin.stateHash, createHash('sha256').update(state).digest('hex')))
+      .where(inArray(schema.oidcLogin.stateHash, [hash(state)]))
     expect(rows).toHaveLength(0)
   })
 })

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { appUser, localUser, projectMember } from '../../db/schema'
+import { refuse } from './http'
 import { findLinkUser, type FoundUser, type Tx } from './links'
 
 /**
@@ -36,6 +37,16 @@ export async function findOrCreatePerson(
 
 /** Whether the person can sign in without choosing a password first. */
 export const isReady = (user: FoundUser): boolean => user.emailVerified && user.hasPassword
+
+/** False for someone who signs in at the company: this person has no password in Studio. */
+export async function hasOwnAccount(from: Pick<Tx, 'select'>, id: string): Promise<boolean> {
+  const rows = await from.select({ id: localUser.id }).from(localUser).where(eq(localUser.id, id))
+  return rows.length > 0
+}
+
+export function refuseCompanyAccount(): never {
+  refuse(403, 'company_account', 'The company manages this')
+}
 
 /** A new name or address, everywhere Studio shows the person as they are now. */
 export async function updatePerson(

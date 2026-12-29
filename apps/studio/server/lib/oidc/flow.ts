@@ -42,6 +42,9 @@ export type OidcLoginErrorCode =
   | 'domain_not_allowed'
 
 export class OidcLoginError extends Error {
+  /** Where the person was going, when the attempt is known. */
+  next?: string
+
   constructor(
     readonly code: OidcLoginErrorCode,
     readonly detail?: string,
@@ -174,8 +177,6 @@ export async function completeLogin(
   if (!cookieState || !state || !sameString(cookieState, state)) {
     throw new OidcLoginError('state_mismatch')
   }
-  if (params.has('error')) throw new OidcLoginError('idp_error', params.get('error') ?? undefined)
-
   // Consume the attempt in one statement: two concurrent callbacks with the
   // same state cannot both get the row.
   const [attempt] = await db
@@ -183,7 +184,22 @@ export async function completeLogin(
     .where(and(eq(oidcLogin.stateHash, hash(state)), gt(oidcLogin.expiresAt, now)))
     .returning()
   if (!attempt) throw new OidcLoginError('login_expired_or_used')
+  try {
+    if (params.has('error')) throw new OidcLoginError('idp_error', params.get('error') ?? undefined)
+    return await exchange(cfg, search, state, attempt, now)
+  } catch (err) {
+    if (err instanceof OidcLoginError) err.next = attempt.next
+    throw err
+  }
+}
 
+async function exchange(
+  cfg: OidcConfig,
+  search: string,
+  state: string,
+  attempt: typeof oidcLogin.$inferSelect,
+  now: Date,
+): Promise<{ claims: VerifiedClaims; next: string; idToken: string }> {
   const { config, keys } = await discoverWithKeys(cfg, now.getTime())
   // The redirect_uri sent to the token endpoint is derived from this URL, so it
   // is built from the configured value, not from request headers.

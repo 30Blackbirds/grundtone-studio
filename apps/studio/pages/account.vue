@@ -9,7 +9,7 @@
   const authMode = useAuthMode()
   // With company sign-in, name, e-mail and password belong to the identity
   // provider. The sessions are Studio's own, unless the auth service keeps them.
-  const managedByIdp = computed(() => authMode.value === 'oidc')
+  const managedByIdp = useManagedByIdp()
   const hasSessions = computed(() => ownsIdentity(authMode.value))
   const tabs = computed(() => [
     { id: 'profile', label: t('account.tabs.profile') },
@@ -34,7 +34,7 @@
       <GTTabPanel id="profile">
         <GTCard :title="t('account.tabs.profile')">
           <p v-if="managedByIdp" class="m-0 text-tertiary">{{ t('account.idpManaged') }}</p>
-          <template v-else>
+          <template v-else-if="managedByIdp === false">
             <AccountProfileForm />
             <hr class="my-6" />
             <AccountEmailForm />
@@ -43,7 +43,7 @@
       </GTTabPanel>
 
       <GTTabPanel id="security">
-        <GTCard v-if="!managedByIdp" :title="t('auth.password')" class="mb-6">
+        <GTCard v-if="managedByIdp === false" :title="t('auth.password')" class="mb-6">
           <AccountPasswordForm />
         </GTCard>
         <GTCard v-if="hasSessions" :title="t('account.sessions.title')">

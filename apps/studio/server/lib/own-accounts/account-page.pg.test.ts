@@ -557,7 +557,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: the account page (real Postgres)',
       await createInvitation(db, owner, team, { email: p.email, role: 'member' })
       const left = () =>
         db.select().from(schema.orgInvitation).where(eq(schema.orgInvitation.organizationId, team))
-      await forgetAddress(db, p.email, { onlyOver: true })
+      await forgetAddress(db, p.id, p.email, { onlyOver: true })
       expect(await left()).toHaveLength(1)
       await db
         .update(schema.orgInvitation)

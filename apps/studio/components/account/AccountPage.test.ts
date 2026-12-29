@@ -47,7 +47,7 @@ const global = {
   },
   stubs: { NuxtLink: { template: '<i><slot /></i>' } },
 }
-const mode = ref('local')
+const managedByIdp = ref(false)
 const toast = { success: vi.fn() }
 const request = vi.fn()
 
@@ -61,7 +61,7 @@ async function open(component: Component) {
 }
 
 beforeEach(() => {
-  mode.value = 'local'
+  managedByIdp.value = false
   for (const mock of [deleteUser, signOut, guard, request, toast.success]) mock.mockReset()
   deleteUser.mockResolvedValue({ error: null })
   guard.mockResolvedValue({ blocked: false, soleOwnerOrgs: [] })
@@ -70,7 +70,7 @@ beforeEach(() => {
     locale: ref('en'),
   }))
   vi.stubGlobal('useToast', () => toast)
-  vi.stubGlobal('useAuthMode', () => mode)
+  vi.stubGlobal('useManagedByIdp', () => managedByIdp)
   vi.stubGlobal('useRequestHeaders', () => ({}))
   vi.stubGlobal('useAsyncData', async (_: string, run: () => Promise<unknown>) => ({
     data: ref(await run()),
@@ -154,7 +154,7 @@ describe('AccountDeleteSection', () => {
   })
 
   it('company sign-in: no password, and it says that the company account stays', async () => {
-    mode.value = 'oidc'
+    managedByIdp.value = true
     const w = await submit()
     expect(w.find('input').exists()).toBe(false)
     expect(w.text()).toContain('account.delete.bodyIdp')

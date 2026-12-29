@@ -222,7 +222,8 @@
         "sign_up_other_address": "Invitationen er sendt til en anden emailadresse. Brug den.",
         "wrong_password": "Den nuværende adgangskode er forkert.",
         "same_email": "Det er den adresse, du har nu.",
-        "last_owner": "En organisation ville stå uden ejer. Gør først en anden til ejer."
+        "last_owner": "En organisation ville stå uden ejer. Gør først en anden til ejer.",
+        "company_account": "Det styrer dit firma. Ret det der."
       },
       "deleted": "Din konto er slettet."
     },
@@ -270,7 +271,15 @@
     "backToSignIn": "Tilbage til log ind",
     "oidc": {
       "intro": "Log ind med din organisations konto.",
-      "continue": "Fortsæt til log ind"
+      "continue": "Fortsæt til log ind",
+      "company": "Log ind med firmakonto",
+      "retry": "Prøv igen",
+      "errors": {
+        "not_allowed": "Din firmakonto har ikke adgang til dette Studio. Spørg den, der driver det.",
+        "cancelled": "Du gjorde ikke log ind færdigt hos dit firma.",
+        "expired": "Det tog for lang tid at logge ind, eller forsøget var allerede brugt. Prøv igen.",
+        "unavailable": "Log ind med firmakonto virker ikke lige nu. Prøv igen om lidt."
+      }
     },
     "signInLink": {
       "body": "Tryk på knappen for at logge ind. Linket virker én gang.",
