@@ -296,21 +296,33 @@
     "switch": "Switch organization"
   },
   "projects": {
-    "title": "Projects",
-    "new": "New project",
-    "empty": "No projects yet.",
+    "title": "Brands",
+    "new": "New brand",
+    "empty": "No brands yet.",
     "nameLabel": "Name",
     "slugLabel": "Slug"
   },
   "project": {
-    "tabTokens": "Tokens",
-    "active": "Active version: v{version}",
+    "active": "Live: version {version}",
     "notPublished": "Not published yet",
     "saveDraft": "Save draft",
     "publish": "Publish",
     "discard": "Discard changes",
     "unsavedFirst": "You have unsaved changes. Save or discard them first.",
-    "reloadFailed": "The saved values could not be loaded. Reload the page before you change anything."
+    "reloadFailed": "The saved values could not be loaded. Reload the page before you change anything.",
+    "all": "All brands",
+    "parts": {
+      "theme": "Theme",
+      "versions": "Versions",
+      "keys": "API keys",
+      "people": "People"
+    },
+    "partsLabel": "Parts of {name}",
+    "draftWaiting": "Unpublished draft",
+    "notFound": "Brand not found",
+    "loadFailed": "The brand could not be loaded. Reload the page and try again.",
+    "keysAdminOnly": "Only admins of the brand can see and create API keys",
+    "keysAdminOnlyBody": "Ask an owner or manager of the organization for a key, or to become an admin."
   },
   "projectMembers": {
     "title": "Members",
@@ -707,7 +719,7 @@
     "colCreated": "Created"
   },
   "members": {
-    "title": "Members",
+    "title": "People",
     "active": "Active members",
     "pending": "Pending invitations",
     "invite": "Invite member",
@@ -812,7 +824,7 @@
     "retry": "Try again"
   },
   "audit": {
-    "title": "Audit log",
+    "title": "Activity",
     "intro": "Append-only record of organization activity.",
     "filterByAction": "Filter by action",
     "refresh": "Refresh",
@@ -1002,7 +1014,7 @@
     }
   },
   "orgSettings": {
-    "title": "Organization settings",
+    "title": "Settings",
     "nameLabel": "Name",
     "slugLabel": "Slug",
     "saved": "Organization updated",
@@ -1014,13 +1026,14 @@
     "deleteError": "Could not delete organization"
   },
   "nav": {
+    "main": "Main menu",
+    "home": "Grundtone Studio, all brands",
+    "brands": "Brands",
     "dashboard": "Dashboard",
-    "menu": "Menu",
-    "global": "Global navigation",
-    "orgAdmin": "Organization",
-    "openMenu": "Open menu",
-    "closeMenu": "Close menu",
-    "breadcrumb": "Breadcrumb"
+    "people": "People",
+    "activity": "Activity",
+    "settings": "Settings",
+    "accountMenu": "account menu"
   },
   "confirm": {
     "confirm": "Confirm",

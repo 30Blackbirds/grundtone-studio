@@ -105,6 +105,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       // On <body>, so dialogs and menus moved there get it too.
+      title: 'Grundtone Studio',
       bodyAttrs: { class: 'buttons-raised' },
       link: [
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },

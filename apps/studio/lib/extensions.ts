@@ -22,7 +22,7 @@ export interface OrgNavItem {
 }
 
 export interface StudioExtensions {
-  /** Extra org-administration links, shown after Members in the sidebar. */
+  /** Extra team links, shown in the account menu under the team's name. */
   orgNav: OrgNavItem[]
   /**
    * Keys of the data processors listed on /privacy and /sub-processors. Each

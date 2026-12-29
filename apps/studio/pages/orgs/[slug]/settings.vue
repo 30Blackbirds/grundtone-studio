@@ -65,14 +65,6 @@
 
 <template>
   <section v-if="canAccess" class="p-6 max-w-2xl">
-    <nav class="flex gap-2 text-tertiary text-sm mb-4">
-      <NuxtLink to="/dashboard">{{ t('orgs.title') }}</NuxtLink>
-      <span>/</span>
-      <NuxtLink :to="`/orgs/${slug}`">{{ activeOrg?.name ?? slug }}</NuxtLink>
-      <span>/</span>
-      <span>{{ t('orgSettings.title') }}</span>
-    </nav>
-
     <h1 class="m-0 mb-6">{{ t('orgSettings.title') }}</h1>
 
     <GTCard :title="t('orgSettings.title')" class="mb-6">

@@ -134,9 +134,9 @@ discovery lists `end_session_endpoint` redirects there (RP-initiated logout) wit
 has no end-session endpoint, logout is local only and the docs say so. Back-channel/front-channel
 logout is out of scope for the first iteration.
 
-**As built:** `POST /api/oidc/logout` does the above. The sign-out in Studio's sidebar goes through
-the Better Auth client and is answered by `server/lib/oidc/auth-compat.ts`, which ends only Studio's
-session. The IdP's own session stays, so the IdP may sign the person straight back in.
+**As built:** `POST /api/oidc/logout` does the above. The sign-out in Studio's account menu goes
+through the Better Auth client and is answered by `server/lib/oidc/auth-compat.ts`, which ends only
+Studio's session. The IdP's own session stays, so the IdP may sign the person straight back in.
 
 ### 5. User mapping
 

@@ -19,12 +19,6 @@
     return res.data
   })
 
-  watchEffect(async () => {
-    if (org.value?.id) {
-      await organization.setActive({ organizationId: org.value.id })
-    }
-  })
-
   // Reuses the dashboard aggregate (R2) so the grid gets publish status +
   // brand swatch without a bespoke endpoint; filtered to this org client-side.
   const { data: dash, refresh } = await useAsyncData<DashboardPayload>(
@@ -59,9 +53,7 @@
       showCreate.value = false
       projName.value = ''
       projSlug.value = ''
-      // Also refresh the org-context projects cache the SIDEBAR reads — same
-      // staleness class as the org-list bug (Allan 2026-07-30).
-      await Promise.all([refresh(), refreshNuxtData(`org-context-projects-${slug.value}`)])
+      await refresh()
     } catch (err) {
       const data = (err as { data?: { data?: { code?: string; limit?: number } } }).data?.data
       if (data?.code === 'quota_exceeded') {
@@ -100,7 +92,6 @@
 
 <template>
   <section class="p-6">
-    <!-- Breadcrumb lives in the app-shell (layouts/app.vue) — no page-local trail. -->
     <header class="flex justify-between items-center mb-6">
       <div>
         <h1 class="m-0">{{ org?.name ?? slug }}</h1>

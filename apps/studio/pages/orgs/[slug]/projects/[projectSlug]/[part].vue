@@ -1,10 +1,16 @@
 <script setup lang="ts">
   import type { Tokens } from '~~/server/lib/tokens'
+  import { BRAND_PARTS, isBrandPart } from '~~/lib/main-nav'
 
   // Set by a layer that sells higher limits (app.config.ts); unset on self-host.
   const upgradePath = useAppConfig().studio.upgradePath
 
-  definePageMeta({ layout: 'app' })
+  // One key for all parts of a brand: changing part must not mount the page
+  // again, or unsaved changes to the theme are lost.
+  definePageMeta({
+    layout: 'app',
+    key: (route) => `brand-${String(route.params.slug)}-${String(route.params.projectSlug)}`,
+  })
 
   // Client-rendered (see routeRules `/orgs/**` ssr:false in nuxt.config): this is
   // an authenticated, interactive token editor with no SEO value, and direct/SSR
@@ -21,7 +27,7 @@
     name: string
   }
 
-  const { data: project } = await useAsyncData<ProjectRow | null>(
+  const { data: project, error: projectError } = await useAsyncData<ProjectRow | null>(
     () => `project-${slug.value}-${projectSlug.value}`,
     async () => {
       const projects = await $fetch<ProjectRow[]>('/api/projects', {
@@ -38,7 +44,31 @@
   // org billing → no access. Direct project members get exactly the role they
   // were invited for, and the effective role is max(org-mapped, direct).
   const projectId = computed(() => project.value?.id ?? null)
-  const { canEdit, canManage } = useProjectRole(projectId)
+  const { role, canEdit, canManage } = useProjectRole(projectId)
+
+  const part = computed(() => route.params.part)
+  const parts = computed(() =>
+    BRAND_PARTS.map((id) => ({
+      id,
+      label: t(`project.parts.${id}`),
+      to: `/orgs/${slug.value}/projects/${projectSlug.value}/${id}`,
+    })),
+  )
+  // The API answers 404 for a team the person is not in, so a brand that does
+  // not exist and one they may not see look the same.
+  const loadFailed = computed(() => {
+    const status = projectError.value?.statusCode
+    return Boolean(projectError.value) && status !== 403 && status !== 404
+  })
+  useHead({
+    title: () => {
+      const page =
+        project.value && isBrandPart(part.value)
+          ? `${t(`project.parts.${part.value}`)} · ${project.value.name}`
+          : t(loadFailed.value ? 'nav.brands' : 'project.notFound')
+      return `${page} · ${t('app.name')}`
+    },
+  })
 
   interface ConfigResponse {
     draft: { id: string; version: number; tokens: Tokens } | null
@@ -150,17 +180,33 @@
 </script>
 
 <template>
-  <section class="p-6">
-    <!-- Breadcrumb lives in the app-shell (layouts/app.vue) — no page-local trail. -->
-    <header class="mb-6 flex justify-between items-center">
+  <section v-if="!project || !isBrandPart(part)" class="p-6">
+    <h1 class="visually-hidden">{{ t(loadFailed ? 'nav.brands' : 'project.notFound') }}</h1>
+    <GTAlert v-if="loadFailed" variant="error" :heading="t('project.loadFailed')" />
+    <EmptyState v-else icon="folder" :title="t('project.notFound')">
+      <GTButton variant="secondary" size="sm" @click="navigateTo(`/orgs/${slug}`)">
+        {{ t('project.all') }}
+      </GTButton>
+    </EmptyState>
+  </section>
+
+  <section v-else class="p-6">
+    <PageBackLink :to="`/orgs/${slug}`" :label="t('project.all')" />
+    <header class="mb-4 flex flex-wrap gap-4 justify-between items-center">
       <div>
-        <h1 class="m-0">{{ project?.name ?? projectSlug }}</h1>
-        <p v-if="config?.active" class="text-tertiary mt-1 text-sm">
-          {{ t('project.active', { version: config.active.version }) }}
+        <h1 class="m-0">{{ project.name }}</h1>
+        <p class="flex flex-wrap items-center gap-2 text-tertiary mt-1 mb-0 text-sm">
+          {{
+            config?.active
+              ? t('project.active', { version: config.active.version })
+              : t('project.notPublished')
+          }}
+          <GTBadge v-if="isDirty || hasDraft" variant="warning" size="sm">
+            {{ t('project.draftWaiting') }}
+          </GTBadge>
         </p>
-        <p v-else class="text-tertiary mt-1 text-sm">{{ t('project.notPublished') }}</p>
       </div>
-      <div class="flex gap-3">
+      <div class="flex flex-wrap gap-3">
         <GTButton
           v-if="isDirty"
           variant="secondary"
@@ -218,20 +264,23 @@
       </div>
     </GTAlert>
 
-    <GTTabs
-      v-if="project"
-      :tabs="[
-        { id: 'tokens', label: t('project.tabTokens') },
-        { id: 'apiKeys', label: t('apiKeys.title') },
-        { id: 'versions', label: t('versions.title') },
-        { id: 'members', label: t('projectMembers.title') },
-      ]"
-    >
-      <GTTabPanel id="tokens">
-        <!-- 🔴 THE PUBLISH BAR (KH-1029, redesign-brand-assets.html). It says
+    <nav class="brand-nav" :aria-label="t('project.partsLabel', { name: project.name })">
+      <NuxtLink
+        v-for="p in parts"
+        :key="p.id"
+        :to="p.to"
+        class="brand-nav__link"
+        :aria-current="p.id === part ? 'page' : undefined"
+      >
+        {{ p.label }}
+      </NuxtLink>
+    </nav>
+
+    <template v-if="part === 'theme'">
+      <!-- 🔴 THE PUBLISH BAR (KH-1029, redesign-brand-assets.html). It says
              what state this tab's content is in and that the three things in
              it — colours, logo, fonts — are ONE draft. The prototype puts it
-             directly under the tab bar, above the first card, because the note
+             directly under the menu of parts, above the first card, because the note
              is about everything below it and not about the brand section alone.
 
              🔴 IT CARRIES NO PUBLISH BUTTON, AND THE PROTOTYPE HAS ONE. Publish
@@ -242,64 +291,63 @@
              whether they do the same thing. The riff's gap list names "the
              pubbar with 'Kladde' badge and the note", not the button.
              [designer] decides whether the action should be duplicated here. -->
-        <div v-if="canEdit || hasDraft" class="pubbar">
-          <strong class="pubbar__title">{{ t('project.tabTokens') }}</strong>
-          <GTBadge v-if="isDirty || hasDraft" variant="warning" size="sm">
-            {{ t('dashboard.status.draft') }}
-          </GTBadge>
-          <span class="pubbar__note text-tertiary">
-            {{ t('brandAssets.publishTogetherNote') }}
-          </span>
-        </div>
+      <div v-if="canEdit || hasDraft" class="pubbar">
+        <strong class="pubbar__title">{{ t('project.parts.theme') }}</strong>
+        <span class="pubbar__note text-tertiary">
+          {{ t('brandAssets.publishTogetherNote') }}
+        </span>
+      </div>
 
-        <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-
+      <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-
              flowet er support-driver #1 — forklaringen bor hvor beslutningen
              tages, ikke i et eksternt dok. -->
-        <GTDetails :summary="t('help.publishHelp.summary')" variant="subtle" class="mb-4">
-          <ul class="m-0 pl-4 text-sm flex flex-col gap-2">
-            <li>{{ t('help.publishHelp.draft') }}</li>
-            <li>{{ t('help.publishHelp.publish') }}</li>
-            <li>{{ t('help.publishHelp.versions') }}</li>
-          </ul>
-        </GTDetails>
-        <div class="editor-layout">
-          <TokenEditor v-model="tokens" v-model:mode="editorMode" />
-          <div class="editor-layout__preview">
-            <ClientOnly>
-              <TokenPreview :tokens="previewTokens" />
-            </ClientOnly>
-          </div>
+      <GTDetails :summary="t('help.publishHelp.summary')" variant="subtle" class="mb-4">
+        <ul class="m-0 pl-4 text-sm flex flex-col gap-2">
+          <li>{{ t('help.publishHelp.draft') }}</li>
+          <li>{{ t('help.publishHelp.publish') }}</li>
+          <li>{{ t('help.publishHelp.versions') }}</li>
+        </ul>
+      </GTDetails>
+      <div class="editor-layout">
+        <TokenEditor v-model="tokens" v-model:mode="editorMode" />
+        <div class="editor-layout__preview">
+          <ClientOnly>
+            <TokenPreview :tokens="previewTokens" />
+          </ClientOnly>
         </div>
-        <!-- Brand-assets (logo + skrifttype) — sektion HER, ikke egen fane:
+      </div>
+      <!-- Brand-assets (logo + skrifttype) — sektion HER, ikke egen fane:
              assets publiceres med farve-tokens i samme kladde/publicér-cyklus
              (forlæg redesign-brand-assets.html). -->
-        <ClientOnly>
-          <BrandAssetsSection v-model="tokens" :project-id="project.id" :can-edit="canEdit" />
-        </ClientOnly>
-      </GTTabPanel>
+      <ClientOnly>
+        <BrandAssetsSection v-model="tokens" :project-id="project.id" :can-edit="canEdit" />
+      </ClientOnly>
+    </template>
 
-      <GTTabPanel id="apiKeys">
-        <ApiKeyManager :project-id="project.id" :can-manage="canManage" />
-      </GTTabPanel>
+    <template v-else-if="part === 'keys'">
+      <GTAlert v-if="role && !canManage" variant="info" :heading="t('project.keysAdminOnly')">
+        {{ t('project.keysAdminOnlyBody') }}
+      </GTAlert>
+      <ApiKeyManager v-else-if="role" :project-id="project.id" :can-manage="canManage" />
+    </template>
 
-      <GTTabPanel id="versions">
-        <GTAlert
-          v-if="isDirty && canEdit"
-          variant="info"
-          :heading="t('project.unsavedFirst')"
-          class="mb-4"
-        />
-        <VersionHistory
-          :project-id="project.id"
-          :can-manage="canEdit && !isDirty"
-          @activated="reloadEditor"
-        />
-      </GTTabPanel>
+    <template v-else-if="part === 'versions'">
+      <GTAlert
+        v-if="isDirty && canEdit"
+        variant="info"
+        :heading="t('project.unsavedFirst')"
+        class="mb-4"
+      />
+      <VersionHistory
+        :project-id="project.id"
+        :can-manage="canEdit && !isDirty"
+        @activated="reloadEditor"
+      />
+    </template>
 
-      <GTTabPanel id="members">
-        <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
-      </GTTabPanel>
-    </GTTabs>
+    <template v-else>
+      <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
+    </template>
 
     <!-- Import: upload → report → save as draft, in a modal for the same reason
          as export — the report is the point, and it is read without leaving the
@@ -308,19 +356,13 @@
          unsaved changes have to be saved or discarded first. -->
     <GTModal :open="showImport" :title="t('dtcgImport.title')" @update:open="showImport = $event">
       <GTAlert v-if="isDirty" variant="info" :heading="t('project.unsavedFirst')" />
-      <DtcgImport
-        v-else-if="project"
-        :project-id="project.id"
-        :can-edit="canEdit"
-        @saved="reloadEditor"
-      />
+      <DtcgImport v-else :project-id="project.id" :can-edit="canEdit" @saved="reloadEditor" />
     </GTModal>
 
     <!-- The export report is the point of the action, so it opens where it can
          be read without leaving the project (KH-1005 E8). -->
     <GTModal :open="showExport" :title="t('dtcgExport.title')" @update:open="showExport = $event">
       <DtcgExport
-        v-if="project"
         hide-heading
         :project-id="project.id"
         :has-draft="Boolean(config?.draft)"

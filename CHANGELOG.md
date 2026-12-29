@@ -58,6 +58,13 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Changed
 
+- **New menu.** The side menu is now a bar at the top with Brands, Dashboard, People, Activity and
+  Settings. On a phone it is a bar at the bottom, so a section is one tap away. Switch team, account
+  and language are in the top bar.
+- **Each part of a brand has its own address:** Theme, Versions, API keys and People. You can
+  bookmark it, share it and use the back button. The old address of a brand still works.
+- Studio opens on the team you visited last.
+- Every page in Studio has its own title, and projects are called brands in the menu.
 - **New look, first part.** Studio is now ink on paper, in light and dark, so the only strong colour
   on a page is the customer's. Buttons have a raised edge, corners are the same everywhere, and each
   project on the dashboard shows its main colour as a scale of tones. All text in Studio has a

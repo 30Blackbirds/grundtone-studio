@@ -16,12 +16,6 @@ interface OrgListItem {
   slug: string
 }
 
-interface ProjectListItem {
-  id: string
-  slug: string
-  name: string
-}
-
 // Stable default factories. Defining these at module scope (instead of
 // inline `() => []` per useAsyncData call) means every consumer of
 // useOrgContext lands on the same identity-stable empty array while the
@@ -35,29 +29,17 @@ interface ProjectListItem {
 // concurrent requests. The cast restores the mutable element type to
 // satisfy useAsyncData's default-factory signature — treat as read-only.
 const EMPTY_ORG_LIST = Object.freeze<OrgListItem[]>([]) as OrgListItem[]
-const EMPTY_PROJECT_LIST = Object.freeze<ProjectListItem[]>([]) as ProjectListItem[]
 const noOrgList = () => EMPTY_ORG_LIST
-const noProjectList = () => EMPTY_PROJECT_LIST
 const noMember = () => null
 
 /**
- * Single source of truth for the user's organizations and the current org/project
- * context derived from the route. Used by layout chrome (org-switcher + sidebar).
+ * Single source of truth for the user's organizations and the current one: the
+ * one in the address, or the one last visited on pages without a team.
  */
 export const useOrgContext = () => {
   const route = useRoute()
   const session = useSession()
   const userId = computed(() => session.value.data?.user?.id)
-
-  const activeSlug = computed(() => {
-    const m = route.path.match(/^\/orgs\/([^/]+)/)
-    return m?.[1] ?? null
-  })
-
-  const activeProjectSlug = computed(() => {
-    const m = route.path.match(/^\/orgs\/[^/]+\/projects\/([^/]+)/)
-    return m?.[1] ?? null
-  })
 
   const { data: orgs, refresh: refreshOrgs } = useAsyncData<OrgListItem[]>(
     'org-context-orgs',
@@ -76,23 +58,23 @@ export const useOrgContext = () => {
     { default: noOrgList, server: false },
   )
 
+  // Set when a team's page is opened, so the menu follows at once. The session
+  // holds the same id for the next visit.
+  const lastOrgId = useState<string | null>('last-org-id', () => null)
+  function rememberOrg(id: string): boolean {
+    lastOrgId.value = id
+    return session.value.data?.session?.activeOrganizationId !== id
+  }
+
+  const activeSlug = computed(() => {
+    const inAddress = route.path.match(/^\/orgs\/([^/]+)/)?.[1]
+    if (inAddress) return inAddress
+    const id = lastOrgId.value ?? session.value.data?.session?.activeOrganizationId
+    return (orgs.value?.find((o) => o.id === id) ?? orgs.value?.[0])?.slug ?? null
+  })
+
   const activeOrg = computed(() =>
     activeSlug.value ? (orgs.value?.find((o) => o.slug === activeSlug.value) ?? null) : null,
-  )
-
-  const { data: projects, refresh: refreshProjects } = useAsyncData<ProjectListItem[]>(
-    () => `org-context-projects-${activeSlug.value ?? 'none'}`,
-    async () => {
-      if (!activeSlug.value) return []
-      // Bypass Nuxt's auto-typed $fetch — its route-shape inference recurses
-      // on our server route table and trips TS2321 (excessive stack depth).
-      const fetcher = $fetch as (url: string, opts?: unknown) => Promise<ProjectListItem[]>
-      return await fetcher('/api/projects', {
-        headers: useRequestHeaders(['cookie']),
-        query: { organizationSlug: activeSlug.value },
-      })
-    },
-    { default: noProjectList, watch: [activeSlug] },
   )
 
   const { data: activeMember, refresh: refreshActiveMember } = useAsyncData(
@@ -130,8 +112,6 @@ export const useOrgContext = () => {
     orgs,
     activeOrg,
     activeSlug,
-    activeProjectSlug,
-    projects,
     activeMember,
     role,
     isOwner,
@@ -142,7 +122,7 @@ export const useOrgContext = () => {
     canCreateProjects,
     canViewProjects,
     refreshOrgs,
-    refreshProjects,
+    rememberOrg,
     refreshActiveMember,
   }
 }

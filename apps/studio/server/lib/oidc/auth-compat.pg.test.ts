@@ -135,6 +135,42 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     expect(await status(compat.answerAuthPath(ev(m, 'GET', 'organization/list')))).toBe(401)
   })
 
+  it('remembers the team last visited, for its members only', async () => {
+    const owner = await user()
+    const mine = await newOrg(owner)
+    const theirs = await newOrg(await user())
+    const { readSessionConfig } = await import('../session-config')
+    const cfg = readSessionConfig()
+    const { token } = await sessions.createSession(
+      db,
+      { sessionMaxMs: 60_000 },
+      { userId: owner.id, idToken: null },
+    )
+    const cookies = { [cfg.cookie.name]: token }
+    const visit = (organizationId: unknown, extra: Partial<Fake> = {}) =>
+      status(
+        compat.answerAuthPath(
+          ev(owner, 'POST', 'organization/set-active', {
+            body: { organizationId },
+            cookies,
+            ...extra,
+          }),
+        ),
+      )
+    const remembered = async () =>
+      (await sessions.resolveSession(db, cfg, token))?.activeOrganizationId
+
+    expect(await visit(mine.id)).toBe('ok')
+    expect(await remembered()).toBe(mine.id)
+
+    expect(await visit(theirs.id)).toBe(404)
+    expect(await visit('not-an-id')).toBe(400)
+    expect(await visit(mine.id, { cookies: {} })).toBe(404)
+    const elsewhere = { origin: 'https://evil.example.com', host: 'studio.example.com' }
+    expect(await visit(mine.id, { headers: elsewhere })).toBe(403)
+    expect(await remembered()).toBe(mine.id)
+  })
+
   it('members read their org; an outsider gets 404 and an empty list', async () => {
     const owner = await user()
     const outsider = await user()
