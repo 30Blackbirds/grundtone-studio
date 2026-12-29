@@ -95,6 +95,20 @@
     }
   }
 
+  const cancelTarget = ref<PendingInvitation | null>(null)
+  const cancelling = ref(false)
+
+  async function confirmCancel() {
+    if (!cancelTarget.value) return
+    cancelling.value = true
+    try {
+      await cancelInvite(cancelTarget.value.id)
+      cancelTarget.value = null
+    } finally {
+      cancelling.value = false
+    }
+  }
+
   async function cancelInvite(invitationId: string) {
     await $fetch(`/api/projects/${props.projectId}/invitations/${invitationId}`, {
       method: 'DELETE',
@@ -122,21 +136,125 @@
     }
   }
 
-  function orgBadgeVariant(role: string): 'info' | 'warning' | 'neutral' {
-    if (role === 'owner') return 'info'
-    if (role === 'manager' || role === 'admin') return 'warning'
-    return 'neutral'
+  // Everyone who can reach the brand, in one list. The billing role gives no
+  // access to brands, so those people are not in it.
+  const accessRows = computed(() => [
+    ...data.value.orgMembers
+      .filter((m) => m.role !== 'billing')
+      .map((m) => ({
+        id: m.id,
+        name: m.name || m.email || t('projectMembers.unknown'),
+        email: m.email ?? '',
+        role: t(`members.roles.${m.role}`),
+        via: t('projectMembers.viaTeam'),
+        removable: false,
+      })),
+    ...data.value.direct.map((m) => ({
+      id: m.id,
+      name: m.name || m.email || t('projectMembers.unknown'),
+      email: m.email ?? '',
+      role: t(`projectMembers.roles.${m.role}`),
+      via: t('projectMembers.viaBrand'),
+      removable: true,
+    })),
+  ])
+
+  function expiryOf(expiresAt: unknown): string {
+    const n = daysUntil(expiresAt as string)
+    return n < 0 ? t('invite.expired') : t('invite.expiresIn', { n }, n)
   }
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <header class="flex justify-between items-center">
-      <h2 class="m-0">{{ t('projectMembers.title') }}</h2>
-      <GTButton v-if="canManage && !showInvite" @click="showInvite = true">
-        {{ t('projectMembers.invite') }}
-      </GTButton>
-    </header>
+  <div class="flex flex-col gap-8">
+    <section class="flex flex-col gap-4">
+      <header class="flex flex-wrap gap-3 justify-between items-center">
+        <h2 class="m-0">{{ t('projectMembers.title') }}</h2>
+        <GTButton v-if="canManage" @click="showInvite = true">
+          {{ t('projectMembers.invite') }}
+        </GTButton>
+      </header>
+      <p class="m-0">{{ t('projectMembers.intro') }}</p>
+
+      <GTTable
+        :caption="t('projectMembers.title')"
+        :columns="[
+          { key: 'name', label: t('members.colMember') },
+          { key: 'email', label: t('members.colEmail') },
+          { key: 'role', label: t('members.colRole') },
+          { key: 'via', label: t('projectMembers.colVia') },
+          ...(canManage
+            ? [{ key: 'actions', label: t('members.colActions'), labelHidden: true }]
+            : []),
+        ]"
+        :rows="accessRows"
+        responsive
+        stack-below="lg"
+      >
+        <template #cell-name="{ row }">
+          <span class="person">
+            <GTAvatar :name="String(row.name)" size="sm" decorative />
+            <span class="person__text">{{ row.name }}</span>
+          </span>
+        </template>
+        <template #cell-email="{ value }"
+          ><span class="person__text">{{ value || '–' }}</span></template
+        >
+        <template #cell-actions="{ row }">
+          <GTButton
+            v-if="row.removable"
+            variant="secondary"
+            size="sm"
+            @click="pendingRemoveId = String(row.id)"
+          >
+            {{ t('projectMembers.remove') }}<span class="visually-hidden">, {{ row.name }}</span>
+          </GTButton>
+        </template>
+      </GTTable>
+    </section>
+
+    <section v-if="data?.pending?.length" class="flex flex-col gap-4">
+      <h2 class="m-0">{{ t('projectMembers.pending') }}</h2>
+      <GTTable
+        :caption="t('projectMembers.pending')"
+        :columns="[
+          { key: 'email', label: t('members.colEmail') },
+          { key: 'role', label: t('members.colRole') },
+          { key: 'expiresAt', label: t('members.colExpires') },
+          ...(canManage
+            ? [{ key: 'actions', label: t('members.colActions'), labelHidden: true }]
+            : []),
+        ]"
+        :rows="data.pending as unknown as Record<string, unknown>[]"
+        responsive
+        stack-below="lg"
+      >
+        <template #cell-email="{ value }"
+          ><span class="person__text">{{ value }}</span></template
+        >
+        <template #cell-role="{ value }">{{ t(`projectMembers.roles.${value}`) }}</template>
+        <template #cell-expiresAt="{ value }">{{ expiryOf(value) }}</template>
+        <template #cell-actions="{ row }">
+          <span class="flex flex-wrap gap-2">
+            <GTButton
+              variant="secondary"
+              size="sm"
+              :loading="resendingId === row.id"
+              @click="resendInvite(row as unknown as PendingInvitation)"
+            >
+              {{ t('invite.resend') }}<span class="visually-hidden">, {{ row.email }}</span>
+            </GTButton>
+            <GTButton
+              variant="secondary"
+              size="sm"
+              @click="cancelTarget = row as unknown as PendingInvitation"
+            >
+              {{ t('members.cancelInvite') }}<span class="visually-hidden">, {{ row.email }}</span>
+            </GTButton>
+          </span>
+        </template>
+      </GTTable>
+    </section>
 
     <InviteMemberModal
       v-model:open="showInvite"
@@ -148,99 +266,26 @@
       @submit="sendInvite"
     />
 
-    <section>
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">
-        {{ t('projectMembers.direct') }}
-      </h3>
-      <ul v-if="data?.direct.length" class="list-reset grid gap-2">
-        <li
-          v-for="m in data.direct"
-          :key="m.id"
-          class="card-row flex justify-between items-center p-4 bg-surface-raised border rounded-lg"
-        >
-          <div class="flex flex-col gap-1">
-            <strong>{{ m.name ?? m.email }}</strong>
-            <span class="text-tertiary text-sm">{{ m.email }}</span>
-          </div>
-          <div class="flex items-center gap-3">
-            <GTBadge variant="info">{{ t(`projectMembers.roles.${m.role}`) }}</GTBadge>
-            <GTButton v-if="canManage" variant="outlined" size="sm" @click="pendingRemoveId = m.id">
-              {{ t('projectMembers.remove') }}
-            </GTButton>
-          </div>
-        </li>
-      </ul>
-      <p v-else class="text-tertiary">{{ t('projectMembers.directEmpty') }}</p>
-    </section>
+    <GTConfirmDialog
+      :open="cancelTarget !== null"
+      :title="t('members.confirmCancelTitle')"
+      :message="t('members.confirmCancelMessage', { email: cancelTarget?.email ?? '' })"
+      :confirm-label="t('members.cancelInvite')"
+      :cancel-label="t('members.keepInvite')"
+      :close-label="t('app.close')"
+      destructive
+      :loading="cancelling"
+      @confirm="confirmCancel"
+      @update:open="(v: boolean) => !v && (cancelTarget = null)"
+    />
 
-    <section>
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">
-        {{ t('projectMembers.inherited') }}
-      </h3>
-      <p class="text-tertiary text-sm">{{ t('projectMembers.inheritedHelp') }}</p>
-      <ul class="list-reset grid gap-2 mt-3">
-        <li
-          v-for="m in data?.orgMembers ?? []"
-          :key="m.id"
-          class="card-row flex justify-between items-center p-4 bg-surface border rounded-lg"
-        >
-          <div class="flex flex-col gap-1">
-            <strong>{{ m.name ?? m.email }}</strong>
-            <span class="text-tertiary text-sm">{{ m.email }}</span>
-          </div>
-          <GTBadge :variant="orgBadgeVariant(m.role)">
-            {{ t(`projectMembers.orgRoles.${m.role}`) }}
-          </GTBadge>
-        </li>
-      </ul>
-    </section>
-
-    <section v-if="(data?.pending?.length ?? 0) > 0">
-      <h3 class="text-sm uppercase text-tertiary tracking-wide mb-3">
-        {{ t('projectMembers.pending') }}
-      </h3>
-      <ul class="list-reset grid gap-2">
-        <li
-          v-for="inv in data!.pending"
-          :key="inv.id"
-          class="card-row flex justify-between items-center p-4 bg-surface-raised border rounded-lg"
-        >
-          <div class="flex flex-col gap-1">
-            <strong>{{ inv.email }}</strong>
-            <span class="text-tertiary text-sm">
-              {{ t(`projectMembers.roles.${inv.role}`) }}
-              ·
-              <span :class="{ 'text-warning': daysUntil(inv.expiresAt) < 2 }">
-                {{
-                  daysUntil(inv.expiresAt) < 0
-                    ? t('invite.expired')
-                    : t('invite.expiresIn', { n: daysUntil(inv.expiresAt) })
-                }}
-              </span>
-            </span>
-          </div>
-          <div v-if="canManage" class="flex gap-2">
-            <GTButton
-              variant="secondary"
-              size="sm"
-              :loading="resendingId === inv.id"
-              @click="resendInvite(inv)"
-            >
-              {{ t('invite.resend') }}
-            </GTButton>
-            <GTButton variant="outlined" size="sm" @click="cancelInvite(inv.id)">
-              {{ t('projectMembers.cancelInvite') }}
-            </GTButton>
-          </div>
-        </li>
-      </ul>
-    </section>
-
-    <ConfirmDialog
+    <GTConfirmDialog
       :open="pendingRemoveId !== null"
-      :title="t('projectMembers.remove')"
+      :title="t('projectMembers.removeTitle')"
       :message="t('projectMembers.confirmRemove')"
       :confirm-label="t('projectMembers.remove')"
+      :cancel-label="t('app.cancel')"
+      :close-label="t('app.close')"
       destructive
       :loading="removing"
       @confirm="confirmRemoveMember"

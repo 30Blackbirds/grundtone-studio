@@ -8,6 +8,13 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Versions, keys, activity, settings and people in the new look.** Versions can be compared two by
+  two, and each says who published it and what changed. A new key is shown once, already placed in
+  the code to copy, and closing it uncopied asks first. A domain that can never match is named
+  before the key is made. The activity can be filtered on every action, shows the IP address on each
+  row and says how long rows are kept. People with access to a brand are one list that says where
+  the access comes from. On a phone the tables become cards. With accounts that Studio keeps itself,
+  the team name is shown without a field, because it cannot be changed there yet.
 - **Colours with plain names in the theme editor.** The five most used colours come first, and all
   42 are under them. Each has a picker and a code that follow each other. Text that is not a colour
   is shown with an error and never reaches the draft. Contrast is written in words next to the

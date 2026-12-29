@@ -4,7 +4,6 @@ import {
   auditObject,
   changeSummary,
   dayLabel,
-  initials,
   machineActor,
   periodStart,
   timeOfDay,
@@ -38,7 +37,7 @@ describe('auditObject', () => {
   })
 })
 
-describe('actorLabel and initials', () => {
+describe('actorLabel', () => {
   it('prefers the name, then the email, then null (system)', () => {
     expect(actorLabel({ actorName: 'Allan Christensen', actorEmail: 'a@k.dk' })).toBe(
       'Allan Christensen',
@@ -46,22 +45,18 @@ describe('actorLabel and initials', () => {
     expect(actorLabel({ actorName: '', actorEmail: 'a@k.dk' })).toBe('a@k.dk')
     expect(actorLabel({ actorEmail: null })).toBeNull()
   })
-  it('derives initials from a name or an email', () => {
-    expect(initials('Allan Christensen')).toBe('AC')
-    expect(initials('redesign-screens@grundtone.local')).toBe('R')
-  })
 })
 
 describe('dayLabel', () => {
   const now = new Date(2026, 8, 17, 14, 0)
   it('says today and yesterday in the locale', () => {
-    expect(dayLabel('2026-09-17', now, 'en')).toBe('Today')
-    expect(dayLabel('2026-09-16', now, 'en')).toBe('Yesterday')
-    expect(dayLabel('2026-09-16', now, 'da')).toBe('I går')
+    expect(dayLabel('2026-09-17T10:00:00', now, 'en')).toBe('Today')
+    expect(dayLabel('2026-09-16T10:00:00', now, 'en')).toBe('Yesterday')
+    expect(dayLabel('2026-09-16T10:00:00', now, 'da')).toBe('I går')
   })
   it('uses a short date otherwise, with the year only when it differs', () => {
-    expect(dayLabel('2026-07-21', now, 'en')).toBe('Jul 21')
-    expect(dayLabel('2025-07-21', now, 'en')).toBe('Jul 21, 2025')
+    expect(dayLabel('2026-07-21T10:00:00', now, 'en')).toBe('Jul 21')
+    expect(dayLabel('2025-07-21T10:00:00', now, 'en')).toBe('Jul 21, 2025')
   })
 })
 

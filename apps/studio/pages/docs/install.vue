@@ -44,20 +44,20 @@
 
     <GTTabs :tabs="tabs.map((tab) => ({ id: tab.id, label: tab.label }))">
       <GTTabPanel v-for="tab in tabs" :id="tab.id" :key="tab.id">
-        <CodeSnippet :code="snippets[tab.id]" :language="tab.language" />
+        <CodeBlock :code="snippets[tab.id]" :language="tab.language" />
       </GTTabPanel>
     </GTTabs>
 
     <section class="flex flex-col gap-3">
       <h2 class="font-heading text-2xl mt-6 mb-1">{{ t('integrationGuide.sriHeading') }}</h2>
       <p>{{ t('integrationGuide.sriBody') }}</p>
-      <CodeSnippet :code="snippets.sri" language="html" />
+      <CodeBlock :code="snippets.sri" language="html" />
     </section>
 
     <section class="flex flex-col gap-3">
       <h2 class="font-heading text-2xl mt-6 mb-1">{{ t('integrationGuide.modeHeading') }}</h2>
       <p>{{ t('integrationGuide.modeBody') }}</p>
-      <CodeSnippet :code="snippets.mode" language="ts" />
+      <CodeBlock :code="snippets.mode" language="ts" />
     </section>
   </article>
 </template>

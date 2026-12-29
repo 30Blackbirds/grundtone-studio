@@ -41,7 +41,8 @@ vi.mock('h3', () => ({
   ) => event?.node?.req?.headers?.[name.toLowerCase()] ?? null,
 }))
 
-const { recordAuditEvent, AUDIT_ACTIONS } = await import('./audit')
+const { recordAuditEvent } = await import('./audit')
+const { AUDIT_ACTIONS } = await import('../../utils/audit-actions')
 
 const ORG_ID = 'org-1'
 const ACTOR = { sub: 'user-1', tenant: ORG_ID, email: 'allan@example.com' }

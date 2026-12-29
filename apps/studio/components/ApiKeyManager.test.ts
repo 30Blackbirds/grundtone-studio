@@ -1,422 +1,244 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { defineComponent, h, ref } from 'vue'
+import { Suspense, defineComponent, h, ref } from 'vue'
+import { uiStubs } from '../tests/helpers/ui-stubs'
 import ApiKeyManager from './ApiKeyManager.vue'
-// Real ConfirmDialog (not a stub): the revoke tests exercise the actual
-// open → confirm/cancel contract end-to-end against GTModal/GTButton stubs.
-import ConfirmDialog from './ConfirmDialog.vue'
 
-// Stubs for the Nuxt auto-imports the SFC reaches for. Safe to define after
-// the SFC import — <script setup> doesn't evaluate until mount() runs.
-// useAsyncData mirrors Nuxt's real shape: calls the fetcher once at setup
-// and exposes a reactive `data` ref + a refresh() that re-runs the fetcher.
-const fetchMock = vi.fn()
-vi.stubGlobal('$fetch', (...args: unknown[]) => fetchMock(...args))
-vi.stubGlobal(
-  'useAsyncData',
-  async (_key: unknown, fn: () => unknown, opts?: { default?: () => unknown }) => {
-    let value
-    try {
-      value = await fn()
-    } catch {
-      value = opts?.default ? opts.default() : null
-    }
-    const data = ref(value)
-    const refresh = async () => {
-      data.value = await fn()
-    }
-    return { data, refresh }
-  },
-)
+const request = vi.fn()
+vi.stubGlobal('$fetch', (...args: unknown[]) => request(...args))
+vi.stubGlobal('useAsyncData', async (_key: unknown, fn: () => Promise<unknown>) => {
+  const data = ref(await fn())
+  return { data, refresh: async () => void (data.value = await fn()) }
+})
 vi.stubGlobal('useRequestHeaders', () => ({}))
-// setup-vue.ts ships a default useI18n that ignores params. This component
-// renders interpolated strings (`apiKeys.rateLimitBadge`, `{n}`), so we
-// reach for the params-aware variant from the start.
-// It must also carry `locale` and `d`, because the real useI18n does: the
-// component reads `locale.value` to format the "Created" column (R7, KH-1023).
-// A stub narrower than the contract made the component throw in setup and
-// render nothing — six cells failed on `expected ''`, which reads like a
-// broken page rather than an incomplete stub.
 vi.stubGlobal('useI18n', () => ({
-  t: (key: string, params?: Record<string, unknown>) =>
-    params ? `${key}(${JSON.stringify(params)})` : key,
-  d: (date: Date) => date.toISOString(),
+  t: (key: string, params?: object) => (params ? `${key} ${JSON.stringify(params)}` : key),
   locale: ref('en'),
 }))
-
-const writeTextMock = vi.fn(() => Promise.resolve())
-vi.stubGlobal('navigator', { clipboard: { writeText: writeTextMock } })
-
-// Generic passthrough stub for grundtone components. Renders default slot
-// inside a div tagged with `data-test="<lower-name>"` plus any structured
-// props the assertions care about (variant / heading / loading).
-function gtStub(name: string) {
-  return defineComponent({
-    name,
-    inheritAttrs: false,
-    props: ['variant', 'heading', 'loading', 'size', 'modelValue', 'options'],
-    emits: ['update:modelValue', 'click', 'submit'],
-    setup(props, { slots, attrs, emit }) {
-      return () =>
-        h(
-          'div',
-          {
-            ...attrs,
-            'data-test': `gt-${name.replace(/^GT/, '').toLowerCase()}`,
-            'data-variant': props.variant,
-            'data-heading': props.heading,
-            'data-loading': props.loading ? 'true' : 'false',
-            onClick: () => emit('click'),
-          },
-          slots.default?.(),
-        )
-    },
-  })
-}
-
-const GTButton = defineComponent({
-  name: 'GTButton',
-  props: ['variant', 'size', 'loading', 'type'],
-  emits: ['click'],
-  setup(props, { slots, emit }) {
-    return () =>
-      h(
-        'button',
-        {
-          'data-test': 'gt-button',
-          'data-variant': props.variant,
-          'data-loading': props.loading ? 'true' : 'false',
-          type: props.type ?? 'button',
-          onClick: () => emit('click'),
-        },
-        slots.default?.(),
-      )
-  },
-})
 
 const InstallSnippet = defineComponent({
   name: 'InstallSnippet',
   props: ['apiKey'],
-  setup(props) {
-    return () => h('div', { 'data-test': 'install-snippet', 'data-api-key': props.apiKey ?? '' })
-  },
+  template: `<div data-snippet>{{ apiKey }}</div>`,
 })
 
-const GTModal = defineComponent({
-  name: 'GTModal',
-  props: ['open', 'title', 'persistent'],
-  emits: ['update:open', 'close'],
-  setup(props, { slots }) {
-    return () =>
-      props.open
-        ? h('div', { 'data-test': 'gt-modal', 'data-title': props.title }, [
-            slots.default?.(),
-            slots.footer?.(),
-          ])
-        : null
-  },
+const key = (over: object = {}) => ({
+  id: 'k1',
+  keyPrefix: 'pk_live_abc',
+  keyType: 'publishable',
+  environment: 'live',
+  allowedOrigins: ['acme.com'],
+  rateLimit: 1000,
+  lastUsedAt: null,
+  revokedAt: null,
+  createdAt: '2026-05-19T08:00:00Z',
+  ...over,
 })
 
-const global = {
-  components: {
-    GTButton,
-    GTModal,
-    ConfirmDialog,
-    GTAlert: gtStub('GTAlert'),
-    GTBadge: gtStub('GTBadge'),
-    GTSelect: gtStub('GTSelect'),
-    GTTextarea: gtStub('GTTextarea'),
-    GTInput: gtStub('GTInput'),
-    GTIcon: gtStub('GTIcon'),
-    GTTooltip: gtStub('GTTooltip'),
-    GTDetails: gtStub('GTDetails'),
-    GTTable: defineComponent({
-      name: 'GTTable',
-      props: ['columns', 'rows', 'caption', 'responsive'],
-      setup(props, { slots }) {
-        return () =>
-          h(
-            'table',
-            { 'data-test': 'gt-table' },
-            (props.rows as Record<string, unknown>[]).map((row) =>
-              h(
-                'tr',
-                (props.columns as { key: string }[]).map((c) =>
-                  h(
-                    'td',
-                    slots[`cell-${c.key}`]?.({ row, value: row[c.key] }) ??
-                      String(row[c.key] ?? ''),
-                  ),
-                ),
-              ),
-            ),
-          )
-      },
-    }),
-    InstallSnippet,
-  },
-  mocks: {
-    $t: (k: string, params?: Record<string, unknown>) =>
-      params ? `${k}(${JSON.stringify(params)})` : k,
-  },
-}
+let keys: unknown[]
+let onWrite: () => unknown
+const writes = () => request.mock.calls.filter(([, o]) => o?.method)
 
-const PROJECT_ID = 'project-1'
-
-function k(overrides: Partial<Record<string, unknown>> = {}): unknown {
-  return {
-    id: 'k1',
-    keyPrefix: 'pk_live_abc',
-    keyType: 'publishable',
-    environment: 'live',
-    allowedOrigins: ['acme.com'],
-    rateLimit: 1000,
-    lastUsedAt: null,
-    revokedAt: null,
-    createdAt: '2026-05-19T08:00:00Z',
-    ...overrides,
+async function open(canManage = true) {
+  const w = mount(
+    {
+      render: () =>
+        h(Suspense, null, {
+          default: () => h(ApiKeyManager, { projectId: 'p1', canManage }),
+        }),
+    },
+    { global: { components: { ...uiStubs, InstallSnippet } } },
+  )
+  await flushPromises()
+  const press = async (label: string) => {
+    await w
+      .findAll('button')
+      .find((b) => b.text().startsWith(label))!
+      .trigger('click')
+    await flushPromises()
   }
+  const set = async (name: string, value: string, at = 0) => {
+    w.findAllComponents({ name })[at]!.vm.$emit('update:modelValue', value)
+    await flushPromises()
+  }
+  const submit = async () => {
+    await w.find('form').trigger('submit')
+    await flushPromises()
+  }
+  return { w, press, set, submit }
 }
-
-// Top-level await in <script setup> → async component → must be wrapped in
-// <Suspense> for mount() to render anything.
-const Wrapper = defineComponent({
-  components: { ApiKeyManager },
-  props: {
-    projectId: { type: String, required: true },
-    canManage: { type: Boolean, default: false },
-  },
-  template: `
-    <Suspense>
-      <ApiKeyManager :project-id="projectId" :can-manage="canManage" />
-    </Suspense>`,
-})
 
 beforeEach(() => {
-  fetchMock.mockReset()
-  writeTextMock.mockReset()
+  keys = [key()]
+  onWrite = () => ({ plaintext: 'pk_live_abc_full', keyPrefix: 'pk_live_abc' })
+  request.mockReset()
+  request.mockImplementation(async (_url: string, opts?: { method?: string }) =>
+    opts?.method ? onWrite() : keys,
+  )
 })
 
-describe('ApiKeyManager', () => {
-  it('renders empty state when no keys exist', async () => {
-    fetchMock.mockResolvedValueOnce([])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-    expect(w.text()).toContain('apiKeys.empty')
+describe('the list', () => {
+  it('shows what the key is for, where it works, when it was made and used', async () => {
+    const { w } = await open()
+    const row = w.find('table tr').text()
+    for (const text of [
+      'pk_live_abc…',
+      'apiKeys.kindApp',
+      'apiKeys.envLive',
+      'acme.com',
+      '"n":1000',
+      'apiKeys.neverUsed',
+      'May 19, 2026',
+    ]) {
+      expect(row).toContain(text)
+    }
   })
 
-  it('renders an active key with prefix, env, origins and rate-limit badge', async () => {
-    fetchMock.mockResolvedValueOnce([
-      k({ id: 'a', keyPrefix: 'pk_live_abc', allowedOrigins: ['acme.com'], rateLimit: 500 }),
-    ])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-    const t = w.text()
-    expect(t).toContain('pk_live_abc')
-    expect(t).toContain('acme.com')
-    // rate-limit badge string is templated through t() — assertion shape comes
-    // from the $t mock that JSON-serialises the params object.
-    expect(t).toContain('apiKeys.rateLimitBadge')
-    expect(t).toContain('"n":500')
+  it('says it when a key works on every site, and that a server key is not for browsers', async () => {
+    keys = [key({ allowedOrigins: [] }), key({ id: 'k2', keyType: 'secret' })]
+    const { w } = await open()
+    const rows = w.findAll('table tr').map((r) => r.text())
+    expect(rows[0]).toContain('apiKeys.anyOrigin')
+    expect(rows[1]).toContain('apiKeys.domainsServer')
+    expect(rows[1]).not.toContain('apiKeys.rateLimitBadge')
   })
 
-  it('shows the revoked section only when revoked keys exist', async () => {
-    fetchMock.mockResolvedValueOnce([
-      k({ id: 'a' }),
-      k({ id: 'b', revokedAt: '2026-05-21T10:00:00Z', keyPrefix: 'pk_live_dead' }),
-    ])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-    expect(w.text()).toContain('apiKeys.revoked')
-    expect(w.text()).toContain('pk_live_dead')
+  it('has stopped keys in a list of their own, with the day', async () => {
+    keys = [key(), key({ id: 'k2', keyPrefix: 'pk_live_old', revokedAt: '2026-05-21T10:00:00Z' })]
+    const { w } = await open()
+    expect(w.find('table').text()).not.toContain('pk_live_old')
+    expect(w.find('ul.brand-lines').text()).toMatch(/pk_live_old.*May 21, 2026/)
   })
 
-  it('hides the create button and revoke buttons when canManage is false', async () => {
-    fetchMock.mockResolvedValueOnce([k({ id: 'a' })])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: false }, global })
-    await flushPromises()
-    // Only the always-available copy-project-id button renders; the create and
-    // revoke buttons are both canManage-gated.
-    const buttons = w.findAll('[data-test="gt-button"]')
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0].text()).toContain('apiKeys.copyId')
-  })
-
-  it('creates a key: POSTs body, surfaces plaintext, then refreshes the list', async () => {
-    fetchMock
-      .mockResolvedValueOnce([]) // initial list
-      .mockResolvedValueOnce({ plaintext: 'pk_live_full_secret', keyPrefix: 'pk_live_full' })
-      .mockResolvedValueOnce([k({ id: 'a', keyPrefix: 'pk_live_full' })])
-
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-
-    // Reveal the form. First gt-button is the create-toggle (canManage gates
-    // it, no other buttons render in the empty state).
-    await w.find('[data-test="gt-button"]').trigger('click')
-    await flushPromises()
-
-    // happy-dom doesn't fire <form>.submit when a type="submit" button is
-    // clicked, so we dispatch the submit event on the form directly. The
-    // template uses @submit.prevent="createKey", so this exercises the same
-    // code path as a real user submit.
-    await w.find('form').trigger('submit.prevent')
-    await flushPromises()
-
-    const postCall = fetchMock.mock.calls.find(
-      ([url, opts]) =>
-        typeof url === 'string' &&
-        url.endsWith('/api-keys') &&
-        (opts as { method?: string })?.method === 'POST',
-    )
-    expect(postCall).toBeDefined()
-    const body = (
-      postCall![1] as { body: { environment: string; rateLimit: number; keyType: string } }
-    ).body
-    expect(body.environment).toBe('live')
-    expect(body.rateLimit).toBe(1000)
-    // Defaults to a publishable key when the type toggle is untouched.
-    expect(body.keyType).toBe('publishable')
-
-    // Plaintext-shown-once alert should now be on screen.
-    expect(w.text()).toContain('pk_live_full_secret')
-    expect(w.text()).toContain('apiKeys.shownOnce')
-  })
-
-  it('copies the project id to the clipboard', async () => {
-    fetchMock.mockResolvedValueOnce([])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: false }, global })
-    await flushPromises()
-
-    const copyBtn = w
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.text().includes('apiKeys.copyId'))
-    expect(copyBtn).toBeDefined()
-    await copyBtn!.trigger('click')
-    await flushPromises()
-
-    expect(writeTextMock).toHaveBeenCalledWith(PROJECT_ID)
-  })
-
-  it('badges secret keys and keeps them out of the CDN install snippet', async () => {
-    fetchMock.mockResolvedValueOnce([
-      k({ id: 's', keyPrefix: 'sk_live_secret', keyType: 'secret' }),
-    ])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-
-    // Secret key is flagged in the list…
-    expect(w.text()).toContain('apiKeys.secretBadge')
-    // …and never feeds the publishable-only install snippet.
-    expect(w.find('[data-test="install-snippet"]').attributes('data-api-key')).toBe('')
-  })
-
-  it('revoke: opens the confirm dialog, DELETEs on confirm, refreshes', async () => {
-    fetchMock
-      .mockResolvedValueOnce([k({ id: 'a', keyPrefix: 'pk_live_x' })])
-      .mockResolvedValueOnce(undefined) // DELETE response
-      .mockResolvedValueOnce([k({ id: 'a', keyPrefix: 'pk_live_x', revokedAt: 'now' })])
-
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-
-    // Locate the revoke button by its label — the copy-project-id button shares
-    // the outlined variant, so variant alone is no longer unambiguous.
-    const revokeBtn = w
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.text().includes('apiKeys.revoke'))
-    expect(revokeBtn).toBeDefined()
-    await revokeBtn!.trigger('click')
-    await flushPromises()
-
-    // Dialog is open — no DELETE yet.
-    const modal = w.find('[data-test="gt-modal"]')
-    expect(modal.exists()).toBe(true)
-    expect(
-      fetchMock.mock.calls.filter(([, o]) => (o as { method?: string })?.method === 'DELETE'),
-    ).toHaveLength(0)
-
-    // Confirm (the destructive/negative button inside the dialog footer).
-    const confirmBtn = modal
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.attributes('data-variant') === 'negative')
-    expect(confirmBtn).toBeDefined()
-    await confirmBtn!.trigger('click')
-    await flushPromises()
-
-    const deleteCall = fetchMock.mock.calls.find(
-      ([url, opts]) =>
-        typeof url === 'string' &&
-        url.includes('/api-keys/a') &&
-        (opts as { method?: string })?.method === 'DELETE',
-    )
-    expect(deleteCall).toBeDefined()
-    // Dialog closed after success.
-    expect(w.find('[data-test="gt-modal"]').exists()).toBe(false)
-  })
-
-  it('revoke: cancelling the dialog aborts without a DELETE', async () => {
-    fetchMock.mockResolvedValueOnce([k({ id: 'a' })])
-
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-
-    const revokeBtn = w
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.text().includes('apiKeys.revoke'))
-    await revokeBtn!.trigger('click')
-    await flushPromises()
-
-    const modal = w.find('[data-test="gt-modal"]')
-    expect(modal.exists()).toBe(true)
-    const cancelBtn = modal
-      .findAll('[data-test="gt-button"]')
-      .find((b) => b.attributes('data-variant') === 'outlined')
-    await cancelBtn!.trigger('click')
-    await flushPromises()
-
-    expect(w.find('[data-test="gt-modal"]').exists()).toBe(false)
-    const deleteCalls = fetchMock.mock.calls.filter(
-      ([, opts]) => (opts as { method?: string })?.method === 'DELETE',
-    )
-    expect(deleteCalls).toHaveLength(0)
+  it('has nothing to press for people who may not handle keys', async () => {
+    const { w } = await open(false)
+    expect(w.findAll('button')).toHaveLength(0)
   })
 })
 
-describe('the R7 key table (KH-1023)', () => {
-  // The existing cells pass on the CARD rendering alone, because the cards and
-  // the table carry the same text — so without this, the table could render
-  // nothing and every cell above would stay green.
-  it('renders each active key as a table row with prefix, env and created date', async () => {
-    fetchMock.mockResolvedValueOnce([
-      k(),
-      k({ id: 'k2', keyPrefix: 'pk_test_xyz', environment: 'test' }),
+describe('making a key', () => {
+  it('sends what was chosen, and shows the whole key once, also in the code', async () => {
+    const { w, press, submit } = await open()
+    await press('apiKeys.create')
+    await submit()
+    expect(writes()).toEqual([
+      [
+        '/api/projects/p1/api-keys',
+        {
+          method: 'POST',
+          body: {
+            environment: 'live',
+            keyType: 'publishable',
+            allowedOrigins: [],
+            rateLimit: 1000,
+          },
+        },
+      ],
     ])
-    const w = mount(Wrapper, { props: { projectId: PROJECT_ID, canManage: true }, global })
-    await flushPromises()
-
-    const table = w.find('[data-test="gt-table"]')
-    expect(table.exists(), 'the table is not rendered at all').toBe(true)
-    const rows = table.findAll('tr')
-    expect(rows).toHaveLength(2)
-    expect(rows[0]!.text()).toContain('pk_live_abc')
-    expect(rows[0]!.text()).toContain('apiKeys.envLive')
-    expect(rows[1]!.text()).toContain('pk_test_xyz')
-    expect(rows[1]!.text()).toContain('apiKeys.envTest')
-    // "Created" is a date with no clock (dayOnly), in the active locale.
-    expect(rows[0]!.text()).toContain('May 19, 2026')
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+    expect(w.find('[data-gt="GTCopyBox"]').text()).toContain('pk_live_abc_full')
+    expect(w.findAll('[data-snippet]').map((s) => s.text())).toEqual(['pk_live_abc_full'])
   })
 
-  it('has no name column — api_keys has no name field yet', () => {
-    // Pins the deliberate omission, so the column is added on purpose when
-    // the schema change lands (routed via [sikkerhed]), not by accident.
-    // cwd, not import.meta.url: this file runs under happy-dom, where
-    // import.meta.url is not a file: URL and `new URL(...)` throws.
-    const src = readFileSync(resolve(process.cwd(), 'components/ApiKeyManager.vue'), 'utf8')
-    expect(src).not.toMatch(/key:\s*'name'/)
+  it('names a domain that can never match, and does not make the key', async () => {
+    const { w, press, set, submit } = await open()
+    await press('apiKeys.create')
+    await set('GTTextarea', 'acme.com\nacme.com/shop')
+    expect(w.find('em').text()).toBe('')
+    await submit()
+    expect(w.text()).toContain('apiKeys.domainWrong {"domain":"acme.com/shop"}')
+    expect(writes()).toHaveLength(0)
+    await set('GTTextarea', 'https://acme.com/')
+    await submit()
+    expect(writes()[0]![1].body.allowedOrigins).toEqual(['acme.com'])
+  })
+
+  it('refuses more than 20 domains', async () => {
+    const { w, press, set, submit } = await open()
+    await press('apiKeys.create')
+    await set('GTTextarea', Array.from({ length: 21 }, (_, i) => `a${i}.dk`).join('\n'))
+    await submit()
+    expect(w.text()).toContain('apiKeys.domainsTooMany')
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('a server key has no domains and is never put in code for an app', async () => {
+    onWrite = () => ({ plaintext: 'sk_live_full' })
+    const { w, press, set, submit } = await open()
+    await press('apiKeys.create')
+    await set('GTTextarea', 'not a domain/')
+    await set('GTRadioGroup', 'secret')
+    await submit()
+    expect(writes()[0]![1].body).toMatchObject({ keyType: 'secret', allowedOrigins: [] })
+    expect(w.text()).toContain('sk_live_full')
+    expect(w.findAll('[data-snippet]').map((s) => s.text())).toEqual([''])
+  })
+
+  it('says it when the key could not be made, and keeps the form', async () => {
+    onWrite = () => {
+      throw new Error('down')
+    }
+    const { w, press, submit } = await open()
+    await press('apiKeys.create')
+    await submit()
+    expect(w.find('[role="dialog"]').text()).toContain('apiKeys.createFailed')
+  })
+
+  it('asks once before a key that was not copied is gone', async () => {
+    const { w, press, submit } = await open()
+    await press('apiKeys.create')
+    await submit()
+    await press('apiKeys.dismiss')
+    expect(w.text()).toContain('pk_live_abc_full')
+    await press('apiKeys.keepOpen')
+    expect(w.text()).toContain('pk_live_abc_full')
+    await press('apiKeys.dismiss')
+    await w.find('[data-confirm]').trigger('click')
+    expect(w.text()).not.toContain('pk_live_abc_full')
+  })
+
+  it('does not ask when it was copied', async () => {
+    const { w, press, submit } = await open()
+    await press('apiKeys.create')
+    await submit()
+    w.findComponent({ name: 'GTCopyBox' }).vm.$emit('copied')
+    await press('apiKeys.dismiss')
+    expect(w.text()).not.toContain('pk_live_abc_full')
+  })
+})
+
+it('never puts the start of a stored key in the code, which would look ready and fail', async () => {
+  const { w } = await open()
+  expect(w.find('[data-snippet]').text()).toBe('')
+})
+
+describe('stopping a key', () => {
+  it('names the key and its last use, and stops it only on yes', async () => {
+    const { w, press } = await open()
+    await press('apiKeys.revoke')
+    const dialog = w.find('[role="alertdialog"]').text()
+    expect(dialog).toContain('pk_live_abc')
+    expect(dialog).toContain('apiKeys.neverUsed')
+    await w.find('[data-cancel]').trigger('click')
+    expect(writes()).toHaveLength(0)
+
+    await press('apiKeys.revoke')
+    await w.find('[data-confirm]').trigger('click')
+    await flushPromises()
+    expect(writes()).toEqual([['/api/projects/p1/api-keys/k1', { method: 'DELETE' }]])
+    expect(w.find('[role="alertdialog"]').exists()).toBe(false)
+  })
+
+  it('stays open and says so when it fails', async () => {
+    onWrite = () => {
+      throw new Error('down')
+    }
+    const { w, press } = await open()
+    await press('apiKeys.revoke')
+    await w.find('[data-confirm]').trigger('click')
+    await flushPromises()
+    expect(w.find('[role="alertdialog"]').text()).toContain('apiKeys.revokeFailed')
   })
 })

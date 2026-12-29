@@ -48,18 +48,10 @@ export function actorLabel(row: Pick<AuditViewRow, 'actorEmail' | 'actorName'>):
   return row.actorName || row.actorEmail || null
 }
 
-/** Up to two initials from a name, or the first letter of an email's local part. */
-export function initials(label: string): string {
-  const local = label.includes('@') ? (label.split('@')[0] ?? '') : label
-  const parts = local.split(/[\s._-]+/).filter(Boolean)
-  const letters = label.includes('@') ? parts.slice(0, 1) : parts.slice(0, 2)
-  return letters.map((p) => p[0]!.toUpperCase()).join('')
-}
-
-/** Day row label: "Today" / "Yesterday" in the viewer's locale, else a short date. */
-export function dayLabel(day: string, now: Date, locale: string): string {
-  const [y, m, d] = day.split('-').map(Number)
-  const date = new Date(y!, m! - 1, d!)
+/** The day of a row: "Today" / "Yesterday" in the viewer's locale, else a short date. */
+export function dayLabel(iso: string, now: Date, locale: string): string {
+  const at = new Date(iso)
+  const date = new Date(at.getFullYear(), at.getMonth(), at.getDate())
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const diffDays = Math.round((date.getTime() - today.getTime()) / 86_400_000)
   if (diffDays === 0 || diffDays === -1) {

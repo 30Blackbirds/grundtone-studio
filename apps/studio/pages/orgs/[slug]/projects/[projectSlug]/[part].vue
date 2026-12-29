@@ -193,11 +193,11 @@
   <section v-if="!project || !isBrandPart(part)" class="p-6">
     <h1 class="visually-hidden">{{ t(loadFailed ? 'nav.brands' : 'project.notFound') }}</h1>
     <GTAlert v-if="loadFailed" variant="error" :heading="t('project.loadFailed')" />
-    <EmptyState v-else icon="folder" :title="t('project.notFound')">
+    <GTEmptyState v-else :title="t('project.notFound')">
       <GTButton variant="secondary" size="sm" @click="navigateTo(`/orgs/${slug}`)">
         {{ t('project.all') }}
       </GTButton>
-    </EmptyState>
+    </GTEmptyState>
   </section>
 
   <div v-else>
@@ -230,7 +230,10 @@
     </header>
 
     <section class="p-6">
-      <div class="flex flex-wrap gap-3 mb-6">
+      <div
+        v-if="part === 'theme' || isDirty || (canEdit && hasDraft)"
+        class="flex flex-wrap gap-3 mb-6"
+      >
         <p v-if="part === 'theme'" class="m-0 self-center text-secondary" role="status">
           {{ draftState }}
         </p>
@@ -259,17 +262,15 @@
         >
           {{ t('project.publish') }}
         </GTButton>
-        <!-- 🔴 AN ACTION, NOT A TAB (KH-1005 E8, verbatim: "en 'Eksportér
-             (DTCG)'-HANDLING på projektsiden, der viser eksport-rapporten, når
-             noget blev udeladt"). Export is available to every role
-             that can see the project and on every plan, so it does not sit
-             behind `canEdit`: the tokens are the customer's. -->
-        <GTButton variant="secondary" @click="showExport = true">
-          {{ t('dtcgExport.action') }}
-        </GTButton>
-        <GTButton v-if="canEdit" variant="secondary" @click="showImport = true">
-          {{ t('dtcgImport.action') }}
-        </GTButton>
+        <!-- Export is open to everyone who can see the brand: the tokens are theirs. -->
+        <template v-if="part === 'theme'">
+          <GTButton variant="secondary" @click="showExport = true">
+            {{ t('dtcgExport.action') }}
+          </GTButton>
+          <GTButton v-if="canEdit" variant="secondary" @click="showImport = true">
+            {{ t('dtcgImport.action') }}
+          </GTButton>
+        </template>
       </div>
 
       <GTAlert v-if="error" variant="error" :heading="error" class="mb-4" />

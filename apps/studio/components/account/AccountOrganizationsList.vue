@@ -100,13 +100,15 @@
       </li>
     </ul>
 
-    <ConfirmDialog
+    <GTConfirmDialog
       :open="pendingLeave !== null"
       :title="t('account.organizations.leave')"
       :message="
         pendingLeave ? t('account.organizations.leaveConfirm', { org: pendingLeave.name }) : ''
       "
       :confirm-label="t('account.organizations.leave')"
+      :cancel-label="t('app.cancel')"
+      :close-label="t('app.close')"
       destructive
       :loading="leaving !== null"
       @confirm="confirmLeaveOrg"

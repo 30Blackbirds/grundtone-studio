@@ -1,7 +1,8 @@
 import { and, eq, gte, inArray } from 'drizzle-orm'
 import type { Db } from '../db'
 import { auditLog, orgMember } from '../db/schema'
-import { auditRow, type AuditAction } from './audit'
+import type { AuditAction } from '../../utils/audit-actions'
+import { auditRow } from './audit'
 import { onlyAdds, withOrgLockOn } from './org-membership'
 import { ORG_ROLES, type OrgRole } from './project-access'
 

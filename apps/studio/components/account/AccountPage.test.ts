@@ -39,7 +39,7 @@ const global = {
       emits: ['update:modelValue'],
       template: `<input @input="$emit('update:modelValue', $event.target.value)" />`,
     }),
-    ConfirmDialog: defineComponent({
+    GTConfirmDialog: defineComponent({
       props: ['open'],
       emits: ['confirm'],
       template: `<a v-if="open" @click="$emit('confirm')">confirm</a>`,
