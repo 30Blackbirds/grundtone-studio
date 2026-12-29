@@ -10,7 +10,6 @@
   const props = defineProps<{
     slotKey: 'heading' | 'body'
     projectId: string
-    canEdit: boolean
     /** Resterende fil-budget UDOVER dette slots egne filer (Allan-loft: 4 i alt). */
     remainingBudget: number
   }>()
@@ -197,11 +196,21 @@
   <GTCard :title="t(`brandAssets.slot.${slotKey}.title`)">
     <p class="text-tertiary text-sm mt-0 mb-4">{{ t(`brandAssets.slot.${slotKey}.role`) }}</p>
 
-    <div class="brand-font-mode" role="tablist">
-      <button type="button" :class="{ on: mode === 'curated' }" @click="switchMode('curated')">
+    <div class="brand-font-mode" role="group" :aria-label="t('brandAssets.modeLabel')">
+      <button
+        type="button"
+        :class="{ on: mode === 'curated' }"
+        :aria-pressed="mode === 'curated'"
+        @click="switchMode('curated')"
+      >
         {{ t('brandAssets.modeCurated') }}
       </button>
-      <button type="button" :class="{ on: mode === 'custom' }" @click="switchMode('custom')">
+      <button
+        type="button"
+        :class="{ on: mode === 'custom' }"
+        :aria-pressed="mode === 'custom'"
+        @click="switchMode('custom')"
+      >
         {{ t('brandAssets.modeCustom') }}
       </button>
     </div>
@@ -211,7 +220,6 @@
         v-model="curatedFamily"
         :label="t('brandAssets.familyLabel')"
         :options="Object.keys(CURATED_WEIGHTS).map((f) => ({ value: f, label: f }))"
-        :disabled="!canEdit"
       />
       <div class="mt-4">
         <p class="text-sm font-medium mb-2 mt-0">
@@ -228,7 +236,7 @@
             <input
               type="checkbox"
               :checked="curatedWeights.includes(w)"
-              :disabled="!canEdit || (!curatedWeights.includes(w) && budgetFull)"
+              :disabled="!curatedWeights.includes(w) && budgetFull"
               @change="toggleWeight(w)"
             />
             {{ WEIGHT_LABELS[w] }}
@@ -241,12 +249,7 @@
     </template>
 
     <template v-else>
-      <GTInput
-        v-model="customFamily"
-        :label="t('brandAssets.customFamilyLabel')"
-        :disabled="!canEdit"
-        class="mb-3"
-      />
+      <GTInput v-model="customFamily" :label="t('brandAssets.customFamilyLabel')" class="mb-3" />
       <!-- [jura]-låst form (§5a, 69ec051): selve ERKLÆRINGEN står alene i
            labelen — hjælpetekst og link ligger UDENFOR, fordi en lang
            afkrydsningstekst ikke bliver læst og dermed svækker erklæringen.
@@ -255,12 +258,7 @@
            eller forkortes: første led alene er præcis hvad en desktop-licens
            giver, så det er ANDET led der bærer hele erklæringen. -->
       <div class="brand-license mb-1">
-        <input
-          :id="`font-license-${slotKey}`"
-          v-model="licenseAccepted"
-          type="checkbox"
-          :disabled="!canEdit"
-        />
+        <input :id="`font-license-${slotKey}`" v-model="licenseAccepted" type="checkbox" />
         <label :for="`font-license-${slotKey}`" class="text-sm">
           {{ t('brandAssets.license') }}
         </label>
@@ -276,11 +274,10 @@
           :options="
             Object.keys(WEIGHT_LABELS).map((w) => ({ value: w, label: WEIGHT_LABELS[Number(w)] }))
           "
-          :disabled="!canEdit || !licenseAccepted"
+          :disabled="!licenseAccepted"
           class="mb-2"
         />
         <button
-          v-if="canEdit"
           type="button"
           class="brand-dropzone"
           :disabled="uploading || !licenseAccepted"
@@ -318,7 +315,7 @@
           <span
             >{{ WEIGHT_LABELS[Number(w)] }} · <code>{{ file }}</code></span
           >
-          <GTButton v-if="canEdit" variant="outlined" size="sm" @click="removeWeight(String(w))">
+          <GTButton variant="outlined" size="sm" @click="removeWeight(String(w))">
             {{ t('brandAssets.remove') }}
           </GTButton>
         </li>
@@ -333,7 +330,6 @@
           v-model="fallback1"
           :label="t('brandAssets.fallback1')"
           :options="FALLBACK_KEYS.map((k) => ({ value: k, label: t(`brandAssets.stacks.${k}`) }))"
-          :disabled="!canEdit"
         />
         <GTSelect
           v-model="fallback2"
@@ -345,10 +341,11 @@
               label: t(`brandAssets.stacks.${k}`),
             })),
           ]"
-          :disabled="!canEdit"
         />
       </div>
-      <div v-if="chain" class="brand-fallback__chain"><b>font-family:</b> {{ chain }};</div>
+      <div v-if="chain" class="brand-fallback__chain" tabindex="0">
+        <b>font-family:</b> {{ chain }};
+      </div>
     </div>
   </GTCard>
 </template>

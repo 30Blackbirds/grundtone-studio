@@ -321,7 +321,13 @@
     "notFound": "Brand not found",
     "loadFailed": "The brand could not be loaded. Reload the page and try again.",
     "keysAdminOnly": "Only admins of the brand can see and create API keys",
-    "keysAdminOnlyBody": "Ask an owner or manager of the organization for a key, or to become an admin."
+    "keysAdminOnlyBody": "Ask an owner or manager of the organization for a key, or to become an admin.",
+    "state": {
+      "unsaved": "Unsaved changes",
+      "draft": "Draft saved",
+      "live": "Same as live",
+      "new": "No draft yet"
+    }
   },
   "projectMembers": {
     "title": "Members",
@@ -508,28 +514,24 @@
     "title": "Import (DTCG)"
   },
   "tokens": {
-    "colors": "Colors",
-    "typography": "Typography",
-    "radius": "Border radius",
+    "radius": "Corners",
     "spacing": "Spacing",
-    "spacingHint": "Base spacing scale used by gap, padding, and margin utilities. CSS length values (rem, px, em).",
-    "contrast": "Contrast (WCAG 2.1)",
-    "contrastHint": "Pairs below check against WCAG 2.1 — AAA for comfortable reading, AA for the legal minimum.",
+    "spacingHint": "The space in and between elements. Write a length, such as 16px or 1rem.",
     "color": {
-      "primary": "Primary",
-      "primaryLight": "Primary — light",
-      "primaryDark": "Primary — dark",
-      "onPrimary": "Text on primary",
-      "secondary": "Secondary",
+      "primary": "Buttons and links",
+      "primaryLight": "Buttons and links, lighter",
+      "primaryDark": "Buttons and links, darker",
+      "onPrimary": "Text on buttons",
+      "secondary": "Second colour",
       "success": "Success",
       "warning": "Warning",
       "error": "Error",
       "info": "Info",
-      "background": "Background",
+      "background": "Page background",
       "surface": "Surface",
       "text": "Text",
-      "secondaryLight": "Secondary, light",
-      "secondaryDark": "Secondary, dark",
+      "secondaryLight": "Second colour, lighter",
+      "secondaryDark": "Second colour, darker",
       "successLight": "Success, light",
       "successDark": "Success, dark",
       "warningLight": "Warning, light",
@@ -541,13 +543,13 @@
       "backgroundAlt": "Background, alternate",
       "surfaceAlt": "Surface, alternate",
       "surfaceRaised": "Surface, raised",
-      "surfaceOverlay": "Surface, overlay",
-      "modalBackdrop": "Modal backdrop",
-      "textSecondary": "Text, secondary",
-      "textTertiary": "Text, tertiary",
-      "textInverse": "Text, inverse",
-      "textPlaceholder": "Text, placeholder",
-      "textDisabled": "Text, disabled",
+      "surfaceOverlay": "Surface on top of the page",
+      "modalBackdrop": "Background behind dialogs",
+      "textSecondary": "Secondary text",
+      "textTertiary": "Faint text",
+      "textInverse": "Text on the opposite background",
+      "textPlaceholder": "Example text in fields",
+      "textDisabled": "Text that is switched off",
       "borderLight": "Border, light",
       "borderMedium": "Border, medium",
       "borderStrong": "Border, strong",
@@ -560,15 +562,14 @@
       "titlebarStripe": "Window title bar, stripes"
     },
     "font": {
-      "base": "Body font family",
-      "heading": "Heading font family"
+      "base": "Body text",
+      "heading": "Headings"
     },
-    "modeLabel": "Editing mode",
-    "modeBase": "Base",
+    "modeLabel": "Theme",
+    "modeBase": "Light",
     "modeDark": "Dark",
-    "clearDark": "Clear dark overrides",
-    "darkHint": "Dark overrides",
-    "darkHintBody": "Dark is an override layer: only the colors you change here diverge from base. Clear a field to fall back to the base value. Typography, radius and spacing are shared with base.",
+    "clearDark": "Remove all dark colours",
+    "darkHint": "Only the colours you change here are different in dark. The rest are as in light.",
     "group": {
       "brand": "Brand",
       "surfaces": "Background & surfaces",
@@ -578,25 +579,43 @@
       "status": "Status",
       "neutral": "Neutral"
     },
-    "editor": {
-      "showDerived": "Show derived ({count})",
-      "hideDerived": "Hide derived",
-      "auto": "auto",
-      "autoHint": "Stock value from grundtone (not derived from your choices). Fill in to customize.",
-      "customized": "customized",
-      "resetToAuto": "Reset to auto",
-      "modeLight": "Light",
-      "modeDark": "Dark",
-      "inheritsLight": "Inherits light mode: {value} — may not be intended in dark",
-      "inheritsLightShort": "inherits light",
-      "inheritsLightCount": "{count} inherit light"
+    "pick": "{name}, pick a colour",
+    "code": "{name}, colour code",
+    "partsLabel": "Parts of the theme",
+    "part": {
+      "colors": "Colours",
+      "logo": "Logo",
+      "fonts": "Fonts",
+      "shape": "Corners and spacing"
+    },
+    "all": "All {count} colours",
+    "source": {
+      "set": "Set by you",
+      "light": "Same as light",
+      "default": "Default"
+    },
+    "useDefault": "Use the default for {name}",
+    "useDefaultShort": "Use default",
+    "useLight": "Use the light colour for {name}",
+    "useLightShort": "Use the light one",
+    "viewOnly": "View only",
+    "viewOnlyBody": "Editors and admins of the brand can change the theme.",
+    "noLogo": "No logo",
+    "families": "Write a font yourself",
+    "familiesHint": "For a font your app already has. A font chosen above is used first.",
+    "radiusHint": "How round the corners are. Write a length, such as 8px or 0.5rem.",
+    "size": {
+      "sm": "Small",
+      "md": "Medium",
+      "lg": "Large",
+      "xl": "Extra large"
     }
   },
   "brandAssets": {
     "logoTitle": "Logo",
     "logoSub": "SVG or PNG, max 512 KB. Shown in the product header and on emails.",
-    "dropzone": "📁 Drag a file here, or click to choose",
-    "fontDropzone": "📁 Drag a .woff2 file here, or click to choose",
+    "dropzone": "Drag a file here, or click to choose",
+    "fontDropzone": "Drag a .woff2 file here, or click to choose",
     "logoRules": "SVG/PNG · max 512 KB · sanitized automatically (scripts/external references removed from SVG)",
     "fontRules": "Only .woff2 · max 512 KB · one file = one weight (upload again for more weights)",
     "removeLogo": "Remove logo",
@@ -619,14 +638,14 @@
     "errFamilyFirst": "Enter the font name before uploading.",
     "slot": {
       "heading": {
-        "title": "Font 1",
-        "role": "The heading role — used for titles and headings.",
-        "fallbackExpl": "Used while the font loads, and if the CDN is unavailable. Choose from curated stacks — not free text."
+        "title": "Headings",
+        "role": "The font in titles and headings.",
+        "fallbackExpl": "Used while the font loads, and if it cannot be fetched."
       },
       "body": {
-        "title": "Font 2",
-        "role": "The body role — used for running text.",
-        "fallbackExpl": "Same curated list as Font 1 — chosen independently per slot."
+        "title": "Body text",
+        "role": "The font in ordinary text.",
+        "fallbackExpl": "Used while the font loads, and if it cannot be fetched."
       }
     },
     "fallbackTitle": "System fallbacks",
@@ -643,31 +662,17 @@
     },
     "budgetFull": "Max 4 font files in total across the two font slots — remove one to add another.",
     "budgetCounter": "{used} of {max} font files used",
-    "publishTogetherNote": "Logo and fonts publish TOGETHER with the colours — one draft, one click."
+    "modeLabel": "Where the font comes from"
   },
   "contrast": {
-    "unparseable": "Can't read this color — use #RRGGBB",
-    "level": {
-      "AAA": "AAA",
-      "AA": "AA",
-      "AA-large": "AA (large only)",
-      "fail": "Fail"
-    },
-    "pair": {
-      "textOnBackground": "Text on background",
-      "textOnSurface": "Text on surface",
-      "textSecondaryOnBackground": "Secondary text on background",
-      "textTertiaryOnBackground": "Tertiary text on background",
-      "onPrimaryOnPrimary": "On-primary on primary",
-      "onPrimaryOnPrimaryDark": "On-primary on primary dark",
-      "onPrimaryOnPrimaryLight": "text on primary, light"
-    },
-    "inline": {
-      "onPrimaryOnPrimary": "text on primary",
-      "textOnSecondary": "text on secondary",
-      "textOnBackground": "on background",
-      "textOnSurface": "on surface"
-    }
+    "poor": "Too little contrast: {ratio}:1 with {other} (needs {needs}:1)",
+    "good": "{ratio}:1 with {other}. Readable",
+    "great": "{ratio}:1 with {other}. Very easy to read",
+    "unknown": "The contrast with {other} cannot be calculated. Write the colours as #RRGGBB without transparency.",
+    "pair": "{fg} with {bg}",
+    "summary": "One pair of colours is hard to read. {pairs} | {count} pairs of colours are hard to read. {pairs}",
+    "none": "Text can be read on every colour that can be calculated.",
+    "inMode": "{mode}: {pairs}."
   },
   "apiKeys": {
     "title": "API keys",
@@ -1047,7 +1052,7 @@
     "inviteNotSent": "The invitation is saved, but the email was not sent. Try to resend it, or ask the person who runs this Studio for a link."
   },
   "validation": {
-    "cssColor": "Invalid CSS color (e.g. #0059b3, rgb(...), var(--...))",
+    "cssColor": "Write a colour, such as #0059b3",
     "cssLength": "Invalid CSS length (e.g. 0.5rem, 8px, 50%)"
   },
   "invite": {
@@ -1069,7 +1074,7 @@
   "help": {
     "publishHelp": {
       "summary": "How does publishing work?",
-      "draft": "Draft: your changes are saved as a draft only your team can see. Nothing is live yet.",
+      "draft": "Draft: your changes are saved as a draft only your team can see. Nothing is live yet. Colours, logo and fonts are one draft.",
       "publish": "Publish: the draft becomes a new, numbered version — and the CDN address updates immediately, so every app using the project’s key gets the new tokens.",
       "versions": "Versions are immutable: the full history lives in the Versions tab, and you can activate an earlier version if anything needs rolling back."
     },

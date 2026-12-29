@@ -1,391 +1,302 @@
 <script setup lang="ts">
+  import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
+  import { COLOR_SLOT_GROUPS, MAIN_COLORS } from '~~/utils/color-slot-groups'
+  import { poorPairs, resolvedColors, slotContrast, type Mode } from '~~/utils/contrast-pairs'
   import { isCssLength } from '~~/utils/css-values'
-  import type { Tokens, ColorSlot } from '~~/server/lib/tokens'
-  import { LISTED_CONTRAST, resolvedColors } from '~~/utils/contrast-pairs'
-  import {
-    COLOR_SLOT_GROUPS,
-    INLINE_CONTRAST,
-    type ColorSlotGroup,
-  } from '~~/utils/color-slot-groups'
 
+  // Everything that can be changed in a theme, one part at a time. A person who
+  // may only look gets the same values without fields.
+  defineProps<{ projectId: string; canEdit: boolean }>()
   const tokens = defineModel<Tokens>({ required: true })
+  // Dark is a layer of colours on top of light: only the ones that differ.
+  const mode = defineModel<Mode>('mode', { default: 'base' })
+  const revision = defineModel<number>('revision', { default: 0 })
   const { t } = useI18n()
 
-  // Light/dark editing mode. Dark is an OVERRIDE layer (decision 2026-07-29):
-  // only colors, and only the ones that differ. The parent (preview) follows
-  // via the emitted mode.
-  const mode = defineModel<'base' | 'dark'>('mode', { default: 'base' })
+  const MODES = ['base', 'dark'] as const
+  const modeName = (m: Mode) => t(m === 'dark' ? 'tokens.modeDark' : 'tokens.modeBase')
+  const PARTS = ['colors', 'logo', 'fonts', 'shape'] as const
+  const part = ref<(typeof PARTS)[number]>('colors')
 
-  // Reactive sub-objects (Vue v-model proxies don't auto-create nested paths).
-  // Each computed widens the optional schema field into its non-null object
-  // shape so deep property access type-checks.
   type Colors = NonNullable<Tokens['colors']>
-  type Typography = NonNullable<Tokens['typography']>
-  type Radius = NonNullable<Tokens['radius']>
-  type Spacing = NonNullable<Tokens['spacing']>
-  type FontFamily = NonNullable<Typography['fontFamily']>
-
-  const darkOverrides = computed<Colors>(() => tokens.value.dark?.colors ?? {})
-  const darkOverrideCount = computed(() => Object.keys(darkOverrides.value).length)
-
-  // In dark mode the fields show EFFECTIVE values (base merged with the
-  // override layer), so the designer sees what dark actually renders.
-  const colors = computed<Colors>({
-    get: () =>
-      mode.value === 'dark'
-        ? { ...tokens.value.colors, ...darkOverrides.value }
-        : (tokens.value.colors ?? {}),
-    set: (v) => (tokens.value = { ...tokens.value, colors: v }),
-  })
-
-  function clearDarkOverrides() {
-    const { dark: _dark, ...rest } = tokens.value
-    tokens.value = rest
-  }
-  const typography = computed<Typography>({
-    get: () => tokens.value.typography ?? {},
-    set: (v) => (tokens.value = { ...tokens.value, typography: v }),
-  })
-  const radius = computed<Radius>({
-    get: () => tokens.value.radius ?? {},
-    set: (v) => (tokens.value = { ...tokens.value, radius: v }),
-  })
-  const spacing = computed<Spacing>({
-    get: () => tokens.value.spacing ?? {},
-    set: (v) => (tokens.value = { ...tokens.value, spacing: v }),
-  })
-
-  const fontFamily = computed<FontFamily>({
-    get: () => typography.value.fontFamily ?? {},
-    set: (v) => (typography.value = { ...typography.value, fontFamily: v }),
-  })
-
-  // "Auto"-værdien for en slot uden override = hvad @grundtone/core's
-  // createTheme RESOLVER for det aktuelle sæt. I dag er det stock (core afleder
-  // ikke — ren spread over defaultColorPreset), og UI'et siger det ærligt i
-  // tooltip'en. Den dag core afleder, viser denne computed automatisk det
-  // rigtige tal — intet i editoren skal ændres.
+  const layer = computed<Colors>(
+    () => (mode.value === 'dark' ? tokens.value.dark?.colors : tokens.value.colors) ?? {},
+  )
+  const darkCount = computed(() => Object.keys(tokens.value.dark?.colors ?? {}).length)
   const resolved = computed(() => resolvedColors(tokens.value, mode.value))
+  const poor = computed(() => poorPairs(tokens.value))
+  const colorCount = COLOR_SLOT_GROUPS.reduce((n, g) => n + g.slots.length, 0)
 
-  /** Er slotten eksplicit sat i det lag vi redigerer (base eller dark-override)? */
-  function isOverridden(slot: ColorSlot): boolean {
-    const layer = mode.value === 'dark' ? darkOverrides.value : (tokens.value.colors ?? {})
-    return layer[slot] !== undefined && layer[slot] !== ''
-  }
-
-  /**
-   * Arver denne slot LYS tilstand i mørk visning? Sandt når den er usat i
-   * dark-laget MEN eksplicit sat i light — så viser dark tenantens egen lyse
-   * værdi ([designer]s spec 2026-08-19, adfærden målt i
-   * dark-resolution-parity.test.ts). Er den usat begge steder, arver den bare
-   * stock i begge tilstande — konsistent, ikke en fælde, intet signal.
-   * Signal, ikke invariant: hvid surfaceRaised i begge tilstande er tit
-   * rigtigt, så publish blokeres ALDRIG af dette.
-   */
-  function inheritsLight(slot: ColorSlot): boolean {
-    // Ingen eksplicit mode-guard: i light-visning læser isOverridden() SAMME
-    // objekt som lightValue, så "usat i laget MEN sat i light" er en
-    // selvmodsigelse og udtrykket er altid falsk. En guard ville være en gren
-    // ingen test kan skelne — målt ved mutation: fjernes den, ændrer intet
-    // testresultat. Argumentet står her i stedet for i en uobserverbar linje.
-    const lightValue = tokens.value.colors?.[slot]
-    return !isOverridden(slot) && lightValue !== undefined && lightValue !== ''
-  }
-
-  function inheritsLightInGroup(group: ColorSlotGroup): number {
-    if (!group.warnInheritsLight) return 0
-    return [...group.base, ...group.derived].filter(inheritsLight).length
-  }
-
-  function groupSummary(group: ColorSlotGroup): string | undefined {
-    const parts: string[] = []
-    const overridden = overriddenInGroup(group.key)
-    if (overridden) parts.push(`${t('tokens.editor.customized')} · ${overridden}`)
-    const inherits = inheritsLightInGroup(group)
-    if (inherits) parts.push(t('tokens.editor.inheritsLightCount', { count: inherits }))
-    return parts.length ? parts.join(' · ') : undefined
-  }
-
-  // "Vis afledte" pr. gruppe (designer-regel 2: ikke globalt).
-  const showDerived = reactive<Record<string, boolean>>({})
-  function overriddenInGroup(key: string): number {
-    const g = COLOR_SLOT_GROUPS.find((x) => x.key === key)
-    return g ? g.derived.filter(isOverridden).length : 0
-  }
-
-  function updateColor(key: keyof NonNullable<Tokens['colors']>, value: string) {
-    if (mode.value === 'dark') {
-      // Dark writes go to the override layer. Clearing a field removes the
-      // override, falling back to the base value — that IS the reset gesture.
-      const next: Colors = value
-        ? { ...darkOverrides.value, [key]: value }
-        : (Object.fromEntries(
-            Object.entries(darkOverrides.value).filter(([k]) => k !== key),
-          ) as Colors)
-      if (Object.keys(next).length === 0) {
-        clearDarkOverrides()
-      } else {
-        tokens.value = { ...tokens.value, dark: { colors: next } }
-      }
+  function setLayer(colors: Colors) {
+    if (mode.value === 'base') {
+      tokens.value = { ...tokens.value, colors }
       return
     }
-    colors.value = { ...colors.value, [key]: value }
+    const { dark: _dark, ...light } = tokens.value
+    tokens.value = Object.keys(colors).length ? { ...light, dark: { colors } } : light
   }
-  function updateRadius(key: keyof NonNullable<Tokens['radius']>, value: string) {
-    radius.value = { ...radius.value, [key]: value }
-  }
-  function updateSpacing(key: keyof NonNullable<Tokens['spacing']>, value: string) {
-    spacing.value = { ...spacing.value, [key]: value }
-  }
-  function updateFont(key: 'base' | 'heading' | 'mono', value: string) {
-    fontFamily.value = { ...fontFamily.value, [key]: value }
+  function resetColor(slot: ColorSlot) {
+    // The key goes away. An empty text is not a colour, and the server says no to it.
+    setLayer(Object.fromEntries(Object.entries(layer.value).filter(([k]) => k !== slot)) as Colors)
   }
 
-  // Inline live-validation for length fields (UX-audit finding #8). Colors
-  // validate inside TokenColorField; empty is always fine (optional tokens).
-  function lengthError(value: string | undefined): string | undefined {
-    return value && !isCssLength(value) ? t('validation.cssLength') : undefined
+  /** Where the colour on screen comes from. */
+  function source(slot: ColorSlot): 'set' | 'light' | 'default' {
+    if (layer.value[slot]) return 'set'
+    return mode.value === 'dark' && tokens.value.colors?.[slot] ? 'light' : 'default'
   }
+  const rowOf = (slot: ColorSlot) => ({
+    slotName: slot,
+    value: layer.value[slot] ?? resolved.value[slot],
+    source: source(slot),
+    mode: mode.value,
+    contrast: slotContrast(resolved.value, slot),
+  })
+
+  const colorName = (slot: ColorSlot) => t(`tokens.color.${slot}`).toLowerCase()
+  // Both modes, so a warning in the one not on screen is seen too.
+  const poorText = computed(() => {
+    const count = poor.value.length
+    if (!count) return t('contrast.none')
+    const pairs = MODES.map((m) => ({
+      mode: modeName(m),
+      pairs: poor.value
+        .filter((p) => p.mode === m)
+        .map((p) => t('contrast.pair', { fg: colorName(p.fg), bg: colorName(p.bg) }))
+        .join('; '),
+    }))
+      .filter((m) => m.pairs)
+      .map((m) => t('contrast.inMode', m))
+      .join(' ')
+    return t('contrast.summary', { count, pairs }, count)
+  })
+
+  // The placeholders are what the design system uses when the field is empty.
+  const LENGTHS = {
+    radius: { sm: '0.25rem', md: '0.5rem', lg: '0.75rem', xl: '1rem' },
+    spacing: { sm: '0.5rem', md: '1rem', lg: '1.5rem' },
+  } as const
+  type LengthKind = keyof typeof LENGTHS
+  const lengths = (kind: LengthKind) =>
+    Object.entries(LENGTHS[kind]).map(([size, placeholder]) => ({
+      size,
+      placeholder,
+      value: (tokens.value[kind] as Record<string, string> | undefined)?.[size],
+    }))
+  function setIn<K extends LengthKind>(kind: K, size: string, value: string) {
+    const rest = Object.fromEntries(
+      Object.entries(tokens.value[kind] ?? {}).filter(([k]) => k !== size),
+    )
+    tokens.value = { ...tokens.value, [kind]: value ? { ...rest, [size]: value } : rest }
+  }
+  const lengthError = (value: string | undefined) =>
+    value && !isCssLength(value) ? t('validation.cssLength') : undefined
+
+  const FONT_ROLES = ['heading', 'base'] as const
+  type FontRole = (typeof FONT_ROLES)[number]
+  const families = computed(() => tokens.value.typography?.fontFamily ?? {})
+  function setFamily(role: FontRole, value: string) {
+    const { [role]: _old, ...rest } = families.value
+    tokens.value = {
+      ...tokens.value,
+      typography: {
+        ...tokens.value.typography,
+        fontFamily: value ? { ...rest, [role]: value } : rest,
+      },
+    }
+  }
+  /** A font chosen from the library or uploaded wins over a family that is written. */
+  const fontOf = (role: FontRole) =>
+    tokens.value.typography?.slots?.[role === 'base' ? 'body' : 'heading']?.family ??
+    families.value[role] ??
+    t('tokens.source.default')
 </script>
 
 <template>
-  <div class="flex flex-col gap-8">
-    <div class="flex items-center justify-between gap-4">
-      <div class="flex gap-2" role="group" :aria-label="t('tokens.modeLabel')">
-        <GTButton
-          :variant="mode === 'base' ? 'primary' : 'secondary'"
-          size="sm"
-          :aria-pressed="mode === 'base'"
-          @click="mode = 'base'"
-        >
-          {{ t('tokens.modeBase') }}
-        </GTButton>
-        <GTButton
-          :variant="mode === 'dark' ? 'primary' : 'secondary'"
-          size="sm"
-          :aria-pressed="mode === 'dark'"
-          @click="mode = 'dark'"
-        >
-          {{ t('tokens.modeDark') }}
-          <template v-if="darkOverrideCount"> ({{ darkOverrideCount }})</template>
-        </GTButton>
-      </div>
-      <GTButton
-        v-if="mode === 'dark' && darkOverrideCount"
-        variant="outlined"
-        size="sm"
-        @click="clearDarkOverrides"
+  <div class="flex flex-col gap-6">
+    <GTAlert v-if="!canEdit" variant="info" :heading="t('tokens.viewOnly')">
+      {{ t('tokens.viewOnlyBody') }}
+    </GTAlert>
+
+    <div class="theme-parts" role="group" :aria-label="t('tokens.partsLabel')">
+      <button
+        v-for="p in PARTS"
+        :key="p"
+        type="button"
+        :aria-pressed="part === p"
+        @click="part = p"
       >
-        {{ t('tokens.clearDark') }}
+        {{ t(`tokens.part.${p}`) }}
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="t('tokens.modeLabel')">
+      <GTButton
+        v-for="m in MODES"
+        :key="m"
+        size="sm"
+        :variant="mode === m ? 'primary' : 'secondary'"
+        :aria-pressed="mode === m"
+        @click="mode = m"
+      >
+        {{ modeName(m) }}
       </GTButton>
     </div>
 
-    <GTAlert v-if="mode === 'dark'" variant="info" :heading="t('tokens.darkHint')">
-      <p class="m-0 text-sm">{{ t('tokens.darkHintBody') }}</p>
-    </GTAlert>
+    <section v-if="part === 'colors'" class="flex flex-col gap-4">
+      <h2 class="visually-hidden">{{ t('tokens.part.colors') }}</h2>
+      <p v-if="mode === 'dark'" class="text-secondary text-sm m-0">{{ t('tokens.darkHint') }}</p>
+      <p class="theme-notice" :data-poor="poor.length > 0" role="status">{{ poorText }}</p>
 
-    <section>
-      <h3 class="mt-0 mb-3">{{ t('tokens.colors') }}</h3>
-      <!-- Grupperne er data (se color-slot-groups i utils), efter designerens
-           forlæg: ni base-felter er altid synlige, resten er afledte og ligger
-           bag en toggle i hver enkelt gruppe. Et felt uden override viser den
-           resolvede værdi som "auto" — i dag stock, se kommentaren ved
-           resolved ovenfor. Er feltet udfyldt, vises "tilpasset" med nulstil. -->
-      <GTAccordion>
-        <GTAccordionItem
-          v-for="group in COLOR_SLOT_GROUPS"
-          :key="group.key"
-          :heading="t(`tokens.group.${group.key}`)"
-          :summary="groupSummary(group)"
-          :open="group.open"
-          :heading-level="4"
+      <ul class="list-reset">
+        <TokenColorRow
+          v-for="slot in MAIN_COLORS"
+          :key="slot"
+          v-bind="rowOf(slot)"
+          :can-edit="canEdit"
+          @change="(v) => setLayer({ ...layer, [slot]: v })"
+          @reset="resetColor(slot)"
+        />
+      </ul>
+
+      <GTDetails :summary="t('tokens.all', { count: colorCount })">
+        <div v-for="group in COLOR_SLOT_GROUPS" :key="group.key" class="mb-6">
+          <h3 class="text-base mt-0 mb-1">{{ t(`tokens.group.${group.key}`) }}</h3>
+          <ul class="list-reset">
+            <TokenColorRow
+              v-for="slot in group.slots"
+              :key="slot"
+              v-bind="rowOf(slot)"
+              :can-edit="canEdit"
+              @change="(v) => setLayer({ ...layer, [slot]: v })"
+              @reset="resetColor(slot)"
+            />
+          </ul>
+        </div>
+      </GTDetails>
+
+      <div v-if="canEdit && mode === 'dark' && darkCount">
+        <GTButton variant="outlined" size="sm" @click="setLayer({})">
+          {{ t('tokens.clearDark') }}
+        </GTButton>
+      </div>
+    </section>
+
+    <template v-if="canEdit">
+      <!-- Hidden, not removed: a font that is half chosen is still there when the
+           person comes back to it. -->
+      <BrandAssetsSection
+        v-show="part === 'logo' || part === 'fonts'"
+        v-model="tokens"
+        v-model:revision="revision"
+        :project-id="projectId"
+        :part="part === 'logo' ? 'logo' : 'fonts'"
+      />
+      <section v-if="part === 'fonts'" class="flex flex-col gap-4">
+        <div>
+          <h2 class="text-lg mt-0 mb-1">{{ t('tokens.families') }}</h2>
+          <p class="text-secondary text-sm m-0">{{ t('tokens.familiesHint') }}</p>
+        </div>
+        <GTInput
+          v-for="role in FONT_ROLES"
+          :key="role"
+          block
+          :model-value="families[role]"
+          :label="t(`tokens.font.${role}`)"
+          placeholder="Inter, system-ui, sans-serif"
+          @update:model-value="(v) => setFamily(role, String(v))"
+        />
+      </section>
+
+      <template v-if="part === 'shape'">
+        <section v-for="kind in ['radius', 'spacing'] as const" :key="kind">
+          <h2 class="text-lg mt-0 mb-1">{{ t(`tokens.${kind}`) }}</h2>
+          <p class="text-secondary text-sm mt-0 mb-3">{{ t(`tokens.${kind}Hint`) }}</p>
+          <div class="theme-lengths">
+            <GTInput
+              v-for="l in lengths(kind)"
+              :key="l.size"
+              block
+              :model-value="l.value"
+              :label="t(`tokens.size.${l.size}`)"
+              :placeholder="l.placeholder"
+              :error-text="lengthError(l.value)"
+              @update:model-value="(v) => setIn(kind, l.size, String(v))"
+            />
+          </div>
+        </section>
+      </template>
+    </template>
+
+    <GTSummaryList v-else-if="part !== 'colors'" :title="t(`tokens.part.${part}`)">
+      <GTSummaryItem v-if="part === 'logo'" :label="t('brandAssets.logoTitle')">
+        {{ tokens.assets?.logo?.file ?? t('tokens.noLogo') }}
+      </GTSummaryItem>
+      <template v-else-if="part === 'fonts'">
+        <GTSummaryItem v-for="role in FONT_ROLES" :key="role" :label="t(`tokens.font.${role}`)">
+          {{ fontOf(role) }}
+        </GTSummaryItem>
+      </template>
+      <template v-for="kind in ['radius', 'spacing'] as const" v-else :key="kind">
+        <GTSummaryItem
+          v-for="l in lengths(kind)"
+          :key="l.size"
+          :label="`${t(`tokens.${kind}`)}, ${t(`tokens.size.${l.size}`).toLowerCase()}`"
         >
-          <div v-if="group.base.length" class="token-grid gap-4">
-            <div v-for="slot in group.base" :key="slot" class="flex flex-col gap-1">
-              <TokenColorField
-                :label="t(`tokens.color.${slot}`)"
-                :model-value="colors[slot]"
-                @update:model-value="(v) => updateColor(slot, v ?? '')"
-              />
-              <code class="text-xs text-tertiary">{{ slot }}</code>
-              <span
-                v-if="group.warnInheritsLight && inheritsLight(slot)"
-                class="inherits-light"
-                :title="t('tokens.editor.inheritsLight', { value: resolved[slot] })"
-              >
-                <span aria-hidden="true">●</span>
-                {{ t('tokens.editor.inheritsLightShort') }}
-              </span>
-              <ContrastBadge
-                v-if="INLINE_CONTRAST[slot]"
-                :label="t(`contrast.inline.${INLINE_CONTRAST[slot]!.labelKey}`)"
-                :fg="resolved[INLINE_CONTRAST[slot]!.fg]"
-                :bg="resolved[INLINE_CONTRAST[slot]!.bg]"
-              />
-            </div>
-          </div>
-
-          <div v-if="group.derived.length" class="mt-3">
-            <GTButton
-              variant="unstyled"
-              size="sm"
-              class="text-sm"
-              :aria-expanded="!!showDerived[group.key]"
-              @click="showDerived[group.key] = !showDerived[group.key]"
-            >
-              {{
-                showDerived[group.key]
-                  ? t('tokens.editor.hideDerived')
-                  : t('tokens.editor.showDerived', { count: group.derived.length })
-              }}
-            </GTButton>
-            <div v-if="showDerived[group.key]" class="token-grid gap-4 mt-3">
-              <div v-for="slot in group.derived" :key="slot" class="flex flex-col gap-1">
-                <TokenColorField
-                  :label="t(`tokens.color.${slot}`)"
-                  :model-value="isOverridden(slot) ? colors[slot] : undefined"
-                  :placeholder="resolved[slot]"
-                  :title="isOverridden(slot) ? undefined : t('tokens.editor.autoHint')"
-                  @update:model-value="(v) => updateColor(slot, v ?? '')"
-                />
-                <span class="flex items-center gap-2 text-xs">
-                  <code class="text-tertiary">{{ slot }}</code>
-                  <span
-                    v-if="group.warnInheritsLight && inheritsLight(slot)"
-                    class="inherits-light"
-                    :title="t('tokens.editor.inheritsLight', { value: resolved[slot] })"
-                  >
-                    <span aria-hidden="true">●</span>
-                    {{ t('tokens.editor.inheritsLightShort') }}
-                  </span>
-                  <template v-if="isOverridden(slot)">
-                    <span class="text-primary" aria-hidden="true">●</span>
-                    <span>{{ t('tokens.editor.customized') }}</span>
-                    <GTButton variant="unstyled" size="sm" @click="updateColor(slot, '')">
-                      {{ t('tokens.editor.resetToAuto') }}
-                    </GTButton>
-                  </template>
-                  <span v-else class="text-tertiary"
-                    >{{ t('tokens.editor.auto') }} · {{ resolved[slot] }}</span
-                  >
-                </span>
-              </div>
-            </div>
-          </div>
-        </GTAccordionItem>
-      </GTAccordion>
-    </section>
-
-    <section>
-      <h3 class="mt-0 mb-3">{{ t('tokens.contrast') }}</h3>
-      <p class="text-tertiary text-sm mt-0 mb-3">{{ t('tokens.contrastHint') }}</p>
-      <!-- KUN par der ikke allerede står inline ved et base-felt ([designer]-
-           review af #228): samme tal to steder kan divergere. Inline dækker
-           text/background, text/surface, onPrimary/primary, text/secondary.
-           Her: de sekundære tekst-trin og primærens hover/pressed-tilstande —
-           dem brugere glemmer. -->
-      <div class="token-grid gap-3">
-        <ContrastBadge
-          v-for="pair in LISTED_CONTRAST"
-          :key="pair.labelKey"
-          :label="t(`contrast.pair.${pair.labelKey}`)"
-          :fg="resolved[pair.fg]"
-          :bg="resolved[pair.bg]"
-          :size="pair.size"
-        />
-      </div>
-    </section>
-
-    <section v-if="mode === 'base'">
-      <h3 class="mt-0 mb-3">{{ t('tokens.typography') }}</h3>
-      <div class="token-grid gap-4">
-        <GTInput
-          :model-value="fontFamily.base"
-          :label="t('tokens.font.base')"
-          placeholder="Inter, system-ui, sans-serif"
-          @update:model-value="(v) => updateFont('base', String(v))"
-        />
-        <GTInput
-          :model-value="fontFamily.heading"
-          :label="t('tokens.font.heading')"
-          placeholder="Inter, system-ui, sans-serif"
-          @update:model-value="(v) => updateFont('heading', String(v))"
-        />
-      </div>
-    </section>
-
-    <section v-if="mode === 'base'">
-      <h3 class="mt-0 mb-3">{{ t('tokens.radius') }}</h3>
-      <div class="grid grid-cols-4 gap-4">
-        <GTInput
-          :model-value="radius.sm"
-          label="sm"
-          :error-text="lengthError(radius.sm)"
-          placeholder="0.25rem"
-          @update:model-value="(v) => updateRadius('sm', String(v))"
-        />
-        <GTInput
-          :model-value="radius.md"
-          label="md"
-          :error-text="lengthError(radius.md)"
-          placeholder="0.5rem"
-          @update:model-value="(v) => updateRadius('md', String(v))"
-        />
-        <GTInput
-          :model-value="radius.lg"
-          label="lg"
-          :error-text="lengthError(radius.lg)"
-          placeholder="0.75rem"
-          @update:model-value="(v) => updateRadius('lg', String(v))"
-        />
-        <GTInput
-          :model-value="radius.xl"
-          label="xl"
-          :error-text="lengthError(radius.xl)"
-          placeholder="1rem"
-          @update:model-value="(v) => updateRadius('xl', String(v))"
-        />
-      </div>
-    </section>
-
-    <section v-if="mode === 'base'">
-      <h3 class="mt-0 mb-3">{{ t('tokens.spacing') }}</h3>
-      <p class="text-tertiary text-sm mt-0 mb-3">{{ t('tokens.spacingHint') }}</p>
-      <div class="grid grid-cols-3 gap-4">
-        <GTInput
-          :model-value="spacing.sm"
-          label="sm"
-          :error-text="lengthError(spacing.sm)"
-          placeholder="0.5rem"
-          @update:model-value="(v) => updateSpacing('sm', String(v))"
-        />
-        <GTInput
-          :model-value="spacing.md"
-          label="md"
-          :error-text="lengthError(spacing.md)"
-          placeholder="1rem"
-          @update:model-value="(v) => updateSpacing('md', String(v))"
-        />
-        <GTInput
-          :model-value="spacing.lg"
-          label="lg"
-          :error-text="lengthError(spacing.lg)"
-          placeholder="1.5rem"
-          @update:model-value="(v) => updateSpacing('lg', String(v))"
-        />
-      </div>
-    </section>
+          {{ l.value ?? l.placeholder }}
+        </GTSummaryItem>
+      </template>
+    </GTSummaryList>
   </div>
 </template>
 
 <style scoped>
-  /* Rav, ikke rød: at arve lys tilstand er et SIGNAL, ikke en fejl — hvid
-     surfaceRaised i begge tilstande er tit tilsigtet ([designer] 2026-08-19).
-     Publish blokeres aldrig af det. */
-  .inherits-light {
-    color: var(--color-warning-dark, #b8860b);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
+  /* Parts of one page, not pages: the design system's tabs would hide the preview
+     inside a panel. */
+  .theme-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  .theme-parts button {
+    margin-bottom: -1px;
+    padding: 0.5rem 0;
+    border: 0;
+    border-bottom: 5px solid transparent;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .theme-parts button:hover {
+    color: var(--color-text);
+  }
+
+  .theme-parts button[aria-pressed='true'] {
+    border-color: var(--color-text);
+    color: var(--color-text);
+  }
+
+  .theme-notice {
+    margin: 0;
+    font-size: var(--font-size-sm);
+  }
+
+  .theme-notice[data-poor='true'] {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-warning);
+    border-left-width: 6px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+  }
+
+  .theme-lengths {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 1rem;
   }
 </style>
