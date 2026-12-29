@@ -3,6 +3,24 @@ body {
   min-height: 100vh;
 }
 
+/* A link with no class of its own would get the browser's blue. */
+:where(a) {
+  color: var(--color-primary);
+}
+
+/* One long Danish word must not push a phone page sideways. */
+:where(h1) {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Fields are the page colour in the design system. Studio's page is grey, and a
+   grey field looks switched off. `body` outranks the library's stylesheet, which
+   is loaded after this one. */
+body :is(.gt-input, .gt-select, .gt-textarea) {
+  background-color: var(--color-surface);
+}
+
 main {
   padding: 2rem;
 }
@@ -183,6 +201,14 @@ main {
 .dash-card {
   display: block;
   padding: 1rem;
+}
+
+/* The bars hang from the card's own top edge, so they undo its padding. */
+.dash-card__tones {
+  margin: -1rem -1rem 1rem;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--color-surface-alt);
+  overflow: hidden;
 }
 
 .dash-swatch {
@@ -497,7 +523,7 @@ main {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--color-surface);
+  background-color: var(--color-background);
 }
 
 .auth-shell__main {
@@ -525,7 +551,7 @@ main {
   width: 100%;
   max-width: 21.25rem; /* 340px, R9 prototype au__card */
   margin: 2.5rem auto;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .auth-card__logo {
@@ -609,7 +635,7 @@ main {
 .app-sidebar__link {
   display: block;
   padding: 0.5rem;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   text-decoration: none;
@@ -676,7 +702,7 @@ main {
 /* Brand-mærket (jsDelivr-PNG) — afrundingen matcher forlæggets 5px-radius;
    ingen token dækker billed-hjørner i denne størrelse. */
 .brand-logo {
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   flex: none;
 }
 
@@ -764,7 +790,7 @@ main {
   height: 5.5rem;
   border-radius: var(--radius-lg, 0.75rem);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -781,7 +807,7 @@ main {
 
 .brand-dropzone {
   width: 100%;
-  border: 1.5px dashed var(--color-border);
+  border: 1.5px dashed var(--color-border-medium);
   border-radius: var(--radius-md, 0.5rem);
   padding: 0.875rem 1rem;
   font: inherit;
@@ -806,7 +832,7 @@ main {
   display: flex;
   gap: 2px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md, 0.5rem);
   padding: 3px;
   width: fit-content;
@@ -843,7 +869,7 @@ main {
   gap: 0.375rem;
   font-size: 0.75rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: 999px;
   padding: 0.3125rem 0.75rem 0.3125rem 0.5625rem;
   cursor: pointer;
@@ -871,7 +897,7 @@ main {
 
 .brand-fallback {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md, 0.5rem);
   padding: 0.875rem 1rem;
   margin-top: 0.875rem;
@@ -911,7 +937,7 @@ main {
   font-size: 0.6563rem;
   color: var(--color-text-tertiary);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-sm, 0.25rem);
   padding: 0.5rem 0.625rem;
   margin-top: 0.125rem;
@@ -926,7 +952,7 @@ main {
 
 .brand-combo-preview {
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md, 0.5rem);
   padding: 1.375rem 1.5rem;
 }
@@ -951,7 +977,7 @@ main {
   gap: 1rem;
   margin-top: 0.875rem;
   padding-top: 0.875rem;
-  border-top: 1px dashed var(--color-border);
+  border-top: 1px dashed var(--color-border-light);
   font-size: 0.6875rem;
   color: var(--color-text-tertiary);
 }
@@ -1223,7 +1249,7 @@ main {
   gap: 0.75rem;
   padding: 2rem 1.5rem;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
   text-align: center;
 }
@@ -1257,7 +1283,7 @@ main {
   padding: 0.75rem 1rem;
   margin-bottom: 1.25rem;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
 }
 

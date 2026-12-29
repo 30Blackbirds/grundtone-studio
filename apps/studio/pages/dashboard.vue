@@ -162,17 +162,8 @@
           :to="`/orgs/${p.orgSlug}/projects/${p.slug}`"
           class="dash-card bg-surface-raised border rounded-lg no-underline text-inherit"
         >
-          <div class="flex items-center gap-2">
-            <!-- Swatch color is per-project DATA (the brand's published primary
-                 token), not theming — the one legitimate use of a style binding. -->
-            <span
-              v-if="p.primaryColor"
-              class="dash-swatch"
-              :style="{ background: p.primaryColor }"
-              aria-hidden="true"
-            />
-            <strong>{{ p.name }}</strong>
-          </div>
+          <ToneBars class="dash-card__tones" :color="p.primaryColor" />
+          <strong>{{ p.name }}</strong>
           <!-- Org name stays with multi-org: same-named projects in two orgs must
                be told apart ([designer] 2026-09-17). Own line, so the token count
                and badge keep one row as in the prototype. -->

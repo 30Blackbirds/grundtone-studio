@@ -80,5 +80,36 @@
   .token-preview {
     background: var(--color-background);
     color: var(--color-text);
+
+    --button-raise: 0px;
+  }
+
+  /* The preview shows buttons as a customer's app gets them, without Studio's
+     raised edge. The design system has no way to switch it off for a part of a
+     page, so its plain colours are repeated here. Fields for the same reason. */
+  .token-preview :deep(.gt-input) {
+    background-color: var(--color-background);
+  }
+
+  .token-preview :deep(.gt-btn.gt-btn--primary),
+  .token-preview :deep(.gt-btn.gt-btn--secondary) {
+    border-color: transparent;
+  }
+
+  .token-preview :deep(.gt-btn.gt-btn--primary:hover:not(:disabled)),
+  .token-preview :deep(.gt-btn.gt-btn--secondary:hover:not(:disabled)) {
+    border-color: transparent;
+  }
+
+  .token-preview :deep(.gt-btn.gt-btn--outlined) {
+    border-color: var(--color-border-medium);
+    background: transparent;
+    color: var(--color-primary);
+  }
+
+  .token-preview :deep(.gt-btn.gt-btn--outlined:hover:not(:disabled)) {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 </style>

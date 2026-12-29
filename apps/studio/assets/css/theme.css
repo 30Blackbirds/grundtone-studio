@@ -1,0 +1,43 @@
+/* Studio's own colours: ink on paper, so the only strong colour on a page is the
+   customer's. One light-dark() pair per token, as in @grundtone/design-system, so
+   there is no script and no flash.
+   The selector is doubled because @grundtone/vue's stylesheet sets the same tokens
+   on :root, and @grundtone/nuxt adds it after every stylesheet of the app.
+   Tokens that are not here keep the design system's value.
+   The pairs are checked in tests/studio-theme.test.ts. */
+:root:root {
+  --color-primary: light-dark(#1b1a2e, #f1eff6);
+  --color-primary-light: light-dark(#55536a, #fff);
+  --color-primary-dark: light-dark(#34324f, #cfccdc);
+  --color-on-primary: light-dark(#fff, #1b1a2e);
+  --color-secondary: light-dark(#fff, #23213a);
+  --color-secondary-light: light-dark(#fff, #2d2b47);
+  --color-secondary-dark: light-dark(#f4f3f6, #2d2b47);
+  --color-background: light-dark(#ecebee, #121120);
+  --color-background-alt: light-dark(#f4f3f6, #1b1a2e);
+  --color-surface: light-dark(#fff, #1b1a2e);
+  --color-surface-alt: light-dark(#f4f3f6, #23213a);
+  --color-surface-raised: light-dark(#fff, #1b1a2e);
+  --color-surface-overlay: light-dark(rgb(255 255 255 / 95%), rgb(27 26 46 / 95%));
+  --color-text: light-dark(#1b1a2e, #f1eff6);
+  --color-text-secondary: light-dark(#55536a, #b3b0c6);
+  --color-text-tertiary: light-dark(#615f75, #a5a2ba);
+  --color-text-placeholder: light-dark(#615f75, #a5a2ba);
+  --color-text-inverse: light-dark(#fff, #1b1a2e);
+  --color-border-light: light-dark(#c9c7d1, #38364f);
+  --color-border-medium: light-dark(#7d7b90, #84819c);
+  --color-border-strong: light-dark(#1b1a2e, #84819c);
+  --color-focus: light-dark(#1f5fd6, #8fb4ff);
+  --color-focus-ring: light-dark(#1f5fd6, #8fb4ff);
+  --color-info: light-dark(#55536a, #b3b0c6);
+  --color-info-light: light-dark(#e2e0ea, #2d2b47);
+  --color-info-dark: light-dark(#1b1a2e, #f1eff6);
+  --color-neutral: light-dark(#55536a, #b3b0c6);
+
+  /* Two corners only: 4px for small parts, 6px for everything else. */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.375rem;
+  --radius-2xl: 0.375rem;
+  --radius-3xl: 0.375rem;
+  --button-raise: 3px;
+}
