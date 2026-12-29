@@ -298,7 +298,6 @@
   "projects": {
     "title": "Brands",
     "new": "Nyt brand",
-    "empty": "Ingen brands endnu.",
     "nameLabel": "Navn",
     "slugLabel": "Slug"
   },
@@ -1029,7 +1028,6 @@
     "main": "Hovedmenu",
     "home": "Grundtone Studio, alle brands",
     "brands": "Brands",
-    "dashboard": "Dashboard",
     "people": "Personer",
     "activity": "Aktivitet",
     "settings": "Indstillinger",
@@ -1052,24 +1050,6 @@
     "upgraded": "Din plan er opgraderet.",
     "ownershipTransferred": "Ejerskabet er overdraget",
     "inviteNotSent": "Invitationen er gemt, men mailen blev ikke sendt. Prøv at gensende den, eller bed den, der driver dette Studio, om et link."
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "subtitle": "Overblik over dine projekter og aktivitet",
-    "statOrgs": "Organisationer",
-    "statProjects": "Projekter",
-    "statPublished": "Publicerede",
-    "statLastPublish": "Siden publish",
-    "tokenCount": "{n} token | {n} tokens",
-    "projectsHeading": "Projekter",
-    "activityHeading": "Seneste aktivitet",
-    "noProjects": "Ingen projekter endnu.",
-    "noProjectsCta": "Opret dit første projekt →",
-    "status": {
-      "published": "Publiceret",
-      "draft": "Kladde",
-      "none": "Ikke publiceret"
-    }
   },
   "validation": {
     "cssColor": "Ugyldig CSS-farve (fx #0059b3, rgb(...), var(--...))",
@@ -1224,5 +1204,32 @@
     "changedHeading": "Din e-mail er skiftet",
     "changedBody": "Fra nu af logger du ind med {email}.",
     "toAccount": "Gå til din konto"
+  },
+  "brands": {
+    "title": "Brands",
+    "loadFailed": "Brands kunne ikke hentes",
+    "retry": "Prøv igen",
+    "warnings": "{n} kontrastadvarsel | {n} kontrastadvarsler",
+    "edit": "Redigér",
+    "view": "Se",
+    "review": "Gennemgå og publicér",
+    "firstTitle": "Én farve er nok til at begynde",
+    "firstBody": "Studio har et færdigt tema klar. Lav et brand, vælg dine farver, og publicér, når det ser rigtigt ud.",
+    "steps": {
+      "name": "Giv brandet et navn",
+      "design": "Vælg farver og skrifttyper",
+      "install": "Publicér, og sæt det ind i din app"
+    },
+    "firstCta": "Lav dit første brand",
+    "firstViewer": "Der er ingen brands, du kan se. Bed en ejer eller administrator om at lave et eller give dig adgang.",
+    "waiting": "Venter på dig",
+    "waitingNone": "Ingenting. Alle kladder er publiceret, og farverne er lette at læse.",
+    "draft": "Kladden er ikke publiceret",
+    "look": "Se på farverne",
+    "latest": "Seneste",
+    "latestAll": "Al aktivitet"
+  },
+  "start": {
+    "failed": "Studio kunne ikke hente dine organisationer"
   }
 }

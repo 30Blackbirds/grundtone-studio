@@ -1,35 +1,51 @@
 <script setup lang="ts">
-  import { organization } from '~~/lib/auth-client'
-  import type { DashboardPayload } from '~~/server/lib/dashboard'
+  import type { BrandSummary, BrandsPayload } from '~~/server/lib/brands'
+  import { fieldStyle } from '~~/utils/tones'
 
   // Set by a layer that sells higher limits (app.config.ts); unset on self-host.
   const upgradePath = useAppConfig().studio.upgradePath
 
   definePageMeta({ layout: 'app' })
 
-  const { t, d } = useI18n()
+  const { t, locale } = useI18n()
   const route = useRoute()
   const slug = computed(() => route.params.slug as string)
 
-  const { data: org } = await useAsyncData(`org-${slug.value}`, async () => {
-    const res = await organization.getFullOrganization({
-      query: { organizationSlug: slug.value },
-      fetchOptions: { headers: useRequestHeaders(['cookie']) as HeadersInit },
-    })
-    return res.data
-  })
-
-  // Reuses the dashboard aggregate (R2) so the grid gets publish status +
-  // brand swatch without a bespoke endpoint; filtered to this org client-side.
-  const { data: dash, refresh } = await useAsyncData<DashboardPayload>(
-    `org-overview-${slug.value}`,
+  // No default: a list that never came must not look like a team without brands.
+  const {
+    data,
+    error: loadError,
+    refresh,
+  } = await useAsyncData<BrandsPayload | null>(
+    () => `brands-${slug.value}`,
     () =>
-      $fetch<DashboardPayload>('/api/dashboard', {
+      $fetch<BrandsPayload>('/api/brands', {
         headers: useRequestHeaders(['cookie']),
+        query: { organizationSlug: slug.value },
       }),
-    { default: () => ({ orgs: [], projects: [], activity: [] }) },
+    { default: () => null },
   )
-  const projects = computed(() => dash.value.projects.filter((p) => p.orgSlug === slug.value))
+  const brands = computed(() => data.value?.brands ?? [])
+
+  const brandPath = (brandSlug: string) => `/orgs/${slug.value}/projects/${brandSlug}/theme`
+  const action = (b: BrandSummary) =>
+    t(`brands.${b.canEdit ? (b.hasDraft ? 'review' : 'edit') : 'view'}`)
+  const warningText = (n: number) => t('brands.warnings', { n }, n)
+
+  const canEditAny = computed(() => brands.value.some((b) => b.canEdit))
+  const waiting = computed(() =>
+    brands.value
+      .filter((b) => b.canEdit)
+      .flatMap((b) => [
+        ...(b.hasDraft
+          ? [{ key: `${b.id}-draft`, b, text: t('brands.draft'), link: t('brands.review') }]
+          : []),
+        ...(b.warnings
+          ? [{ key: `${b.id}-warn`, b, text: warningText(b.warnings), link: t('brands.look') }]
+          : []),
+      ]),
+  )
+  const now = new Date()
 
   // Create-project lives in a modal (UX-audit finding #6).
   const showCreate = ref(false)
@@ -80,59 +96,101 @@
       await router.replace({ query: { ...route.query, upgrade: undefined } })
     }
   })
-
-  function statusVariant(
-    status: 'published' | 'draft' | 'none',
-  ): 'success' | 'warning' | 'neutral' {
-    if (status === 'published') return 'success'
-    if (status === 'draft') return 'warning'
-    return 'neutral'
-  }
 </script>
 
 <template>
   <section class="p-6">
-    <header class="flex justify-between items-center mb-6">
-      <div>
-        <h1 class="m-0">{{ org?.name ?? slug }}</h1>
-        <p class="text-tertiary mt-1 text-sm m-0">{{ t('projects.title') }}</p>
-      </div>
-      <GTButton @click="showCreate = true">{{ t('projects.new') }}</GTButton>
+    <header class="flex flex-wrap gap-3 justify-between items-center mb-6">
+      <h1 class="m-0">{{ t('brands.title') }}</h1>
+      <GTButton v-if="data?.canCreate && brands.length" @click="showCreate = true">
+        {{ t('projects.new') }}
+      </GTButton>
     </header>
 
-    <div v-if="projects.length" class="dash-grid">
-      <NuxtLink
-        v-for="p in projects"
-        :key="p.id"
-        :to="`/orgs/${slug}/projects/${p.slug}`"
-        class="dash-card bg-surface-raised border rounded-lg no-underline text-inherit"
-      >
-        <div class="flex items-center gap-2">
-          <!-- Swatch color is per-project DATA (the brand's published primary
-               token), not theming — same precedent as the dashboard grid. -->
-          <span
-            v-if="p.primaryColor"
-            class="dash-swatch"
-            :style="{ background: p.primaryColor }"
-            aria-hidden="true"
-          />
-          <strong>{{ p.name }}</strong>
-        </div>
-        <div class="flex items-center gap-2 mt-2">
-          <GTBadge :variant="statusVariant(p.status)">
-            {{ t(`dashboard.status.${p.status}`) }}
-          </GTBadge>
-          <span v-if="p.publishedAt" class="text-tertiary text-sm">
-            {{ d(new Date(p.publishedAt), 'short') }}
-          </span>
-        </div>
-      </NuxtLink>
+    <GTAlert v-if="loadError || !data" variant="error" :heading="t('brands.loadFailed')">
+      <GTButton size="sm" variant="secondary" @click="refresh()">{{ t('brands.retry') }}</GTButton>
+    </GTAlert>
+
+    <div v-else-if="!brands.length" class="brand-first">
+      <template v-if="data.canCreate">
+        <h2 class="mt-0">{{ t('brands.firstTitle') }}</h2>
+        <p>{{ t('brands.firstBody') }}</p>
+        <ol class="mb-6">
+          <li v-for="step in ['name', 'design', 'install']" :key="step">
+            {{ t(`brands.steps.${step}`) }}
+          </li>
+        </ol>
+        <GTButton @click="showCreate = true">{{ t('brands.firstCta') }}</GTButton>
+      </template>
+      <p v-else class="m-0">{{ t('brands.firstViewer') }}</p>
     </div>
-    <EmptyState v-else icon="folder" :title="t('projects.empty')">
-      <GTButton variant="secondary" size="sm" @click="showCreate = true">
-        {{ t('dashboard.noProjectsCta') }}
-      </GTButton>
-    </EmptyState>
+
+    <template v-else>
+      <ul class="brand-wall list-reset">
+        <li v-for="b in brands" :key="b.id">
+          <NuxtLink :to="brandPath(b.slug)" class="brand-card">
+            <!-- The brand's own colour is DATA, so it is bound, not themed. -->
+            <span class="brand-card__front" :style="fieldStyle(b.color)">
+              <ToneBars class="brand-card__tones" :color="b.color" on-field />
+              <h2 class="brand-card__name">{{ b.name }}</h2>
+            </span>
+            <span class="brand-card__foot">
+              <strong>{{
+                b.live
+                  ? t('project.active', { version: b.live.version })
+                  : t('project.notPublished')
+              }}</strong>
+              <span v-if="b.hasDraft">{{ t('project.draftWaiting') }}</span>
+              <span v-if="b.warnings">{{ warningText(b.warnings) }}</span>
+              <span class="brand-card__action">{{ action(b) }}</span>
+            </span>
+          </NuxtLink>
+        </li>
+      </ul>
+
+      <div v-if="canEditAny || data.activity.length" class="brand-below">
+        <section v-if="canEditAny">
+          <h2>{{ t('brands.waiting') }}</h2>
+          <ul v-if="waiting.length" class="brand-lines list-reset">
+            <li v-for="w in waiting" :key="w.key">
+              <span
+                ><strong>{{ w.b.name }}</strong
+                >: {{ w.text }}</span
+              >
+              <NuxtLink :to="brandPath(w.b.slug)">
+                {{ w.link }}<span class="visually-hidden">, {{ w.b.name }}</span>
+              </NuxtLink>
+            </li>
+          </ul>
+          <p v-else>{{ t('brands.waitingNone') }}</p>
+        </section>
+        <section v-if="data.activity.length">
+          <h2>{{ t('brands.latest') }}</h2>
+          <ul class="brand-lines list-reset">
+            <li v-for="a in data.activity" :key="a.id">
+              <span>
+                <template v-if="a.targetLabel">
+                  <NuxtLink v-if="a.brandSlug" :to="brandPath(a.brandSlug)">{{
+                    a.targetLabel
+                  }}</NuxtLink>
+                  <strong v-else>{{ a.targetLabel }}</strong>:
+                </template>
+                {{ t(auditActionKey(a.action)) }}
+              </span>
+              <span class="text-tertiary text-sm">
+                <template v-if="a.actorEmail">{{ a.actorEmail }}, </template>
+                <time
+                  :datetime="a.createdAt"
+                  :title="absoluteDate(new Date(a.createdAt), locale)"
+                  >{{ relativeTime(new Date(a.createdAt), now, locale) }}</time
+                >
+              </span>
+            </li>
+          </ul>
+          <NuxtLink :to="`/orgs/${slug}/audit`">{{ t('brands.latestAll') }}</NuxtLink>
+        </section>
+      </div>
+    </template>
 
     <GTModal :open="showCreate" :title="t('projects.new')" @update:open="showCreate = $event">
       <form id="create-project-form" class="flex flex-col gap-4" @submit.prevent="create">

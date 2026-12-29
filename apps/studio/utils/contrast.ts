@@ -14,6 +14,11 @@ export interface RGB {
   b: number
 }
 
+// As good as black, and it has to be: with a lighter one, the better of the two
+// drops below 4.5 on middle greys.
+const DARK_INK = '#050409'
+const LIGHT_INK = '#ffffff'
+
 export type WcagLevel = 'AAA' | 'AA' | 'AA-large' | 'fail'
 
 const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
@@ -102,6 +107,14 @@ export function wcagLevel(ratio: number, opts: WcagOptions = {}): WcagLevel {
   if (ratio >= 4.5) return 'AA'
   if (ratio >= 3) return 'AA-large'
   return 'fail'
+}
+
+/** The text colour that reads best on a colour; null when it cannot be read as hex. */
+export function inkOn(color: string | undefined | null): string | null {
+  const bg = parseColor(color)
+  if (!bg) return null
+  const ratio = (ink: string) => contrastRatio(parseColor(ink)!, bg)
+  return ratio(LIGHT_INK) >= ratio(DARK_INK) ? LIGHT_INK : DARK_INK
 }
 
 /**

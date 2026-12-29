@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import type { Tokens } from '~~/server/lib/tokens'
   import { BRAND_PARTS, isBrandPart } from '~~/lib/main-nav'
+  import { fieldStyle } from '~~/utils/tones'
 
   // Set by a layer that sells higher limits (app.config.ts); unset on self-host.
   const upgradePath = useAppConfig().studio.upgradePath
@@ -171,6 +172,14 @@
 
   const hasDraft = computed(() => Boolean(config.value?.draft))
 
+  // Follows the editor, so the page changes with the colour. A brand nobody has
+  // worked on yet has no colour of its own: the defaults are not its choice.
+  const fieldColor = computed(() =>
+    isDirty.value || hasDraft.value || config.value?.active
+      ? (tokens.value.colors?.primary ?? null)
+      : null,
+  )
+
   // Export lives in a modal opened from the header action above.
   const showExport = ref(false)
   // Import is editor-only all the way through: the endpoint demands editor even
@@ -190,23 +199,37 @@
     </EmptyState>
   </section>
 
-  <section v-else class="p-6">
-    <PageBackLink :to="`/orgs/${slug}`" :label="t('project.all')" />
-    <header class="mb-4 flex flex-wrap gap-4 justify-between items-center">
-      <div>
-        <h1 class="m-0">{{ project.name }}</h1>
-        <p class="flex flex-wrap items-center gap-2 text-tertiary mt-1 mb-0 text-sm">
-          {{
+  <div v-else>
+    <!-- The brand's own colour is DATA, so it is bound, not themed. -->
+    <header class="field" :style="fieldStyle(fieldColor)">
+      <ToneBars class="field__tones" :color="fieldColor" on-field />
+      <div class="field__in">
+        <PageBackLink :to="`/orgs/${slug}`" :label="t('project.all')" />
+        <h1 class="field__name">{{ project.name }}</h1>
+        <p class="field__state">
+          <span>{{
             config?.active
               ? t('project.active', { version: config.active.version })
               : t('project.notPublished')
-          }}
-          <GTBadge v-if="isDirty || hasDraft" variant="warning" size="sm">
-            {{ t('project.draftWaiting') }}
-          </GTBadge>
+          }}</span>
+          <span v-if="isDirty || hasDraft">{{ t('project.draftWaiting') }}</span>
         </p>
       </div>
-      <div class="flex flex-wrap gap-3">
+      <nav class="brand-nav" :aria-label="t('project.partsLabel', { name: project.name })">
+        <NuxtLink
+          v-for="p in parts"
+          :key="p.id"
+          :to="p.to"
+          class="brand-nav__link"
+          :aria-current="p.id === part ? 'page' : undefined"
+        >
+          {{ p.label }}
+        </NuxtLink>
+      </nav>
+    </header>
+
+    <section class="p-6">
+      <div class="flex flex-wrap gap-3 mb-6">
         <GTButton
           v-if="isDirty"
           variant="secondary"
@@ -244,40 +267,27 @@
           {{ t('dtcgImport.action') }}
         </GTButton>
       </div>
-    </header>
 
-    <GTAlert v-if="error" variant="error" :heading="error" class="mb-4" />
-    <GTAlert
-      v-if="brandLimit !== null"
-      variant="info"
-      :heading="t('quota.brandHeading')"
-      class="mb-4"
-    >
-      <p class="m-0 mb-3">{{ t('quota.brandBody', { limit: brandLimit }) }}</p>
-      <div class="flex gap-3 items-center">
-        <GTButton v-if="upgradePath" size="sm" @click="navigateTo(`${upgradePath}?org=${slug}`)">
-          {{ t('quota.cta') }}
-        </GTButton>
-        <GTButton variant="unstyled" size="sm" @click="brandLimit = null">
-          {{ t('quota.later') }}
-        </GTButton>
-      </div>
-    </GTAlert>
-
-    <nav class="brand-nav" :aria-label="t('project.partsLabel', { name: project.name })">
-      <NuxtLink
-        v-for="p in parts"
-        :key="p.id"
-        :to="p.to"
-        class="brand-nav__link"
-        :aria-current="p.id === part ? 'page' : undefined"
+      <GTAlert v-if="error" variant="error" :heading="error" class="mb-4" />
+      <GTAlert
+        v-if="brandLimit !== null"
+        variant="info"
+        :heading="t('quota.brandHeading')"
+        class="mb-4"
       >
-        {{ p.label }}
-      </NuxtLink>
-    </nav>
+        <p class="m-0 mb-3">{{ t('quota.brandBody', { limit: brandLimit }) }}</p>
+        <div class="flex gap-3 items-center">
+          <GTButton v-if="upgradePath" size="sm" @click="navigateTo(`${upgradePath}?org=${slug}`)">
+            {{ t('quota.cta') }}
+          </GTButton>
+          <GTButton variant="unstyled" size="sm" @click="brandLimit = null">
+            {{ t('quota.later') }}
+          </GTButton>
+        </div>
+      </GTAlert>
 
-    <template v-if="part === 'theme'">
-      <!-- 🔴 THE PUBLISH BAR (KH-1029, redesign-brand-assets.html). It says
+      <template v-if="part === 'theme'">
+        <!-- 🔴 THE PUBLISH BAR (KH-1029, redesign-brand-assets.html). It says
              what state this tab's content is in and that the three things in
              it — colours, logo, fonts — are ONE draft. The prototype puts it
              directly under the menu of parts, above the first card, because the note
@@ -291,84 +301,85 @@
              whether they do the same thing. The riff's gap list names "the
              pubbar with 'Kladde' badge and the note", not the button.
              [designer] decides whether the action should be duplicated here. -->
-      <div v-if="canEdit || hasDraft" class="pubbar">
-        <strong class="pubbar__title">{{ t('project.parts.theme') }}</strong>
-        <span class="pubbar__note text-tertiary">
-          {{ t('brandAssets.publishTogetherNote') }}
-        </span>
-      </div>
+        <div v-if="canEdit || hasDraft" class="pubbar">
+          <strong class="pubbar__title">{{ t('project.parts.theme') }}</strong>
+          <span class="pubbar__note text-tertiary">
+            {{ t('brandAssets.publishTogetherNote') }}
+          </span>
+        </div>
 
-      <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-
+        <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-
              flowet er support-driver #1 — forklaringen bor hvor beslutningen
              tages, ikke i et eksternt dok. -->
-      <GTDetails :summary="t('help.publishHelp.summary')" variant="subtle" class="mb-4">
-        <ul class="m-0 pl-4 text-sm flex flex-col gap-2">
-          <li>{{ t('help.publishHelp.draft') }}</li>
-          <li>{{ t('help.publishHelp.publish') }}</li>
-          <li>{{ t('help.publishHelp.versions') }}</li>
-        </ul>
-      </GTDetails>
-      <div class="editor-layout">
-        <TokenEditor v-model="tokens" v-model:mode="editorMode" />
-        <div class="editor-layout__preview">
-          <ClientOnly>
-            <TokenPreview :tokens="previewTokens" />
-          </ClientOnly>
+        <GTDetails :summary="t('help.publishHelp.summary')" variant="subtle" class="mb-4">
+          <ul class="m-0 pl-4 text-sm flex flex-col gap-2">
+            <li>{{ t('help.publishHelp.draft') }}</li>
+            <li>{{ t('help.publishHelp.publish') }}</li>
+            <li>{{ t('help.publishHelp.versions') }}</li>
+          </ul>
+        </GTDetails>
+        <div class="editor-layout">
+          <TokenEditor v-model="tokens" v-model:mode="editorMode" />
+          <div class="editor-layout__preview">
+            <ClientOnly>
+              <TokenPreview :tokens="previewTokens" />
+            </ClientOnly>
+          </div>
         </div>
-      </div>
-      <!-- Brand-assets (logo + skrifttype) — sektion HER, ikke egen fane:
+        <!-- Brand-assets (logo + skrifttype) — sektion HER, ikke egen fane:
              assets publiceres med farve-tokens i samme kladde/publicér-cyklus
              (forlæg redesign-brand-assets.html). -->
-      <ClientOnly>
-        <BrandAssetsSection v-model="tokens" :project-id="project.id" :can-edit="canEdit" />
-      </ClientOnly>
-    </template>
+        <ClientOnly>
+          <BrandAssetsSection v-model="tokens" :project-id="project.id" :can-edit="canEdit" />
+        </ClientOnly>
+      </template>
 
-    <template v-else-if="part === 'keys'">
-      <GTAlert v-if="role && !canManage" variant="info" :heading="t('project.keysAdminOnly')">
-        {{ t('project.keysAdminOnlyBody') }}
-      </GTAlert>
-      <ApiKeyManager v-else-if="role" :project-id="project.id" :can-manage="canManage" />
-    </template>
+      <template v-else-if="part === 'keys'">
+        <GTAlert v-if="role && !canManage" variant="info" :heading="t('project.keysAdminOnly')">
+          {{ t('project.keysAdminOnlyBody') }}
+        </GTAlert>
+        <ApiKeyManager v-else-if="role" :project-id="project.id" :can-manage="canManage" />
+      </template>
 
-    <template v-else-if="part === 'versions'">
-      <GTAlert
-        v-if="isDirty && canEdit"
-        variant="info"
-        :heading="t('project.unsavedFirst')"
-        class="mb-4"
-      />
-      <VersionHistory
-        :project-id="project.id"
-        :can-manage="canEdit && !isDirty"
-        @activated="reloadEditor"
-      />
-    </template>
+      <template v-else-if="part === 'versions'">
+        <GTAlert
+          v-if="isDirty && canEdit"
+          variant="info"
+          :heading="t('project.unsavedFirst')"
+          class="mb-4"
+        />
+        <VersionHistory
+          :project-id="project.id"
+          :can-manage="canEdit && !isDirty"
+          @activated="reloadEditor"
+        />
+      </template>
 
-    <template v-else>
-      <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
-    </template>
+      <template v-else>
+        <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
+      </template>
 
-    <!-- Import: upload → report → save as draft, in a modal for the same reason
+      <!-- Import: upload → report → save as draft, in a modal for the same reason
          as export — the report is the point, and it is read without leaving the
          project (KH-1044 I11). A save reloads the editor, so the draft it just
          wrote is the one on screen. The report compares with what is stored, so
          unsaved changes have to be saved or discarded first. -->
-    <GTModal :open="showImport" :title="t('dtcgImport.title')" @update:open="showImport = $event">
-      <GTAlert v-if="isDirty" variant="info" :heading="t('project.unsavedFirst')" />
-      <DtcgImport v-else :project-id="project.id" :can-edit="canEdit" @saved="reloadEditor" />
-    </GTModal>
+      <GTModal :open="showImport" :title="t('dtcgImport.title')" @update:open="showImport = $event">
+        <GTAlert v-if="isDirty" variant="info" :heading="t('project.unsavedFirst')" />
+        <DtcgImport v-else :project-id="project.id" :can-edit="canEdit" @saved="reloadEditor" />
+      </GTModal>
 
-    <!-- The export report is the point of the action, so it opens where it can
+      <!-- The export report is the point of the action, so it opens where it can
          be read without leaving the project (KH-1005 E8). -->
-    <GTModal :open="showExport" :title="t('dtcgExport.title')" @update:open="showExport = $event">
-      <DtcgExport
-        hide-heading
-        :project-id="project.id"
-        :has-draft="Boolean(config?.draft)"
-        :has-active="Boolean(config?.active)"
-        :revision="`${config?.active?.id ?? ''}:${initialTokens}`"
-      />
-    </GTModal>
-  </section>
+      <GTModal :open="showExport" :title="t('dtcgExport.title')" @update:open="showExport = $event">
+        <DtcgExport
+          hide-heading
+          :project-id="project.id"
+          :has-draft="Boolean(config?.draft)"
+          :has-active="Boolean(config?.active)"
+          :revision="`${config?.active?.id ?? ''}:${initialTokens}`"
+        />
+      </GTModal>
+    </section>
+  </div>
 </template>

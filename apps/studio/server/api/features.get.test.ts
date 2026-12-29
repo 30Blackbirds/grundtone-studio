@@ -5,6 +5,7 @@ vi.stubGlobal('defineEventHandler', (fn: unknown) => fn)
 const features = (await import('./features.get')).default as unknown as () => {
   signUp: string
   companySignIn: boolean
+  createOrganizations: boolean
 }
 
 afterEach(() => vi.unstubAllEnvs())
@@ -34,4 +35,15 @@ it.each([
   vi.stubEnv('OIDC_ISSUER', issuer)
   vi.stubEnv('OIDC_CLIENT_ID', '')
   expect(features().companySignIn).toBe(answer)
+})
+
+it.each([
+  ['better-auth', '', true],
+  ['local', '', false],
+  ['oidc', 'operator', false],
+  ['local', 'users', true],
+])('GET /api/features — %s with ORG_CREATION "%s": new organizations %s', (mode, who, answer) => {
+  vi.stubEnv('AUTH_MODE', mode)
+  vi.stubEnv('ORG_CREATION', who)
+  expect(features().createOrganizations).toBe(answer)
 })

@@ -25,9 +25,8 @@ import { resolveAuthAction } from '~~/middleware/auth-decision'
 // true of the default rather than of the user.
 //
 // Deciding on the server removes the class: nothing is rendered at /login, so
-// there is no tree to disagree about, and /dashboard is reached as a fresh
-// server render whose payload carries the real orgs. pages/dashboard.vue keeps
-// a second, independent guard for any other route that redirects into it.
+// there is no tree to disagree about. pages/dashboard.vue has since been
+// rewritten to ask for the teams itself and to act on the answer only.
 //
 // THE DECISION IS THE SAME FUNCTION THE CLIENT USES — `resolveAuthAction` from
 // middleware/auth-decision.ts — on purpose. Two copies of "where should this

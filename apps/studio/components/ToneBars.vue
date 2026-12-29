@@ -2,9 +2,18 @@
   import { tones } from '~~/utils/tones'
 
   // A brand's main colour drawn as a scale of tones that hang from the top edge.
-  // Decoration: the name next to it says which brand it is.
-  const props = defineProps<{ color: string | null }>()
-  const bars = computed(() => tones(props.color))
+  // Decoration: the name next to it says which brand it is. The place that uses
+  // it sets the height.
+  const props = defineProps<{
+    color: string | null
+    /** Drawn on a field in the main colour, where its own bar would vanish. */
+    onField?: boolean
+  }>()
+  const bars = computed(() =>
+    tones(props.color).map((bar) =>
+      props.onField && bar.height === 100 ? { ...bar, color: 'var(--field-ink)' } : bar,
+    ),
+  )
 </script>
 
 <template>
@@ -22,7 +31,6 @@
   .tone-bars {
     display: flex;
     align-items: flex-start;
-    height: 5rem;
   }
 
   .tone-bars > i {

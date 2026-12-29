@@ -298,7 +298,6 @@
   "projects": {
     "title": "Brands",
     "new": "New brand",
-    "empty": "No brands yet.",
     "nameLabel": "Name",
     "slugLabel": "Slug"
   },
@@ -1029,7 +1028,6 @@
     "main": "Main menu",
     "home": "Grundtone Studio, all brands",
     "brands": "Brands",
-    "dashboard": "Dashboard",
     "people": "People",
     "activity": "Activity",
     "settings": "Settings",
@@ -1052,24 +1050,6 @@
     "upgraded": "Your plan has been upgraded.",
     "ownershipTransferred": "Ownership transferred",
     "inviteNotSent": "The invitation is saved, but the email was not sent. Try to resend it, or ask the person who runs this Studio for a link."
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "subtitle": "Overview of your projects and activity",
-    "statOrgs": "Organizations",
-    "statProjects": "Projects",
-    "statPublished": "Published",
-    "statLastPublish": "Since publish",
-    "tokenCount": "{n} token | {n} tokens",
-    "projectsHeading": "Projects",
-    "activityHeading": "Recent activity",
-    "noProjects": "No projects yet.",
-    "noProjectsCta": "Create your first project →",
-    "status": {
-      "published": "Published",
-      "draft": "Draft",
-      "none": "Not published"
-    }
   },
   "validation": {
     "cssColor": "Invalid CSS color (e.g. #0059b3, rgb(...), var(--...))",
@@ -1224,5 +1204,32 @@
     "changedHeading": "Your email is changed",
     "changedBody": "From now on you sign in with {email}.",
     "toAccount": "Go to your account"
+  },
+  "brands": {
+    "title": "Brands",
+    "loadFailed": "The brands could not be loaded",
+    "retry": "Try again",
+    "warnings": "{n} contrast warning | {n} contrast warnings",
+    "edit": "Edit",
+    "view": "View",
+    "review": "Review and publish",
+    "firstTitle": "One colour is enough to start",
+    "firstBody": "Studio has a complete theme ready. Create a brand, choose your colours, and publish when it looks right.",
+    "steps": {
+      "name": "Give the brand a name",
+      "design": "Choose colours and fonts",
+      "install": "Publish it and add it to your app"
+    },
+    "firstCta": "Create your first brand",
+    "firstViewer": "There are no brands you can see. Ask an owner or admin to create one or to give you access.",
+    "waiting": "Waiting for you",
+    "waitingNone": "Nothing. Every draft is published, and the colours are easy to read.",
+    "draft": "The draft is not published",
+    "look": "Look at the colours",
+    "latest": "Latest",
+    "latestAll": "All activity"
+  },
+  "start": {
+    "failed": "Studio could not load your organizations"
   }
 }

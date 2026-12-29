@@ -1,4 +1,4 @@
-import { parseColor, type RGB } from './contrast'
+import { inkOn, parseColor, type RGB } from './contrast'
 
 /** One bar of the tone scale. `height` is a percentage of the room it hangs in. */
 export interface Tone {
@@ -74,4 +74,10 @@ export function tones(color: string | null | undefined): Tone[] {
         : toHex({ l, c: main.c * (1 - Math.abs(l - main.l) * 0.9), h: main.h }),
     height: HEIGHTS[Math.abs(i - at)]!,
   }))
+}
+
+/** Paints a field in a brand's colour; the stylesheet has the plain one. */
+export function fieldStyle(color: string | null | undefined): Record<string, string> {
+  const ink = inkOn(color)
+  return color && ink ? { '--field': color.trim(), '--field-ink': ink } : {}
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absoluteDate, activityTone, dayOnly, relativeTime } from './relative-time'
+import { absoluteDate, dayOnly, relativeTime } from './relative-time'
 
 const now = new Date('2026-09-17T12:00:00Z')
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000)
@@ -28,22 +28,6 @@ describe('absoluteDate', () => {
   it('is non-empty and contains the year', () => {
     expect(absoluteDate(now, 'en')).toContain('2026')
     expect(absoluteDate(now, 'da')).toContain('2026')
-  })
-})
-
-describe('activityTone', () => {
-  it.each([
-    ['config.published', 'publish'],
-    ['config.activated', 'publish'],
-    ['member.invited', 'member'],
-    ['member.role_changed', 'member'],
-    ['project.member.added', 'member'],
-    ['config.draft_saved', 'neutral'],
-    ['api_key.created', 'neutral'],
-    ['project.created', 'neutral'],
-    ['organization.updated', 'neutral'],
-  ])('%s → %s', (action, tone) => {
-    expect(activityTone(action)).toBe(tone)
   })
 })
 

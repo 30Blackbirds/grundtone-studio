@@ -5,23 +5,20 @@ const ids = (ctx: Parameters<typeof mainNav>[0]) => mainNav(ctx).map((i) => i.id
 const owner = { slug: 'acme', isMember: true, canManageOrgMembers: true }
 
 describe('mainNav', () => {
-  it('shows an owner all five sections', () => {
-    expect(ids(owner)).toEqual(['brands', 'dashboard', 'people', 'activity', 'settings'])
+  it('shows an owner all four sections', () => {
+    expect(ids(owner)).toEqual(['brands', 'people', 'activity', 'settings'])
   })
 
   it('hides activity and settings from a member who may not manage the team', () => {
-    expect(ids({ ...owner, canManageOrgMembers: false })).toEqual(['brands', 'dashboard', 'people'])
+    expect(ids({ ...owner, canManageOrgMembers: false })).toEqual(['brands', 'people'])
   })
 
   it('hides the team from someone with access to one brand only', () => {
-    expect(ids({ slug: 'acme', isMember: false, canManageOrgMembers: false })).toEqual([
-      'brands',
-      'dashboard',
-    ])
+    expect(ids({ slug: 'acme', isMember: false, canManageOrgMembers: false })).toEqual(['brands'])
   })
 
   it('has no team links for a person with no team', () => {
-    expect(ids({ slug: null, isMember: false, canManageOrgMembers: false })).toEqual(['dashboard'])
+    expect(ids({ slug: null, isMember: false, canManageOrgMembers: false })).toEqual([])
   })
 })
 
@@ -35,7 +32,6 @@ describe('isCurrentNavItem', () => {
     ['/orgs/acme', 'brands'],
     ['/orgs/acme/', 'brands'],
     ['/orgs/acme/projects/shop/versions', 'brands'],
-    ['/dashboard', 'dashboard'],
     ['/orgs/acme/members', 'people'],
     ['/orgs/acme/members/m1', 'people'],
     ['/orgs/acme/audit', 'activity'],
@@ -44,9 +40,12 @@ describe('isCurrentNavItem', () => {
     expect(current(path)).toEqual([id])
   })
 
-  it.each(['/account', '/orgs/acme-two', '/orgs/acme/billing'])('%s marks nothing', (path) => {
-    expect(current(path)).toEqual([])
-  })
+  it.each(['/dashboard', '/account', '/orgs/acme-two', '/orgs/acme/billing'])(
+    '%s marks nothing',
+    (path) => {
+      expect(current(path)).toEqual([])
+    },
+  )
 })
 
 it('knows the parts of a brand, and nothing else', () => {

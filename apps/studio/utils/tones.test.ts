@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseColor, relativeLuminance } from './contrast'
-import { tones } from './tones'
+import { fieldStyle, tones } from './tones'
 
 const luminance = (hex: string) => relativeLuminance(parseColor(hex)!)
 
@@ -31,5 +31,16 @@ describe('tones', () => {
 
   it.each([null, undefined, '', 'red', 'rgb(1, 2, 3)', 'url(x)'])('%s gives no bars', (color) => {
     expect(tones(color)).toEqual([])
+  })
+})
+
+describe('fieldStyle', () => {
+  it('sets the colour and a text colour that reads on it', () => {
+    expect(fieldStyle('#e0a100')).toEqual({ '--field': '#e0a100', '--field-ink': '#050409' })
+  })
+
+  it('leaves the plain field when there is no colour to read', () => {
+    expect(fieldStyle(null)).toEqual({})
+    expect(fieldStyle('var(--x)')).toEqual({})
   })
 })
