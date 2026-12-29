@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, isNull, lt } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { appUser, localLink, localUser } from '../../db/schema'
+import { appUser, localAccount, localLink, localUser } from '../../db/schema'
 import { lockPerson } from './session'
 
 // One-time links in e-mail. The library's own links are not used: its
@@ -28,16 +28,28 @@ export interface LinkUser {
   emailVerified: boolean
 }
 
+export interface FoundUser extends LinkUser {
+  hasPassword: boolean
+}
+
 const hash = (token: string): string => createHash('sha256').update(token).digest('hex')
 
 /** The person with an own account at this address, unless they are disabled. */
-export async function findLinkUser(db: Db | Tx, email: string): Promise<LinkUser | null> {
+export async function findLinkUser(db: Db | Tx, email: string): Promise<FoundUser | null> {
   const [user] = await db
-    .select({ id: localUser.id, email: localUser.email, emailVerified: localUser.emailVerified })
+    .select({
+      id: localUser.id,
+      email: localUser.email,
+      emailVerified: localUser.emailVerified,
+      password: localAccount.password,
+    })
     .from(localUser)
+    .leftJoin(localAccount, eq(localAccount.userId, localUser.id))
     .innerJoin(appUser, eq(appUser.id, localUser.id))
     .where(and(eq(localUser.email, email), isNull(appUser.disabledAt)))
-  return user ?? null
+  if (!user) return null
+  const { password, ...known } = user
+  return { ...known, hasPassword: Boolean(password) }
 }
 
 /** A new link token. It is returned once and never stored. */

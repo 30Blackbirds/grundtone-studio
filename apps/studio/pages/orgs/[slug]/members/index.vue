@@ -72,6 +72,7 @@
   )
 
   const toast = useToast()
+  const inviteToast = useInviteToast()
   const showInvite = ref(false)
   const inviting = ref(false)
   const inviteError = ref<string | null>(null)
@@ -90,7 +91,7 @@
       return
     }
     showInvite.value = false
-    toast.success(t('toasts.inviteSent'))
+    inviteToast(res.data, 'inviteSent')
     await refreshInvitations()
   }
 
@@ -107,7 +108,7 @@
         role: inv.role,
         resend: true,
       })
-      if (!res.error) toast.success(t('toasts.inviteResent'))
+      if (!res.error) inviteToast(res.data, 'inviteResent')
       await refreshInvitations()
     } finally {
       resendingId.value = null

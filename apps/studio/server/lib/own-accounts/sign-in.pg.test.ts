@@ -227,7 +227,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: sign in and out (real Postgres)', 
   })
 
   it('paths that are not built yet are refused, never sent on', async () => {
-    for (const path of ['sign-up/email', 'change-email', 'delete-user'])
+    for (const path of ['change-email', 'delete-user'])
       expect((await send('POST', path, { body: {} })).status).toBe(501)
   })
 })

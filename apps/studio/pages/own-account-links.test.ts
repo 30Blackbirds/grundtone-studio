@@ -151,6 +151,20 @@ describe('/verify', () => {
     expect(navigateTo).toHaveBeenCalledWith(to, { replace: true })
   })
 
+  it('goes on through sign-in to the invitation that led to the account', async () => {
+    sessionStorage.setItem(
+      'gt-verify-flow',
+      JSON.stringify({ own: true, token: 'abc', next: '/invitations/xyz' }),
+    )
+    const w = mount(VerifyDone, { global: { ...global, mocks: { navigateTo } } })
+    await flushPromises()
+    await w.find('button').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith({
+      path: '/login',
+      query: { redirect: '/invitations/xyz' },
+    })
+  })
+
   it('signing out of another account confirms with the same link', async () => {
     sessionStorage.setItem('gt-verify-flow', JSON.stringify({ own: true, token: 'abc' }))
     query.value = { error: 'INVALID_USER' }
@@ -190,6 +204,22 @@ describe('/reset-password', () => {
     const w = await submit(ok)
     expect(resetMock).toHaveBeenCalledWith({ newPassword: 'bad-reputation-again', token: 'abc' })
     expect(w.text()).toContain('auth.resetPassword.success')
+  })
+
+  it('carries on to the invitation after sign-in', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    open('/reset-password#token=abc&next=%2Finvitations%2Fxyz')
+    const w = mount(ResetPassword, { global })
+    await flushPromises()
+    for (const field of w.findAll('input')) await field.setValue('bad-reputation-again')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(navigateTo).toHaveBeenCalledWith({
+      path: '/login',
+      query: { reset: 'success', redirect: '/invitations/xyz' },
+    })
   })
 
   it('a used link offers a new one; a short password keeps the form', async () => {

@@ -217,7 +217,9 @@
         "link_invalid": "This link is not valid. It may already have been used.",
         "link_expired": "This link has expired.",
         "password_too_short": "Use at least 12 characters.",
-        "link_wrong_account": "You are signed in as someone else. The link belongs to another account."
+        "link_wrong_account": "You are signed in as someone else. The link belongs to another account.",
+        "sign_up_closed": "You need an invitation to create an account here. Open the link in your invitation, or ask for a new one.",
+        "sign_up_other_address": "The invitation was sent to another email address. Use that one."
       }
     },
     "signup": {
@@ -225,7 +227,12 @@
       "submit": "Sign up",
       "haveAccount": "Already have an account?",
       "loginLink": "Sign in",
-      "error": "Could not create account"
+      "error": "Could not create account",
+      "inviteOnly": "You need an invitation",
+      "inviteOnlyBody": "Only invited people can create an account in this Studio. Open the link in your invitation, or ask someone in the team to invite you.",
+      "closed": "You cannot create an account here",
+      "closedBody": "This Studio cannot send email. Ask the person who runs it for a link.",
+      "passwordLater": "We email you a link where you choose your password."
     },
     "captchaError": "Security check failed. Please try again.",
     "verifyRequired": "Please verify your email before signing in. Check your inbox for the link.",
@@ -253,7 +260,8 @@
       "mismatch": "Passwords do not match.",
       "requestNewLink": "Request a new link",
       "error": "Could not update password",
-      "rule": "At least 12 characters. You are signed out everywhere when the password changes."
+      "rule": "At least 12 characters. You are signed out everywhere when the password changes.",
+      "titleOwn": "Choose your password"
     },
     "backToSignIn": "Back to sign in",
     "oidc": {
@@ -995,7 +1003,8 @@
     "inviteSent": "Invitation sent",
     "inviteResent": "Invitation resent",
     "upgraded": "Your plan has been upgraded.",
-    "ownershipTransferred": "Ownership transferred"
+    "ownershipTransferred": "Ownership transferred",
+    "inviteNotSent": "The invitation is saved, but the email was not sent. Try to resend it, or ask the person who runs this Studio for a link."
   },
   "dashboard": {
     "title": "Dashboard",

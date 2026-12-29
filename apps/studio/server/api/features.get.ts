@@ -1,5 +1,7 @@
-import { authMode } from '~~/server/lib/oidc/config'
+import type { SignUp } from '~~/lib/sign-up'
+import { authMode, type AuthMode } from '~~/server/lib/oidc/config'
 import { mailConfigured } from '~~/server/lib/email'
+import { signUpPolicy } from '~~/server/lib/own-accounts/config'
 import { featureEnabled } from '~~/server/lib/features'
 
 // Which optional surfaces this deployment has, so the UI hides what the server
@@ -11,16 +13,25 @@ defineRouteMeta({
   openAPI: {
     summary: 'Which optional features this deployment has enabled.',
     description:
-      'Public and cheap: no auth, no DB. `billing` is true only when a layer registered a billing surface and switched it on; `authMode` is `better-auth`, `oidc` or `local`; `emailLinks` is true when people can sign in or choose a new password by e-mail. The UI uses them to hide what this deployment does not have.',
+      'Public and cheap: no auth, no DB. `billing` is true only when a layer registered a billing surface and switched it on; `authMode` is `better-auth`, `oidc` or `local`; `emailLinks` is true when people can sign in or choose a new password by e-mail; `signUp` is `open`, `invite` (only with an invitation) or `closed`. The UI uses them to hide what this deployment does not have.',
     tags: ['System'],
   },
 })
 
+function signUpFor(mode: AuthMode, canMail: boolean): SignUp {
+  if (mode === 'oidc') return 'closed'
+  if (mode === 'better-auth') return 'open'
+  // A new account waits for a link by e-mail.
+  return canMail ? signUpPolicy() : 'closed'
+}
+
 export default defineEventHandler(() => {
   const mode = authMode()
+  const canMail = mailConfigured()
   return {
     billing: featureEnabled('billing'),
     authMode: mode,
-    emailLinks: mode !== 'local' || mailConfigured(),
+    emailLinks: mode !== 'local' || canMail,
+    signUp: signUpFor(mode, canMail),
   }
 })

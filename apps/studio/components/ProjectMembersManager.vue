@@ -45,6 +45,8 @@
     { default: () => ({ orgMembers: [], direct: [], pending: [] }) },
   )
 
+  type Saved = { emailSent?: boolean }
+  const inviteToast = useInviteToast()
   const showInvite = ref(false)
   const inviting = ref(false)
   const inviteError = ref<string | null>(null)
@@ -61,13 +63,13 @@
     inviting.value = true
     inviteError.value = null
     try {
-      await $fetch(`/api/projects/${props.projectId}/members`, {
+      const saved = await $fetch<Saved>(`/api/projects/${props.projectId}/members`, {
         method: 'POST',
         body: { email: payload.email, role: payload.role },
       })
       showInvite.value = false
       await refresh()
-      toast.success(t('toasts.inviteSent'))
+      inviteToast(saved, 'inviteSent')
     } catch (err) {
       inviteError.value = (err as Error).message
     } finally {
@@ -82,12 +84,12 @@
   async function resendInvite(inv: { id: string; email: string; role: ProjectRole }) {
     resendingId.value = inv.id
     try {
-      await $fetch(`/api/projects/${props.projectId}/members`, {
+      const saved = await $fetch<Saved>(`/api/projects/${props.projectId}/members`, {
         method: 'POST',
         body: { email: inv.email, role: inv.role },
       })
       await refresh()
-      toast.success(t('toasts.inviteResent'))
+      inviteToast(saved, 'inviteResent')
     } finally {
       resendingId.value = null
     }

@@ -8,6 +8,7 @@
   const { t } = useI18n()
   const authMode = useAuthMode()
   const emailLinks = useEmailLinks()
+  const { allowed: maySignUp, next, linkTo } = useSignUp()
   const route = useRoute()
   const email = ref('')
   const password = ref('')
@@ -89,7 +90,10 @@
               callbackURL: redirect.value,
             })
           }
-          await navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`)
+          await navigateTo({
+            path: '/verify-email',
+            query: { email: email.value, ...(own && next.value ? { redirect: next.value } : {}) },
+          })
           return
         }
         if (own) {
@@ -175,10 +179,9 @@
         <NuxtLink to="/forgot-password" class="auth-card__standalone-link">
           {{ t('auth.login.forgotPassword') }}
         </NuxtLink>
-        <!-- Sign-up is not part of Studio's own accounts yet. -->
-        <p v-if="authMode !== 'local'" class="m-0 text-tertiary">
+        <p v-if="maySignUp" class="m-0 text-tertiary">
           {{ t('auth.login.noAccount') }}
-          <NuxtLink to="/signup">{{ t('auth.login.createAccount') }}</NuxtLink>
+          <NuxtLink :to="linkTo('/signup')">{{ t('auth.login.createAccount') }}</NuxtLink>
         </p>
       </div>
     </template>

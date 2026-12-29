@@ -12,6 +12,17 @@ export interface OwnAccountsConfig {
   appUrl: string
   /** The library requires it, for its own signatures. Studio's links do not use it. */
   secret: string
+  signUp: SignUpPolicy
+}
+
+/** `invite`: only someone with an invitation can make an account. `open`: anyone can. */
+export type SignUpPolicy = 'invite' | 'open'
+
+export function signUpPolicy(env: NodeJS.ProcessEnv = process.env): SignUpPolicy {
+  const raw = env.SIGN_UP?.trim()
+  if (!raw || raw === 'invite') return 'invite'
+  if (raw === 'open') return 'open'
+  throw new AuthConfigError('SIGN_UP must be invite or open')
 }
 
 export function readOwnAccountsConfig(env: NodeJS.ProcessEnv = process.env): OwnAccountsConfig {
@@ -26,7 +37,7 @@ export function readOwnAccountsConfig(env: NodeJS.ProcessEnv = process.env): Own
       'AUTH_SECRET is required and must be at least 32 characters; make one with: openssl rand -base64 32',
     )
   }
-  return { appUrl: appOrigin(env), secret }
+  return { appUrl: appOrigin(env), secret, signUp: signUpPolicy(env) }
 }
 
 function appOrigin(env: NodeJS.ProcessEnv): string {

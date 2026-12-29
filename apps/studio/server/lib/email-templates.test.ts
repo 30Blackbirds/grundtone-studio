@@ -3,6 +3,8 @@ import {
   localeFromCookieHeader,
   confirmAccountEmail,
   magicLinkEmail,
+  accountExistsEmail,
+  finishAccountEmail,
   passwordChangedEmail,
   orgInviteEmail,
   projectInviteEmail,
@@ -56,6 +58,16 @@ describe("e-mails of Studio's own accounts", () => {
       expect(m.text).toContain(url)
       expect(m.text).toContain(warning)
       expect(m.html).toContain(`href="${url.replace('&', '&amp;')}"`)
+    }
+  })
+
+  it('a second sign-up says what to do, and that ignoring it is safe', () => {
+    for (const [locale, only, safe] of [
+      ['da', 'hvis du selv har bedt', 'er ikke ændret'],
+      ['en', 'only if you asked', 'has not changed'],
+    ] as const) {
+      expect(finishAccountEmail({ url }, locale).text).toContain(only)
+      expect(accountExistsEmail({ url }, locale).text).toContain(safe)
     }
   })
 

@@ -32,6 +32,30 @@ export type BootstrapResult =
 
 export class BootstrapError extends Error {}
 
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+export function parseOwnerEmail(raw: string): string {
+  const email = raw.trim().toLowerCase()
+  if (!EMAIL.test(email) || email.length > 320) throw new BootstrapError('invalid e-mail address')
+  return email
+}
+
+/** The organisation with a slug. It is created only when a name is given. */
+export async function findOrCreateOrg(tx: Tx, input: { orgSlug: string; orgName?: string }) {
+  if (!SLUG.test(input.orgSlug)) throw new BootstrapError('invalid organisation slug')
+  const [known] = await tx.select().from(organization).where(eq(organization.slug, input.orgSlug))
+  if (known) return { org: known, created: false }
+  const name = input.orgName?.trim()
+  if (!name || name.length > 200) {
+    throw new BootstrapError('organisation does not exist: pass a name to create it')
+  }
+  const [org] = await tx
+    .insert(organization)
+    .values({ id: randomUUID(), name, slug: input.orgSlug })
+    .returning()
+  return { org: org!, created: true }
+}
+
 /**
  * Owner by IdP identity (issuer + subject), the form to prefer: it depends on
  * no e-mail address, so it cannot be claimed by whoever can register that
@@ -46,22 +70,9 @@ export async function bootstrapOwnerBySubject(
   const subject = input.subject.trim()
   if (!issuer || !subject || subject.length > 255)
     throw new BootstrapError('invalid issuer or subject')
-  if (!SLUG.test(input.orgSlug)) throw new BootstrapError('invalid organisation slug')
   return db.transaction(async (tx) => {
-    let [org] = await tx.select().from(organization).where(eq(organization.slug, input.orgSlug))
-    let created = false
-    if (!org) {
-      const name = input.orgName?.trim()
-      if (!name || name.length > 200) {
-        throw new BootstrapError('organisation does not exist: pass a name to create it')
-      }
-      ;[org] = await tx
-        .insert(organization)
-        .values({ id: randomUUID(), name, slug: input.orgSlug })
-        .returning()
-      created = true
-    }
-    const orgId = org!.id
+    const { org, created } = await findOrCreateOrg(tx, input)
+    const orgId = org.id
     const [known] = await tx
       .select({ userId: userIdentity.userId })
       .from(userIdentity)
@@ -98,25 +109,11 @@ export async function bootstrapOwner(
   input: { email: string; orgSlug: string; orgName?: string },
   now = new Date(),
 ): Promise<BootstrapResult> {
-  const email = input.email.trim().toLowerCase()
-  if (!EMAIL.test(email) || email.length > 320) throw new BootstrapError('invalid e-mail address')
-  if (!SLUG.test(input.orgSlug)) throw new BootstrapError('invalid organisation slug')
+  const email = parseOwnerEmail(input.email)
 
   return db.transaction(async (tx) => {
-    let [org] = await tx.select().from(organization).where(eq(organization.slug, input.orgSlug))
-    let created = false
-    if (!org) {
-      const name = input.orgName?.trim()
-      if (!name || name.length > 200) {
-        throw new BootstrapError('organisation does not exist: pass a name to create it')
-      }
-      ;[org] = await tx
-        .insert(organization)
-        .values({ id: randomUUID(), name, slug: input.orgSlug })
-        .returning()
-      created = true
-    }
-    const orgId = org!.id
+    const { org, created } = await findOrCreateOrg(tx, input)
+    const orgId = org.id
     const audit = (action: 'member.added' | 'member.invited', targetLabel: string) =>
       tx.insert(auditLog).values(
         auditRow(null, {

@@ -51,7 +51,11 @@ export const orgWrites = {
   delete: (orgId: string) => call<unknown>(`/api/orgs/${seg(orgId)}`, 'DELETE'),
 
   inviteMember: (orgId: string, input: { email: string; role: string; resend?: boolean }) =>
-    call<{ id?: string }>(`/api/orgs/${seg(orgId)}/invitations`, 'POST', input),
+    call<{ id?: string; emailSent?: boolean }>(
+      `/api/orgs/${seg(orgId)}/invitations`,
+      'POST',
+      input,
+    ),
 
   acceptInvitation: (invitationId: string) =>
     call<{ invitation?: { organizationId?: string } }>(

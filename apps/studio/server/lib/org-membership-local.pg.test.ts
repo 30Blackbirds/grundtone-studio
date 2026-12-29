@@ -16,6 +16,7 @@ if (!DATABASE_URL && process.env.CI) {
 const sent: Array<{ to: string; subject: string; text: string }> = []
 vi.mock('./email', () => ({
   email: { send: async (m: { to: string; subject: string; text: string }) => void sent.push(m) },
+  mailConfigured: () => true,
 }))
 vi.mock('./email-templates', async (orig) => ({
   ...(await orig<typeof import('./email-templates')>()),

@@ -15,6 +15,7 @@ describe('readOwnAccountsConfig', () => {
     expect(readOwnAccountsConfig(base)).toEqual({
       appUrl: 'https://studio.example.com',
       secret: base.AUTH_SECRET,
+      signUp: 'invite',
     })
   })
   it.each([
@@ -27,6 +28,15 @@ describe('readOwnAccountsConfig', () => {
     const read = () => readOwnAccountsConfig({ ...base, [name]: value })
     expect(read).toThrow(name)
     if (name === 'AUTH_SECRET' && value) expect(read).not.toThrow(value)
+  })
+})
+
+describe('signUpPolicy', () => {
+  it('only invited people, unless the operator opens it; a typing error stops the start', () => {
+    expect(readOwnAccountsConfig(base).signUp).toBe('invite')
+    expect(readOwnAccountsConfig({ ...base, SIGN_UP: ' ' }).signUp).toBe('invite')
+    expect(readOwnAccountsConfig({ ...base, SIGN_UP: 'open' }).signUp).toBe('open')
+    expect(() => readOwnAccountsConfig({ ...base, SIGN_UP: 'Open' })).toThrow('SIGN_UP')
   })
 })
 

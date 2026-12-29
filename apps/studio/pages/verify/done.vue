@@ -24,7 +24,11 @@
     stash.value = readVerifyStash(sessionStorage)
   })
 
-  const continueTarget = computed(() => stash.value.next ?? '/dashboard')
+  // Confirming one of Studio's own accounts does not sign the person in.
+  const continueTarget = computed(() => {
+    const { own, next } = stash.value
+    return own && next ? { path: '/login', query: { redirect: next } } : (next ?? '/dashboard')
+  })
 
   const resending = ref(false)
   const resent = ref(false)

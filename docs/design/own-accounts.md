@@ -3,8 +3,8 @@
 Studio can keep its own accounts, with an e-mail address and a password, so an installation needs
 nothing but PostgreSQL and object storage. Company sign-in with OpenID Connect stays an option.
 
-**Status:** being built. Signing in and out works, and so do links by e-mail: confirm an address,
-choose a new password, sign in. Accounts cannot be created yet. The mode is off unless it is chosen,
+**Status:** being built. The first owner, invitations, sign-up, signing in and out and links by
+e-mail work. People cannot change or delete their account yet. The mode is off unless it is chosen,
 and it is not ready for a real installation.
 
 ## How it works
@@ -30,13 +30,40 @@ discarded as it is made (`server/lib/own-accounts/library.ts`).
 `local_user` is separate because the library finds people by e-mail address, and `app_user` may hold
 the same address twice: Studio never joins two sign-ins because their addresses match.
 
+## Making an account
+
+| Who             | How                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| The first owner | The operator runs `bootstrap:owner --email`. It prints a link for choosing a password                                             |
+| Someone invited | Creates it from the invitation, with the invited address, and chooses a password by e-mail                                        |
+| Anyone          | Only with `SIGN_UP=open`. The account has no access until someone gives it, or creates an organisation where `ORG_CREATION=users` |
+
+- **There is no first person who takes a new Studio.** Only someone who can run a command against
+  the database makes an owner out of nothing.
+- **The invitation is checked by the server.** It must be open, and it is good for its own address
+  only. The page is a convenience.
+- **Sign-up asks for a name and an address, not a password.** The password is chosen through a link
+  in an e-mail, which confirms the address too. So nobody can prepare an account for someone else
+  and know its password, and signing in never tells whether an address was free. If the hour has
+  passed, the person asks for a new link.
+- **An invitation does not confirm the address.** Its link is part of a page address, which can end
+  up in an access log.
+- **The answer to a sign-up is the same whether the address has an account or not**, and it is given
+  before that is looked up. Only the e-mail tells: choose a password, or "you already have an
+  account".
+- **The invitation survives.** Its page follows along through sign-up, the e-mail and sign-in.
+- **An invitation that cannot be mailed is saved**, and the page says that it was not sent. With no
+  mail server at all, `account:link --for invitation` makes one link that takes the person from
+  choosing a password to accepting. The link is not written to the log.
+- Sign-up has no puzzle against robots. The limits below and the invitation do that work.
+
 ## Links by e-mail
 
-| Link               | Lasts      | Opens             | What it does                                               |
-| ------------------ | ---------- | ----------------- | ---------------------------------------------------------- |
-| Confirm an address | 24 hours   | `/verify`         | Marks the address as confirmed. Opens no session           |
-| Choose a password  | 1 hour     | `/reset-password` | Sets the password, ends every session and every other link |
-| Sign in            | 10 minutes | `/sign-in-link`   | Opens a session when the person presses the button         |
+| Link               | Lasts      | Opens             | What it does                                                                     |
+| ------------------ | ---------- | ----------------- | -------------------------------------------------------------------------------- |
+| Confirm an address | 24 hours   | `/verify`         | Marks the address as confirmed. Opens no session                                 |
+| Choose a password  | 1 hour     | `/reset-password` | Sets the password, confirms the address, ends every session and every other link |
+| Sign in            | 10 minutes | `/sign-in-link`   | Opens a session when the person presses the button                               |
 
 - **Studio makes the links itself.** The library's confirmation link works until it expires, however
   often it is opened. Studio's are rows that are deleted when they are used, inside the transaction
@@ -61,7 +88,8 @@ the same address twice: Studio never joins two sign-ins because their addresses 
   and the person gets an e-mail about it.
 
 Without a mail server (`SMTP_HOST` unset) no link is sent or logged. The pages say so, and the
-operator can make a link: `pnpm account:link --email <address> --for password`.
+operator can make a link: `pnpm account:link --email <address> --for password`. Sign-up is closed
+too.
 
 ## Rules
 
@@ -70,8 +98,8 @@ operator can make a link: `pnpm account:link --email <address> --for password`.
   change that here.
 - 10 tries per address and 60 per network address in 15 minutes, whether the account exists or not.
   A successful sign-in or a new password clears the count for the address.
-- 5 e-mails of each kind per address and 30 per network address in 15 minutes. A network address can
-  use, or guess at, 60 links in 15 minutes.
+- 5 e-mails of each kind, sign-up included, per address and 30 per network address in 15 minutes. A
+  network address can use, or guess at, 60 links in 15 minutes.
 - An IPv6 visitor is counted by network (/64), because one connection has all the addresses in it.
 - A session ends after 8 hours without a request, and 7 days after sign-in.
 - The session cookie has another name than in `oidc` mode, so nobody stays signed in when the mode
@@ -81,6 +109,5 @@ operator can make a link: `pnpm account:link --email <address> --for password`.
 
 ## Still to come
 
-1. The first owner, sign-up and invitations.
-2. The account page: name, password, e-mail, sessions, deletion.
-3. Company sign-in next to own accounts.
+1. The account page: name, password, e-mail, sessions, deletion.
+2. Company sign-in next to own accounts.

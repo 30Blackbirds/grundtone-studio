@@ -202,27 +202,45 @@ Restore by loading the dump into an empty database and restoring the bucket.
 `AUTH_MODE` picks where people sign in. In `oidc` mode Studio checks its settings at startup and
 refuses to start when one is missing or invalid.
 
-### Studio's own accounts (`AUTH_MODE=local`, not ready for use)
+### Studio's own accounts (`AUTH_MODE=local`, being built)
 
 People sign in with an e-mail address and a password that Studio keeps itself; no other service is
 needed. They can also sign in, confirm their address or choose a new password with a link by e-mail.
-**There is no way to create an account yet**, so do not choose this mode for a real installation.
-How it works, and the plan, is in [docs/design/own-accounts.md](docs/design/own-accounts.md).
+**People cannot change or delete their account yet**, so wait with a real installation. How it
+works, and the plan, is in [docs/design/own-accounts.md](docs/design/own-accounts.md).
 
-| Variable      | Default  | Notes                                                            |
-| ------------- | -------- | ---------------------------------------------------------------- |
-| `AUTH_SECRET` | required | At least 32 characters. Make one with `openssl rand -base64 32`. |
+| Variable      | Default  | Notes                                                                                          |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `AUTH_SECRET` | required | At least 32 characters. Make one with `openssl rand -base64 32`.                               |
+| `SIGN_UP`     | `invite` | `invite`: only someone with an invitation can create an account. `open`: anyone who can visit. |
 
 `AUTHORIZER=local` and `NUXT_PUBLIC_APP_URL` are required too; the links in e-mails start with
-`NUXT_PUBLIC_APP_URL`. E-mail needs `SMTP_HOST`. Without it Studio starts and people can sign in
-with a password, but no link is sent. The operator can make one, and must give it to the person over
+`NUXT_PUBLIC_APP_URL`.
+
+**Make the first owner** with a command. Nobody becomes owner by being the first to sign up:
+
+```bash
+pnpm --filter @grundtone-studio/studio bootstrap:owner \
+  --email kim@example.com --person "Kim Gordon" --org acme --name "Acme"
+```
+
+It prints a link, once, where the owner chooses a password within 1 hour. `--name` creates the
+organisation when it does not exist. The command is also the way back in when every owner is gone.
+The owner then invites everyone else from the member page, and each of them creates an account from
+the invitation. In `open` mode a new account gives access to nothing until someone invites it,
+unless `ORG_CREATION=users` lets everyone create an organisation.
+
+E-mail needs `SMTP_HOST`. Without it Studio starts and people can sign in with a password, but no
+link is sent and nobody can sign up. The operator can make one, and must give it to the person over
 a safe channel, because it lets whoever has it into the account:
 
 ```bash
 pnpm --filter @grundtone-studio/studio account:link --email joan@example.com --for password
 ```
 
-`--for` is `password` (lasts 1 hour), `confirm` (24 hours) or `sign-in` (10 minutes).
+`--for` is `password` (lasts 1 hour), `confirm` (24 hours), `sign-in` (10 minutes) or `invitation`.
+The last one is for someone whose invitation could not be sent: they choose a password within 1
+hour, sign in and accept. An earlier link to the same invitation to an organisation stops working.
 
 Sign-in is limited to 10 tries per e-mail address and 60 per network address in 15 minutes. The
 count is kept in memory, so each process counts for itself. Behind a reverse proxy on a private

@@ -18,6 +18,10 @@ user-facing change rather than a single release tag. The companion SDK
   their address, choose a new password and sign in with a link. Each link works once. A new password
   ends every session. Without a mail server the operator makes the link with `account:link`. Adds
   the table `local_link`.
+- **Own accounts, first owner and sign-up (being built).** With `AUTH_MODE=local` the operator makes
+  the first owner with `bootstrap:owner`, and invited people create their own account and choose the
+  password through a link in an e-mail. `SIGN_UP=open` lets anyone create one. The invitation is
+  still waiting after the address is confirmed.
 - **Less data to Sentry.** When Sentry is on, the server no longer sends request and response
   bodies, local variables or the values in database queries, and the browser removes link tokens and
   e-mail addresses from page addresses.
@@ -45,6 +49,8 @@ user-facing change rather than a single release tag. The companion SDK
 - **Secret and provisioning keys work without a sign-in service.** With `AUTHORIZER=local` Studio
   checks `sk_…` and `prov_…` keys against its own database. Before, every such key was answered with
   401 unless a separate auth service was running. `AUTHORIZER=pdp` still uses the auth service.
+- **An invitation whose e-mail cannot be sent is kept.** The page says that it is saved but not
+  sent. Before, it was saved while the page showed an error.
 - **Clearer limits for API keys.** The requests-per-minute limit shown on a secret key is now
   applied. Member lists, organisation actions and the account export are for people only. Deleting
   an organisation revokes its keys.

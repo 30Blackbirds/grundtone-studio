@@ -50,7 +50,12 @@ vi.mock('~~/server/lib/project-access', () => ({
 }))
 
 const sendEmail = vi.fn()
-vi.mock('~~/server/lib/email', () => ({ email: { send: (m: unknown) => sendEmail(m) } }))
+let mailServer = true
+vi.mock('~~/server/lib/email', () => ({
+  email: { send: (m: unknown) => sendEmail(m) },
+  mailConfigured: () => mailServer,
+  mailErrorCode: () => 'ECONNREFUSED',
+}))
 vi.mock('~~/server/lib/email-templates', () => ({
   localeFromEvent: () => 'en',
   projectInviteEmail: () => ({ subject: 's', html: 'h', text: 't' }),
@@ -66,7 +71,7 @@ vi.mock('~~/server/lib/audit', () => ({
 
 const handler = (await import('./members.post')).default as unknown as (
   event: unknown,
-) => Promise<{ id: string }>
+) => Promise<{ id: string; emailSent: boolean }>
 
 const invite = (body: unknown) => handler(fakeEvent({ params: { projectId: PROJECT.id }, body }))
 
@@ -74,6 +79,8 @@ beforeEach(() => {
   pending.length = 0
   writes.length = 0
   auditEvents.length = 0
+  vi.unstubAllEnvs()
+  mailServer = true
   sendEmail.mockReset()
   sendEmail.mockResolvedValue(undefined)
   requireProjectAccess.mockReset()
@@ -122,12 +129,39 @@ describe('POST /api/projects/[projectId]/members — audit (riff mfhvuk8515gubxh
     })
   })
 
-  it('the invitation is still audited when sending the email fails', async () => {
-    sendEmail.mockRejectedValue(new Error('smtp down'))
-    await expect(invite({ email: 'new@example.com', role: 'viewer' })).rejects.toThrow('smtp down')
+  it('is saved and audited when the e-mail cannot be sent, and the answer says so', async () => {
+    expect(await invite({ email: 'new@example.com', role: 'viewer' })).toMatchObject({
+      emailSent: true,
+    })
+    sendEmail.mockRejectedValue(new Error('550 no mailbox <new@example.com>'))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await invite({ email: 'new@example.com', role: 'viewer' })).toMatchObject({
+      id: 'inv-new',
+      emailSent: false,
+    })
+    const logged = JSON.stringify(log.mock.calls)
+    log.mockRestore()
+    expect(logged).toContain('ECONNREFUSED')
+    expect(logged).not.toContain('new@example.com')
+    expect(writes).toHaveLength(2)
+    expect(auditEvents).toHaveLength(2)
+  })
 
-    expect(writes).toHaveLength(1)
-    expect(auditEvents).toHaveLength(1)
+  it('in the other modes a missing mail server still means the server log', async () => {
+    mailServer = false
+    expect(await invite({ email: 'new@example.com', role: 'viewer' })).toMatchObject({
+      emailSent: true,
+    })
+    expect(sendEmail).toHaveBeenCalledOnce()
+  })
+
+  it('own accounts without a mail server: the link is not written to the log', async () => {
+    vi.stubEnv('AUTH_MODE', 'local')
+    mailServer = false
+    expect(await invite({ email: 'new@example.com', role: 'viewer' })).toMatchObject({
+      emailSent: false,
+    })
+    expect(sendEmail).not.toHaveBeenCalled()
   })
 
   it('an invalid body writes and audits nothing', async () => {
