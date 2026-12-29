@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, isNull, lte, ne } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { appSession, appUser, orgMember, organization } from '../../db/schema'
+import { appSession, appUser, localLink, orgMember, organization } from '../../db/schema'
 import type { OidcConfig } from './config'
 
 // Studio-owned browser sessions (AUTH_MODE=oidc). See
@@ -154,6 +154,8 @@ export async function disableUser(db: Db, userId: string, now = new Date()): Pro
       .returning({ id: appUser.id })
     if (updated.length === 0) return false
     await tx.delete(appSession).where(eq(appSession.userId, userId))
+    // A link sent before this must not work again when the person is enabled.
+    await tx.delete(localLink).where(eq(localLink.userId, userId))
     return true
   })
 }

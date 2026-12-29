@@ -19,6 +19,17 @@ import { destroySession, resolveSession } from './sessions'
 const MEMBER_PAGE = 200
 const UUID = /^[0-9a-f-]{36}$/i
 
+const links = () => import('../own-accounts/email-links')
+const OWN_ACCOUNT_POSTS: Record<string, (event: H3Event) => Promise<unknown>> = {
+  'sign-in/email': async (e) => (await import('../own-accounts/sign-in')).signInWithPassword(e),
+  'sign-in/magic-link': async (e) => (await links()).requestLink(e, 'sign-in'),
+  'sign-in/link': async (e) => (await links()).signInWithLink(e),
+  'send-verification-email': async (e) => (await links()).requestLink(e, 'confirm'),
+  'verify-email': async (e) => (await links()).confirmEmail(e),
+  'request-password-reset': async (e) => (await links()).requestLink(e, 'password'),
+  'reset-password': async (e) => (await links()).resetPassword(e),
+}
+
 function unsupported(key: string): never {
   if (authMode() === 'local') {
     throw createError({
@@ -70,9 +81,9 @@ export async function answerAuthPath(event: H3Event): Promise<unknown> {
     }
   }
 
-  if (key === 'sign-in/email' && method === 'POST' && authMode() === 'local') {
-    const { signInWithPassword } = await import('../own-accounts/sign-in')
-    return signInWithPassword(event)
+  if (method === 'POST' && authMode() === 'local') {
+    const answer = OWN_ACCOUNT_POSTS[key]
+    if (answer) return answer(event)
   }
 
   if (key === 'sign-out' && method === 'POST') {

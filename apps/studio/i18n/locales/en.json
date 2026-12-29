@@ -204,14 +204,20 @@
         "sentHeading": "Login link sent",
         "sentBody": "We've sent a login link to {email}. It expires in 5 minutes.",
         "emailRequired": "Enter your email first and we'll send the link there.",
-        "error": "Could not send the login link"
+        "error": "Could not send the login link",
+        "sentBodyOwn": "If {email} has an account, a link is on its way. It works once and expires in 10 minutes."
       },
       "errors": {
         "invalid_credentials": "Wrong email or password.",
         "email_unverified": "Your email address is not confirmed yet. Ask the person who runs this Studio.",
         "account_disabled": "This account is disabled. Ask the person who runs this Studio.",
         "too_many_attempts": "Too many attempts. Wait 15 minutes and try again.",
-        "unavailable": "Sign-in does not work right now. Try again in a moment."
+        "unavailable": "Sign-in does not work right now. Try again in a moment.",
+        "mail_unavailable": "This Studio cannot send email. Ask the person who runs it for a link.",
+        "link_invalid": "This link is not valid. It may already have been used.",
+        "link_expired": "This link has expired.",
+        "password_too_short": "Use at least 12 characters.",
+        "link_wrong_account": "You are signed in as someone else. The link belongs to another account."
       }
     },
     "signup": {
@@ -246,12 +252,17 @@
       "invalidToken": "This link is invalid or has expired.",
       "mismatch": "Passwords do not match.",
       "requestNewLink": "Request a new link",
-      "error": "Could not update password"
+      "error": "Could not update password",
+      "rule": "At least 12 characters. You are signed out everywhere when the password changes."
     },
     "backToSignIn": "Back to sign in",
     "oidc": {
       "intro": "Sign in with your organisation's account.",
       "continue": "Continue to sign in"
+    },
+    "signInLink": {
+      "body": "Press the button to sign in. The link works once.",
+      "requestNew": "Get a new link"
     }
   },
   "orgs": {
@@ -754,7 +765,10 @@
   },
   "verify": {
     "title": "Confirming your email…",
-    "body": "One moment — we'll sign you in automatically once it's done."
+    "body": "One moment — we'll sign you in automatically once it's done.",
+    "ownTitle": "Confirm your email",
+    "ownBody": "Press the button to confirm {email}. Do it only if you made this account.",
+    "ownSubmit": "Confirm email"
   },
   "verifyDone": {
     "successTitle": "Your email is confirmed",
@@ -771,7 +785,11 @@
     "signUp": "Create account →",
     "wrongUserTitle": "This link belongs to another account",
     "wrongUserBody": "You're signed in as a different user than this link belongs to. Sign out and open the link again to confirm.",
-    "signOutRetry": "Sign out and try again"
+    "signOutRetry": "Sign out and try again",
+    "successBodyOwn": "You can sign in now.",
+    "failedTitle": "We couldn't confirm your email",
+    "failedBody": "Something went wrong in Studio. Your link still works, so try again in a moment.",
+    "retry": "Try again"
   },
   "audit": {
     "title": "Audit log",
@@ -815,7 +833,9 @@
       "member.sync_removed": "Removed by sync with auth",
       "member.backfilled": "Loaded from auth",
       "member.disabled": "Disabled by the operator",
-      "member.enabled": "Enabled by the operator"
+      "member.enabled": "Enabled by the operator",
+      "account.password_changed": "Chose a new password",
+      "account.link_created": "Account link made by the operator"
     },
     "loadOlder": "Load older",
     "exportCsv": "Export CSV",

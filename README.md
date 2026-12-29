@@ -205,21 +205,31 @@ refuses to start when one is missing or invalid.
 ### Studio's own accounts (`AUTH_MODE=local`, not ready for use)
 
 People sign in with an e-mail address and a password that Studio keeps itself; no other service is
-needed. **Only signing in and out works so far.** There is no way to create an account, reset a
-password or change one yet, so do not choose this mode for a real installation. The plan is in
-[docs/design/own-accounts.md](docs/design/own-accounts.md).
+needed. They can also sign in, confirm their address or choose a new password with a link by e-mail.
+**There is no way to create an account yet**, so do not choose this mode for a real installation.
+How it works, and the plan, is in [docs/design/own-accounts.md](docs/design/own-accounts.md).
 
 | Variable      | Default  | Notes                                                            |
 | ------------- | -------- | ---------------------------------------------------------------- |
 | `AUTH_SECRET` | required | At least 32 characters. Make one with `openssl rand -base64 32`. |
 
-`AUTHORIZER=local` and `NUXT_PUBLIC_APP_URL` are required too. Sign-in is limited to 10 tries per
-e-mail address and 60 per network address in 15 minutes. The count is kept in memory, so each
-process counts for itself. Behind a reverse proxy on a private address, Studio counts by the last
-entry in `X-Forwarded-For`; with two proxies in a row that is the outer proxy, and its visitors
-share one count. Put a reverse proxy in front, also on an internal network: without one, a visitor
-on a private address can write that header and avoid the network limit. IPv6 visitors are counted by
-network (/64).
+`AUTHORIZER=local` and `NUXT_PUBLIC_APP_URL` are required too; the links in e-mails start with
+`NUXT_PUBLIC_APP_URL`. E-mail needs `SMTP_HOST`. Without it Studio starts and people can sign in
+with a password, but no link is sent. The operator can make one, and must give it to the person over
+a safe channel, because it lets whoever has it into the account:
+
+```bash
+pnpm --filter @grundtone-studio/studio account:link --email joan@example.com --for password
+```
+
+`--for` is `password` (lasts 1 hour), `confirm` (24 hours) or `sign-in` (10 minutes).
+
+Sign-in is limited to 10 tries per e-mail address and 60 per network address in 15 minutes. The
+count is kept in memory, so each process counts for itself. Behind a reverse proxy on a private
+address, Studio counts by the last entry in `X-Forwarded-For`; with two proxies in a row that is the
+outer proxy, and its visitors share one count. Put a reverse proxy in front, also on an internal
+network: without one, a visitor on a private address can write that header and avoid the network
+limit. IPv6 visitors are counted by network (/64).
 
 ### Standalone: any OpenID Connect provider (`AUTH_MODE=oidc`)
 

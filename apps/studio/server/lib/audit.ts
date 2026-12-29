@@ -37,6 +37,8 @@ export type AuditAction =
   | 'member.backfilled'
   | 'member.disabled'
   | 'member.enabled'
+  | 'account.password_changed'
+  | 'account.link_created'
 
 export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'member.invited',
@@ -70,6 +72,8 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'member.backfilled',
   'member.disabled',
   'member.enabled',
+  'account.password_changed',
+  'account.link_created',
 ]
 
 export interface AuditEventInput {

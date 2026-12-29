@@ -1,11 +1,18 @@
 <script setup lang="ts">
   import { authClient } from '~~/lib/auth-client'
-  import { readVerifyStash, verifyApiUrl, verifyDoneState } from '~~/lib/verify-flow'
+  import { ownAccountError } from '~~/lib/own-account-errors'
+  import {
+    ownVerifyResult,
+    readVerifyStash,
+    verifyApiUrl,
+    verifyDoneState,
+  } from '~~/lib/verify-flow'
 
   definePageMeta({ layout: 'auth' })
 
   const { t } = useI18n()
   const route = useRoute()
+  const authMode = useAuthMode()
 
   // Forlæg: redesign-verify-done.html — 5 states mod auths låste enum.
   // "Allerede bekræftet" ER succes (endpointet gennemfører igen uden error-
@@ -28,10 +35,16 @@
     if (!email) return
     resending.value = true
     resendError.value = null
-    const res = await authClient.sendVerificationEmail({ email, callbackURL: '/dashboard' })
+    const res = await authClient.sendVerificationEmail({
+      email,
+      callbackURL: (stash.value.own && stash.value.next) || '/dashboard',
+    })
     resending.value = false
     if (res.error) {
-      resendError.value = res.error.message ?? t('verifyEmail.resendError')
+      const own = ownAccountError(res.error)
+      resendError.value = own
+        ? t(`auth.login.errors.${own}`)
+        : (res.error.message ?? t('verifyEmail.resendError'))
       return
     }
     resent.value = true
@@ -42,10 +55,30 @@
   // direkte, så brugeren slipper for at finde mailen frem igen.
   const signingOut = ref(false)
 
+  async function confirmOwn(token: string) {
+    const res = await authClient.$fetch('/verify-email', { method: 'POST', body: { token } })
+    await navigateTo(ownVerifyResult(res.error), { replace: true })
+  }
+
+  const retrying = ref(false)
+
+  async function retry() {
+    const token = stash.value.token
+    if (!token) return navigateTo('/login')
+    retrying.value = true
+    await confirmOwn(token)
+    retrying.value = false
+  }
+
   async function signOutAndRetry() {
     signingOut.value = true
     await authClient.signOut()
     const token = stash.value.token
+    if (token && stash.value.own) {
+      await confirmOwn(token)
+      signingOut.value = false
+      return
+    }
     if (token) {
       window.location.href = verifyApiUrl(token)
       return
@@ -58,7 +91,9 @@
 <template>
   <AuthCard v-if="state === 'success'" :title="t('verifyDone.successTitle')">
     <div class="verify-icon verify-icon--ok" aria-hidden="true">✓</div>
-    <p class="text-tertiary">{{ t('verifyDone.successBody') }}</p>
+    <p class="text-tertiary">
+      {{ t(authMode === 'local' ? 'verifyDone.successBodyOwn' : 'verifyDone.successBody') }}
+    </p>
     <GTButton block @click="navigateTo(continueTarget)">
       {{ t('verifyDone.continue') }}
     </GTButton>
@@ -93,6 +128,12 @@
     <GTButton block :loading="signingOut" @click="signOutAndRetry">
       {{ t('verifyDone.signOutRetry') }}
     </GTButton>
+  </AuthCard>
+
+  <AuthCard v-else-if="state === 'failed'" :title="t('verifyDone.failedTitle')">
+    <div class="verify-icon verify-icon--warn" aria-hidden="true">⚠</div>
+    <p class="text-tertiary">{{ t('verifyDone.failedBody') }}</p>
+    <GTButton block :loading="retrying" @click="retry">{{ t('verifyDone.retry') }}</GTButton>
   </AuthCard>
 
   <AuthCard v-else :title="t('verifyDone.invalidTitle')">

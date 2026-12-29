@@ -1,11 +1,14 @@
 <script setup lang="ts">
   import { authClient } from '~~/lib/auth-client'
   import { solveAltchaChallenge } from '~~/composables/useAltcha'
+  import { ownAccountError } from '~~/lib/own-account-errors'
 
   definePageMeta({ layout: 'auth' })
 
   const { t } = useI18n()
   const config = useRuntimeConfig()
+  const authMode = useAuthMode()
+  const emailLinks = useEmailLinks()
   const email = ref('')
   const pending = ref(false)
   const sent = ref(false)
@@ -15,7 +18,7 @@
     pending.value = true
     error.value = null
     try {
-      const captchaToken = await solveAltchaChallenge()
+      const captchaToken = authMode.value === 'local' ? '' : await solveAltchaChallenge()
       const headers: Record<string, string> = {}
       if (captchaToken) headers['x-captcha-response'] = captchaToken
 
@@ -26,7 +29,10 @@
         fetchOptions: { headers },
       })
       if (res.error) {
-        error.value = res.error.message ?? t('auth.forgotPassword.error')
+        const own = ownAccountError(res.error)
+        error.value = own
+          ? t(`auth.login.errors.${own}`)
+          : (res.error.message ?? t('auth.forgotPassword.error'))
         return
       }
       sent.value = true
@@ -40,11 +46,16 @@
 
 <template>
   <AuthCard :title="t('auth.forgotPassword.title')">
-    <p class="text-tertiary">{{ t('auth.forgotPassword.body') }}</p>
+    <GTAlert
+      v-if="!emailLinks"
+      variant="warning"
+      :heading="t('auth.login.errors.mail_unavailable')"
+    />
+    <p v-else class="text-tertiary">{{ t('auth.forgotPassword.body') }}</p>
 
     <GTAlert v-if="sent" variant="success" :heading="t('auth.forgotPassword.sent')" />
 
-    <form v-else class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
+    <form v-else-if="emailLinks" class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
       <GTInput
         v-model="email"
         type="email"

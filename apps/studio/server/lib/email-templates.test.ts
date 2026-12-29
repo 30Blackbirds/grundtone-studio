@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   localeFromCookieHeader,
+  confirmAccountEmail,
   magicLinkEmail,
+  passwordChangedEmail,
   orgInviteEmail,
   projectInviteEmail,
   resetPasswordEmail,
@@ -39,6 +41,27 @@ describe('magicLinkEmail', () => {
     const m = magicLinkEmail(args, 'en')
     expect(m.subject).toBe('Sign in to Grundtone Studio')
     expect(m.text).toContain(args.url)
+  })
+})
+
+describe("e-mails of Studio's own accounts", () => {
+  const url = 'https://studio.example.com/verify#token=abc&email=joan%40example.com'
+
+  it('the confirmation says to confirm only your own account, in both languages', () => {
+    for (const [locale, warning] of [
+      ['da', 'hvis det var dig'],
+      ['en', 'only if that was you'],
+    ] as const) {
+      const m = confirmAccountEmail({ url }, locale)
+      expect(m.text).toContain(url)
+      expect(m.text).toContain(warning)
+      expect(m.html).toContain(`href="${url.replace('&', '&amp;')}"`)
+    }
+  })
+
+  it('the notice of a new password carries no link', () => {
+    for (const locale of ['da', 'en'] as const)
+      expect(passwordChangedEmail(locale).text).not.toContain('http')
   })
 })
 

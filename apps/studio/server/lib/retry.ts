@@ -12,6 +12,8 @@ export interface RetryOptions {
   factor: number
   // Tag for logs so a flaky destination is easy to spot.
   label?: string
+  // What to log about a failure. Default: its message.
+  describe?: (err: unknown) => string
 }
 
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Promise<T> {
@@ -41,7 +43,7 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Pr
       if (isLast) break
       console.warn(
         `[retry] attempt ${i + 1}/${opts.attempts} failed${opts.label ? ` for ${opts.label}` : ''}: ${
-          (err as Error)?.message ?? String(err)
+          opts.describe?.(err) ?? (err as Error)?.message ?? String(err)
         } — retrying in ${delay}ms`,
       )
       await sleep(delay)

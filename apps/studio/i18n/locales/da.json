@@ -204,14 +204,20 @@
         "sentHeading": "Login-link sendt",
         "sentBody": "Vi har sendt et login-link til {email}. Det udløber om 5 minutter.",
         "emailRequired": "Udfyld din email først, så sender vi linket dertil.",
-        "error": "Kunne ikke sende login-link"
+        "error": "Kunne ikke sende login-link",
+        "sentBodyOwn": "Hvis {email} har en konto, er et link på vej. Det virker én gang og udløber om 10 minutter."
       },
       "errors": {
         "invalid_credentials": "Forkert email eller adgangskode.",
         "email_unverified": "Din email er ikke bekræftet endnu. Kontakt den, der driver dette Studio.",
         "account_disabled": "Kontoen er lukket. Kontakt den, der driver dette Studio.",
         "too_many_attempts": "For mange forsøg. Vent 15 minutter, og prøv igen.",
-        "unavailable": "Login virker ikke lige nu. Prøv igen om lidt."
+        "unavailable": "Login virker ikke lige nu. Prøv igen om lidt.",
+        "mail_unavailable": "Dette Studio kan ikke sende e-mail. Bed den, der driver det, om et link.",
+        "link_invalid": "Linket er ikke gyldigt. Det er måske allerede brugt.",
+        "link_expired": "Linket er udløbet.",
+        "password_too_short": "Brug mindst 12 tegn.",
+        "link_wrong_account": "Du er logget ind som en anden. Linket hører til en anden konto."
       }
     },
     "signup": {
@@ -246,12 +252,17 @@
       "invalidToken": "Linket er ugyldigt eller udløbet.",
       "mismatch": "Adgangskoderne matcher ikke.",
       "requestNewLink": "Anmod om nyt link",
-      "error": "Kunne ikke opdatere adgangskode"
+      "error": "Kunne ikke opdatere adgangskode",
+      "rule": "Mindst 12 tegn. Du bliver logget ud alle steder, når adgangskoden ændres."
     },
     "backToSignIn": "Tilbage til log ind",
     "oidc": {
       "intro": "Log ind med din organisations konto.",
       "continue": "Fortsæt til log ind"
+    },
+    "signInLink": {
+      "body": "Tryk på knappen for at logge ind. Linket virker én gang.",
+      "requestNew": "Få et nyt link"
     }
   },
   "orgs": {
@@ -754,7 +765,10 @@
   },
   "verify": {
     "title": "Bekræfter din email…",
-    "body": "Et øjeblik — vi logger dig ind automatisk når det er gjort."
+    "body": "Et øjeblik — vi logger dig ind automatisk når det er gjort.",
+    "ownTitle": "Bekræft din email",
+    "ownBody": "Tryk på knappen for at bekræfte {email}. Gør det kun, hvis du selv har oprettet kontoen.",
+    "ownSubmit": "Bekræft email"
   },
   "verifyDone": {
     "successTitle": "Din email er bekræftet",
@@ -771,7 +785,11 @@
     "signUp": "Opret konto →",
     "wrongUserTitle": "Linket hører til en anden konto",
     "wrongUserBody": "Du er logget ind som en anden bruger end det her link tilhører. Log ud og åbn linket igen for at bekræfte.",
-    "signOutRetry": "Log ud og prøv igen"
+    "signOutRetry": "Log ud og prøv igen",
+    "successBodyOwn": "Du kan logge ind nu.",
+    "failedTitle": "Vi kunne ikke bekræfte din email",
+    "failedBody": "Noget gik galt i Studio. Dit link virker stadig, så prøv igen om lidt.",
+    "retry": "Prøv igen"
   },
   "audit": {
     "title": "Revisionslog",
@@ -815,7 +833,9 @@
       "member.sync_removed": "Fjernet ved afstemning med auth",
       "member.backfilled": "Indlæst fra auth",
       "member.disabled": "Deaktiveret af driftsansvarlig",
-      "member.enabled": "Genaktiveret af driftsansvarlig"
+      "member.enabled": "Genaktiveret af driftsansvarlig",
+      "account.password_changed": "Valgte ny adgangskode",
+      "account.link_created": "Konto-link lavet af driftsansvarlig"
     },
     "loadOlder": "Indlæs ældre",
     "exportCsv": "Eksportér CSV",

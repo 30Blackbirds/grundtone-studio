@@ -525,6 +525,28 @@ export const localAccount = pgTable(
   (t) => [uniqueIndex('local_account_unique_idx').on(t.userId, t.providerId)],
 )
 
+// One-time links sent by e-mail to people with an own account.
+export const localLink = pgTable(
+  'local_link',
+  {
+    // A hash: whoever reads the table cannot use the links in it.
+    tokenHash: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => localUser.id, { onDelete: 'cascade' }),
+    // `confirm`, `password` or `sign-in` (server/lib/own-accounts/links.ts).
+    purpose: text().notNull(),
+    // The address it was made for: a link dies when the address changes.
+    email: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('local_link_user_idx').on(t.userId),
+    index('local_link_expires_idx').on(t.expiresAt),
+  ],
+)
+
 // ─── Studio-owned organisations (AUTH_MODE oidc or local) ──────────────────────────
 // In better-auth mode organisations live in the auth service and these two
 // tables stay empty. org_member (above) is shared: its organizationId is this

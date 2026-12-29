@@ -4,11 +4,13 @@ import type { SessionConfig } from '../session-config'
 // Settings of Studio's own accounts (AUTH_MODE=local). See
 // docs/design/own-accounts.md.
 
+export const MIN_PASSWORD_LENGTH = 12
+
 const HOUR = 60 * 60 * 1000
 
 export interface OwnAccountsConfig {
   appUrl: string
-  /** Signs the library's one-time links. */
+  /** The library requires it, for its own signatures. Studio's links do not use it. */
   secret: string
 }
 

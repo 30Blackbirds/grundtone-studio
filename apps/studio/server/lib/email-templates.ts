@@ -64,39 +64,69 @@ export interface RenderedEmail {
 
 // ─── Templates ──────────────────────────────────────────────────────────
 
+/** A short e-mail: some text, one link, some more text. */
+function linkEmail(subject: string, before: string, url: string, after: string): RenderedEmail {
+  return {
+    subject,
+    text: [before, '', url, '', after].join('\n'),
+    html: `<p>${esc(before)}</p><p><a href="${esc(url)}">${esc(url)}</a></p><p>${esc(after)}</p>`,
+  }
+}
+
 export interface MagicLinkArgs {
   url: string
 }
 
 export function magicLinkEmail(
-  args: MagicLinkArgs,
+  { url }: MagicLinkArgs,
   locale: Locale = DEFAULT_LOCALE,
 ): RenderedEmail {
-  const url = args.url
-  if (locale === 'da') {
-    return {
-      subject: 'Log ind på Grundtone Studio',
-      text: [
+  return locale === 'da'
+    ? linkEmail(
+        'Log ind på Grundtone Studio',
         'Klik på linket nedenfor for at logge ind:',
-        '',
         url,
-        '',
-        'Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.',
-      ].join('\n'),
-      html: `<p>Klik på linket nedenfor for at logge ind:</p><p><a href="${esc(url)}">${esc(url)}</a></p><p>Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.</p>`,
-    }
-  }
-  return {
-    subject: 'Sign in to Grundtone Studio',
-    text: [
-      'Click the link below to sign in:',
-      '',
-      url,
-      '',
-      `If you didn't request this, ignore this email.`,
-    ].join('\n'),
-    html: `<p>Click the link below to sign in:</p><p><a href="${esc(url)}">${esc(url)}</a></p><p>If you didn't request this, ignore this email.</p>`,
-  }
+        'Linket virker én gang og udløber om 10 minutter. Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.',
+      )
+    : linkEmail(
+        'Sign in to Grundtone Studio',
+        'Click the link below to sign in:',
+        url,
+        "The link works once and expires in 10 minutes. If you didn't request this, ignore this email.",
+      )
+}
+
+export function confirmAccountEmail(
+  { url }: MagicLinkArgs,
+  locale: Locale = DEFAULT_LOCALE,
+): RenderedEmail {
+  return locale === 'da'
+    ? linkEmail(
+        'Bekræft din e-mail til Grundtone Studio',
+        'Der er oprettet en konto i Grundtone Studio med denne e-mailadresse. Bekræft kun, hvis det var dig:',
+        url,
+        'Linket virker én gang og udløber om 24 timer. Var det ikke dig, så ignorer e-mailen. Så kan ingen bruge kontoen.',
+      )
+    : linkEmail(
+        'Confirm your email for Grundtone Studio',
+        'An account in Grundtone Studio was made with this email address. Confirm it only if that was you:',
+        url,
+        "The link works once and expires in 24 hours. If it wasn't you, ignore this email. Then nobody can use the account.",
+      )
+}
+
+export function passwordChangedEmail(locale: Locale = DEFAULT_LOCALE): RenderedEmail {
+  const [subject, body] =
+    locale === 'da'
+      ? [
+          'Din adgangskode til Grundtone Studio er ændret',
+          'Adgangskoden til din konto er ændret, og du er logget ud alle steder. Var det ikke dig, så vælg straks en ny med "Glemt adgangskode?" på login-siden.',
+        ]
+      : [
+          'Your Grundtone Studio password was changed',
+          'The password of your account was changed, and you are signed out everywhere. If it wasn\'t you, choose a new one now with "Forgot password?" on the sign-in page.',
+        ]
+  return { subject, text: body, html: `<p>${esc(body)}</p>` }
 }
 
 export interface OrgInviteArgs {

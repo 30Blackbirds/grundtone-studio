@@ -1,12 +1,27 @@
 <script setup lang="ts">
   import { resetPassword } from '~~/lib/auth-client'
+  import { ownAccountError } from '~~/lib/own-account-errors'
+  import { readLinkFragment } from '~~/lib/verify-flow'
 
   definePageMeta({ layout: 'auth' })
 
   const { t } = useI18n()
   const route = useRoute()
 
-  const token = computed(() => (route.query.token as string | undefined) ?? null)
+  const authMode = useAuthMode()
+
+  // Studio's own links carry the token in the fragment, which only the browser
+  // sees; the auth service's carry it in the query.
+  const fromFragment = ref<string>()
+  const ready = ref(false)
+  onMounted(() => {
+    fromFragment.value = readLinkFragment().token
+    ready.value = true
+  })
+  const token = computed(
+    () => fromFragment.value ?? (route.query.token as string | undefined) ?? null,
+  )
+  const linkRefused = ref(false)
   const hasInvalidToken = computed(() => route.query.error === 'INVALID_TOKEN')
   const canReset = computed(() => Boolean(token.value) && !hasInvalidToken.value)
 
@@ -30,7 +45,11 @@
     })
     pending.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('auth.resetPassword.error')
+      const own = ownAccountError(res.error)
+      linkRefused.value = own === 'link_invalid' || own === 'link_expired'
+      error.value = own
+        ? t(`auth.login.errors.${own}`)
+        : (res.error.message ?? t('auth.resetPassword.error'))
       return
     }
     done.value = true
@@ -42,7 +61,7 @@
 
 <template>
   <AuthCard :title="t('auth.resetPassword.title')">
-    <template v-if="hasInvalidToken || !token">
+    <template v-if="linkRefused || (ready && (hasInvalidToken || !token))">
       <GTAlert variant="error" :heading="t('auth.resetPassword.invalidToken')" />
       <p class="mt-4">
         <NuxtLink to="/forgot-password">{{ t('auth.resetPassword.requestNewLink') }}</NuxtLink>
@@ -55,6 +74,9 @@
 
     <template v-else-if="canReset">
       <p class="text-tertiary">{{ t('auth.resetPassword.body') }}</p>
+      <p v-if="authMode === 'local'" class="text-sm">
+        {{ t('auth.resetPassword.rule') }}
+      </p>
       <form class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
         <GTPasswordInput
           v-model="password"
