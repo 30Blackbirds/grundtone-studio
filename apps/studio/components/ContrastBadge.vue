@@ -76,7 +76,7 @@
     inline-size: 2.5rem;
     block-size: 2.5rem;
     border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-light);
     font-weight: 700;
     font-size: 0.875rem;
     flex-shrink: 0;

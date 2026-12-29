@@ -104,6 +104,8 @@ export default defineNuxtConfig({
   // regel som i layouts/app.vue: nyt maerke i core = kopier filerne igen.
   app: {
     head: {
+      // On <body>, so dialogs and menus moved there get it too.
+      bodyAttrs: { class: 'buttons-raised' },
       link: [
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
@@ -112,7 +114,7 @@ export default defineNuxtConfig({
   },
 
   modules: ['@nuxt/eslint', '@grundtone/nuxt', '@nuxtjs/i18n', '@sentry/nuxt/module'],
-  css: ['@grundtone/design-system/css', '~/assets/css/app.css'],
+  css: ['@grundtone/design-system/css', '~/assets/css/theme.css', '~/assets/css/app.css'],
   i18n: {
     defaultLocale: 'da',
     strategy: 'no_prefix',

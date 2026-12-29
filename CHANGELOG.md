@@ -58,6 +58,10 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Changed
 
+- **New look, first part.** Studio is now ink on paper, in light and dark, so the only strong colour
+  on a page is the customer's. Buttons have a raised edge, corners are the same everywhere, and each
+  project on the dashboard shows its main colour as a scale of tones. All text in Studio has a
+  contrast of at least 4.5:1. The theme preview still shows the customer's own look.
 - **Secret and provisioning keys work without a sign-in service.** With `AUTHORIZER=local` Studio
   checks `sk_…` and `prov_…` keys against its own database. Before, every such key was answered with
   401 unless a separate auth service was running. `AUTHORIZER=pdp` still uses the auth service.

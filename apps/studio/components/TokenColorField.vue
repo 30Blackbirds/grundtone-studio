@@ -44,7 +44,7 @@
     inline-size: 2.5rem;
     block-size: 2.5rem;
     padding: 0;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-medium);
     border-radius: var(--radius-md);
     cursor: pointer;
     background: none;
