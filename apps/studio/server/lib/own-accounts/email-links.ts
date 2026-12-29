@@ -20,6 +20,7 @@ import { assertSameOrigin, parseBody } from '../org-membership-input'
 import { SlidingWindowRateLimiter } from '../rate-limit'
 import { auditAccount } from './account-audit'
 import { MIN_PASSWORD_LENGTH, readOwnAccountsConfig } from './config'
+import { forgetWrongPasswords } from './current-password'
 import { assertAllowed, guarded, refuse } from './http'
 import {
   createLink,
@@ -27,8 +28,10 @@ import {
   linkUrl,
   openLink,
   spendLinks,
+  type EmailChangePurpose,
   type LinkPurpose,
   type LinkUser,
+  type OpenedLink,
   type Tx,
 } from './links'
 import { afterwards, assertMayAsk, assertMayMail, localeOf, send } from './mail'
@@ -43,15 +46,17 @@ const requestBody = z.object({
   email: z.string().trim().toLowerCase().max(320).email(),
   callbackURL: z.string().max(2000).optional(),
 })
-const useBody = z.object({ token: z.string().min(1).max(256) })
+export const useBody = z.object({ token: z.string().min(1).max(256) })
 const passwordBody = useBody.extend({ newPassword: z.string().max(128) })
+
+type AskedPurpose = Exclude<LinkPurpose, EmailChangePurpose>
 
 /**
  * Ask for a link by e-mail. The answer is the same whether the address has an
  * account or not, and it is given before the account is looked up, so the time
  * it takes tells nothing either.
  */
-export function requestLink(event: H3Event, purpose: LinkPurpose) {
+export function requestLink(event: H3Event, purpose: AskedPurpose) {
   return guarded('asking for a link', async () => {
     assertSameOrigin(event)
     if (!mailConfigured()) refuse(501, 'mail_unavailable', 'This Studio cannot send e-mail')
@@ -65,7 +70,7 @@ export function requestLink(event: H3Event, purpose: LinkPurpose) {
   })
 }
 
-async function mailLink(email: string, asked: LinkPurpose, locale: Locale, next?: string) {
+async function mailLink(email: string, asked: AskedPurpose, locale: Locale, next?: string) {
   const user = await findLinkUser(db, email)
   if (!user) return
   if (asked === 'confirm' && user.emailVerified) return
@@ -92,10 +97,10 @@ async function mailLink(email: string, asked: LinkPurpose, locale: Locale, next?
 /** Confirm an address. Opens no session: the link proves the address, not the person. */
 export function confirmEmail(event: H3Event) {
   return useLink(event, useBody, async (tx, { token }) => {
-    const user = await usable(tx, 'confirm', token)
+    const user = await usable(tx, ['confirm'], token)
     refuseOtherPerson(event, user)
     await markConfirmed(tx, user.id)
-    await spendLinks(tx, user.id, 'confirm')
+    await spendLinks(tx, user.id, ['confirm'])
     return { status: true }
   })
 }
@@ -103,9 +108,9 @@ export function confirmEmail(event: H3Event) {
 /** Sign in with a link. */
 export async function signInWithLink(event: H3Event) {
   const { email, answer } = await useLink(event, useBody, async (tx, { token }) => {
-    const user = await usable(tx, 'sign-in', token)
+    const user = await usable(tx, ['sign-in'], token)
     refuseOtherPerson(event, user)
-    await spendLinks(tx, user.id, 'sign-in')
+    await spendLinks(tx, user.id, ['sign-in'])
     return { email: user.email, answer: await openSession(event, tx, user) }
   })
   forgetTries(email)
@@ -113,7 +118,7 @@ export async function signInWithLink(event: H3Event) {
 }
 
 /** Nobody is moved from their own account to another by following a link. */
-function refuseOtherPerson(event: H3Event, user: LinkUser): void {
+export function refuseOtherPerson(event: H3Event, user: LinkUser): void {
   const signedIn = event.context.auth?.sub
   if (signedIn && signedIn !== user.id)
     refuse(409, 'link_wrong_account', 'The link belongs to another account')
@@ -124,7 +129,7 @@ export async function resetPassword(event: H3Event) {
   const user = await useLink(event, passwordBody, async (tx, { token, newPassword }) => {
     if (newPassword.length < MIN_PASSWORD_LENGTH)
       refuse(400, 'password_too_short', `Use at least ${MIN_PASSWORD_LENGTH} characters`)
-    const found = await usable(tx, 'password', token)
+    const found = await usable(tx, ['password'], token)
     const password = await hashPassword(newPassword)
     await tx
       .insert(localAccount)
@@ -150,12 +155,13 @@ export async function resetPassword(event: H3Event) {
     return found
   })
   forgetTries(user.email)
+  forgetWrongPasswords(user.id)
   if (mailConfigured())
     afterwards(event, () => send(user.email, passwordChangedEmail(localeOf(event))))
   return { status: true }
 }
 
-function useLink<B extends z.ZodTypeAny, T>(
+export function useLink<B extends z.ZodTypeAny, T>(
   event: H3Event,
   body: B,
   run: (tx: Tx, input: z.infer<B>) => Promise<T>,
@@ -168,8 +174,8 @@ function useLink<B extends z.ZodTypeAny, T>(
   })
 }
 
-async function usable(tx: Tx, purpose: LinkPurpose, token: string): Promise<LinkUser> {
-  const user = await openLink(tx, purpose, token)
+export async function usable(tx: Tx, purposes: LinkPurpose[], token: string): Promise<OpenedLink> {
+  const user = await openLink(tx, purposes, token)
   if (user === 'expired') refuse(400, 'link_expired', 'The link has expired')
   if (user === 'unknown') refuse(400, 'link_invalid', 'The link is not valid')
   return user

@@ -162,6 +162,13 @@
       "when": 1798489939264,
       "tag": "0022_own_account_links",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798556590145,
+      "tag": "0023_account_page",
+      "breakpoints": true
     }
   ]
 }

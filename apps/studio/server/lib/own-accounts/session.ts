@@ -1,19 +1,16 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { getCookie, setCookie, type H3Event } from 'h3'
+import { getCookie, getRequestHeader, setCookie, type H3Event } from 'h3'
 import type { Db } from '../../db'
 import { appUser } from '../../db/schema'
+import { holdPerson } from '../hold-person'
 import { createSession, destroySession } from '../oidc/sessions'
 import { readSessionConfig } from '../session-config'
 import { refuse } from './http'
 import type { Tx } from './links'
 
-/**
- * Waits for, and then holds off, whatever else changes this person's access.
- * A session opened while a new password is being saved would otherwise survive
- * it. Everything here takes this lock before any other.
- */
+/** Holds a signed-in person for a change they asked for themselves (hold-person.ts). */
 export async function lockPerson(tx: Tx, userId: string): Promise<void> {
-  await tx.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, userId)).for('update')
+  if (!(await holdPerson(tx, userId))) refuse(401, 'signed_out', 'Sign in again')
 }
 
 /** Opens a Studio session for a person who has shown who they are, in the transaction that checked it. */
@@ -43,7 +40,11 @@ export async function openSession(
   const cfg = readSessionConfig()
   const db = tx as unknown as Db
   await destroySession(db, getCookie(event, cfg.cookie.name))
-  const session = await createSession(db, cfg, { userId: user.id, idToken: null })
+  const session = await createSession(db, cfg, {
+    userId: user.id,
+    idToken: null,
+    userAgent: getRequestHeader(event, 'user-agent'),
+  })
   setCookie(event, cfg.cookie.name, session.token, {
     httpOnly: true,
     secure: cfg.cookie.secure,

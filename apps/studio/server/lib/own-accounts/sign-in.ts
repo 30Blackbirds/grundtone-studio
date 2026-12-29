@@ -5,11 +5,12 @@ import { z } from 'zod'
 import { db } from '../../db'
 import { localAccount, localUser } from '../../db/schema'
 import { clientAddress } from '../client-address'
+import { holdPerson } from '../hold-person'
 import { assertSameOrigin, parseBody } from '../org-membership-input'
 import { SlidingWindowRateLimiter } from '../rate-limit'
 import { assertAllowed, guarded, refuse } from './http'
 import { accountLibrary } from './library'
-import { lockPerson, openSession } from './session'
+import { openSession } from './session'
 
 const WINDOW_MS = 15 * 60 * 1000
 const TRIES_PER_EMAIL = 10
@@ -47,14 +48,21 @@ export function signInWithPassword(event: H3Event) {
       .where(eq(localUser.email, email))
     const known = await checkPassword(email, password)
     const answer = await db.transaction(async (tx) => {
-      await lockPerson(tx, known.id)
+      await holdPerson(tx, known.id)
       const [now] = await tx
-        .select({ hash: localAccount.password })
+        .select({
+          hash: localAccount.password,
+          id: localUser.id,
+          email: localUser.email,
+          emailVerified: localUser.emailVerified,
+          name: localUser.name,
+        })
         .from(localAccount)
+        .innerJoin(localUser, eq(localUser.id, localAccount.userId))
         .where(eq(localAccount.userId, known.id))
-      // The password was changed while this one was being checked.
-      if (!now || now.hash !== checked?.hash) wrongPassword()
-      return openSession(event, tx, known)
+      // The password or the address was changed while this one was being checked.
+      if (!now || now.hash !== checked?.hash || now.email !== email) wrongPassword()
+      return openSession(event, tx, now)
     })
     forgetTries(email)
     return answer

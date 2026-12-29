@@ -3,6 +3,7 @@ import {
   defineEventHandler,
   deleteCookie,
   getCookie,
+  getRequestHeader,
   getRequestURL,
   sendRedirect,
   setCookie,
@@ -14,6 +15,7 @@ import {
   oidcStateCookie,
   readOidcConfig,
 } from '~~/server/lib/oidc/config'
+import { failureReason } from '~~/server/lib/own-accounts/http'
 import { completeLogin, OidcLoginError } from '~~/server/lib/oidc/flow'
 import { resolveUser } from '~~/server/lib/oidc/identity'
 import { createSession } from '~~/server/lib/oidc/sessions'
@@ -41,7 +43,11 @@ export default defineEventHandler(async (event) => {
       await syncClaimRoles(db, cfg.roleMapping, user.id, claims.roleValues ?? [])
     }
     // A fresh token at every login: no session id survives from before it.
-    const session = await createSession(db, cfg, { userId: user.id, idToken })
+    const session = await createSession(db, cfg, {
+      userId: user.id,
+      idToken,
+      userAgent: getRequestHeader(event, 'user-agent'),
+    })
     const sessionCookie = oidcSessionCookie(cfg)
     setCookie(event, sessionCookie.name, session.token, {
       httpOnly: true,
@@ -57,6 +63,8 @@ export default defineEventHandler(async (event) => {
       console.info(`[oidc] login refused: ${err.code}${err.detail ? ` (${err.detail})` : ''}`)
       throw createError({ statusCode: 403, statusMessage: 'Sign-in failed' })
     }
-    throw err
+    // A failed query carries its values, here the ID token: only the reason is logged.
+    console.error('[oidc] login failed:', failureReason(err))
+    throw createError({ statusCode: 503, statusMessage: 'Sign-in does not work right now' })
   }
 })

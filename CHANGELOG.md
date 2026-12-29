@@ -22,6 +22,12 @@ user-facing change rather than a single release tag. The companion SDK
   the first owner with `bootstrap:owner`, and invited people create their own account and choose the
   password through a link in an e-mail. `SIGN_UP=open` lets anyone create one. The invitation is
   still waiting after the address is confirmed.
+- **Own accounts, the account page (being built).** With `AUTH_MODE=local` people change their name,
+  password and e-mail address, see where they are signed in and end sessions, download their data
+  and delete their account. A new address is confirmed from the current one first. The only owner of
+  an organisation cannot delete their account. With `AUTH_MODE=oidc` the page now has sessions, a
+  complete download and deletion too. Migration `0023` adds columns to `app_session` and
+  `local_link`.
 - **Less data to Sentry.** When Sentry is on, the server no longer sends request and response
   bodies, local variables or the values in database queries, and the browser removes link tokens and
   e-mail addresses from page addresses.

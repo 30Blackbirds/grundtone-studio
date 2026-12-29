@@ -11,7 +11,7 @@ import type { Tx } from './links'
 export async function auditAccount(
   tx: Tx,
   event: H3Event | null,
-  user: { id: string; email: string },
+  user: { id: string; email?: string },
   action: AuditAction,
   actor: { actorUserId?: string; actorEmail: string },
   organizationIds?: string[],

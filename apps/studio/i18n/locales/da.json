@@ -212,15 +212,19 @@
         "email_unverified": "Din email er ikke bekræftet endnu. Kontakt den, der driver dette Studio.",
         "account_disabled": "Kontoen er lukket. Kontakt den, der driver dette Studio.",
         "too_many_attempts": "For mange forsøg. Vent 15 minutter, og prøv igen.",
-        "unavailable": "Login virker ikke lige nu. Prøv igen om lidt.",
+        "unavailable": "Det virker ikke lige nu. Prøv igen om lidt.",
         "mail_unavailable": "Dette Studio kan ikke sende e-mail. Bed den, der driver det, om et link.",
         "link_invalid": "Linket er ikke gyldigt. Det er måske allerede brugt.",
         "link_expired": "Linket er udløbet.",
         "password_too_short": "Brug mindst 12 tegn.",
         "link_wrong_account": "Du er logget ind som en anden. Linket hører til en anden konto.",
         "sign_up_closed": "Du skal have en invitation for at oprette en konto her. Åbn linket i din invitation, eller bed om en ny.",
-        "sign_up_other_address": "Invitationen er sendt til en anden emailadresse. Brug den."
-      }
+        "sign_up_other_address": "Invitationen er sendt til en anden emailadresse. Brug den.",
+        "wrong_password": "Den nuværende adgangskode er forkert.",
+        "same_email": "Det er den adresse, du har nu.",
+        "last_owner": "En organisation ville stå uden ejer. Gør først en anden til ejer."
+      },
+      "deleted": "Din konto er slettet."
     },
     "signup": {
       "title": "Opret konto i Grundtone Studio",
@@ -843,7 +847,9 @@
       "member.disabled": "Deaktiveret af driftsansvarlig",
       "member.enabled": "Genaktiveret af driftsansvarlig",
       "account.password_changed": "Valgte ny adgangskode",
-      "account.link_created": "Konto-link lavet af driftsansvarlig"
+      "account.link_created": "Konto-link lavet af driftsansvarlig",
+      "account.email_changed": "Skiftede e-mailadresse",
+      "account.deleted": "Slettede sin konto"
     },
     "loadOlder": "Indlæs ældre",
     "exportCsv": "Eksportér CSV",
@@ -874,7 +880,8 @@
       "provisioning": "Provisioning-nøgle",
       "secret": "Hemmelig nøgle",
       "publishable": "Publicerbar nøgle"
-    }
+    },
+    "deletedPerson": "Slettet person"
   },
   "invitation": {
     "title": "Invitation",
@@ -912,7 +919,17 @@
       "pending": "Vi har sendt en bekræftelsesmail til din NUVÆRENDE adresse ({email}). Bekræft dér for at fuldføre skiftet.",
       "error": "Kunne ikke anmode om e-mailskift",
       "managedByIdp": "Din e-mailadresse administreres af din identitetsudbyder. Ret den dér.",
-      "flowHint": "Af sikkerhedshensyn bekræftes skiftet fra din nuværende adresse — først derefter aktiveres den nye."
+      "flowHint": "Af sikkerhedshensyn bekræftes skiftet fra din nuværende adresse — først derefter aktiveres den nye.",
+      "flowHintOwn": "Din nuværende adresse bekræfter først, derefter den nye. Indtil begge har, logger du ind med den nuværende.",
+      "waitingHeading": "Du er ved at skifte e-mail til {newEmail}",
+      "waitingFor": {
+        "current": "Vi har sendt et link til {sentTo}, din nuværende adresse. Åbn det for at gå videre.",
+        "new": "Din nuværende adresse har bekræftet. Vi har sendt et link til {sentTo}. Åbn det for at gøre skiftet færdigt."
+      },
+      "waitingUntil": "Indtil da logger du ind med {email}.",
+      "cancel": "Annuller skiftet",
+      "cancelError": "Kunne ikke annullere skiftet. Prøv igen.",
+      "noMail": "Dette Studio kan ikke sende e-mail, så adressen kan ikke skiftes her. Spørg den, der driver det."
     },
     "verification": {
       "banner": "Bekræft din e-mailadresse for at sikre din konto.",
@@ -928,7 +945,8 @@
       "submit": "Opdater adgangskode",
       "saved": "Adgangskode opdateret",
       "mismatch": "Adgangskoderne matcher ikke",
-      "error": "Kunne ikke opdatere adgangskode"
+      "error": "Kunne ikke opdatere adgangskode",
+      "rule": "Mindst 12 tegn. Når adgangskoden ændres, bliver du logget ud alle andre steder."
     },
     "organizations": {
       "empty": "Du er ikke medlem af nogen organisationer.",
@@ -943,7 +961,8 @@
       "export": "Download mine data",
       "exportHelp": "Eksporterer dine Studio-data som JSON (GDPR dataportabilitet).",
       "exportError": "Kunne ikke eksportere data",
-      "privacyLink": "Læs privatlivspolitikken"
+      "privacyLink": "Læs privatlivspolitikken",
+      "exportTooSoon": "Du kan lave en ny fil om {minutes} minut. | Du kan lave en ny fil om {minutes} minutter."
     },
     "delete": {
       "title": "Slet konto",
@@ -953,10 +972,26 @@
       "confirm": "Ja, slet min konto",
       "blocked": "Du kan ikke slette din konto endnu:",
       "soleOwner": "Du er eneste ejer af {org}",
-      "error": "Kunne ikke slette konto"
+      "error": "Kunne ikke slette konto",
+      "bodyIdp": "Dette sletter permanent det, Studio ved om dig, og din adgang. Din firmakonto bliver. Det kan ikke fortrydes."
     },
     "idpManaged": "Dit navn, din e-mailadresse og din adgangskode administreres hos din identitetsudbyder.",
-    "ownAccounts": "Navn, email og adgangskode kan ikke ændres her endnu."
+    "sessions": {
+      "title": "Her er du logget ind",
+      "help": "Kender du ikke en af dem, så afslut den, og vælg en ny adgangskode.",
+      "current": "Denne enhed",
+      "end": "Afslut",
+      "endNamed": "Afslut sessionen i {name}",
+      "ended": "Sessionen er afsluttet",
+      "endOthers": "Log ud alle andre steder",
+      "endOthersConfirm": "Alle andre browsere bliver logget ud. Du forbliver logget ind her.",
+      "othersEnded": "Du er logget ud alle andre steder",
+      "onlyHere": "Du er kun logget ind her.",
+      "unknownBrowser": "Ukendt browser",
+      "times": "Logget ind {started} · sidst brugt {used}",
+      "loadError": "Kunne ikke vise dine sessioner. Genindlæs siden for at prøve igen.",
+      "endError": "Kunne ikke afslutte sessionen. Prøv igen."
+    }
   },
   "orgSettings": {
     "title": "Organisationsindstillinger",
@@ -1167,5 +1202,15 @@
     "langNotice": "",
     "dpaLinkText": "databehandleraftale",
     "version": "studio-tos-1.1"
+  },
+  "changeEmail": {
+    "title": "Skift e-mail",
+    "body": "Din kontos e-mailadresse bliver {email}. Bekræft kun, hvis du selv har bedt om det.",
+    "submit": "Bekræft",
+    "sentHeading": "Ét trin tilbage",
+    "sentBody": "Vi har sendt et link til {email}. Åbn det for at gøre skiftet færdigt.",
+    "changedHeading": "Din e-mail er skiftet",
+    "changedBody": "Fra nu af logger du ind med {email}.",
+    "toAccount": "Gå til din konto"
   }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { organization } from '~~/lib/auth-client'
+  import { REDACTED_EMAIL } from '~~/lib/deleted-person'
   import { groupByDay } from '~~/utils/audit-export'
   import {
     actorLabel,
@@ -171,6 +172,7 @@
       return t('audit.keyActor', { prefix: key.keyPrefix, type })
     }
     if (key) return t('audit.deletedKeyActor')
+    if (row.actorEmail === REDACTED_EMAIL) return t('audit.deletedPerson')
     const name = row.actorUserId ? nameByUserId.value.get(row.actorUserId) : null
     return actorLabel({ actorName: name, actorEmail: row.actorEmail }) ?? t('audit.systemActor')
   }

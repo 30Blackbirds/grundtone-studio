@@ -37,6 +37,7 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   '/forgot-password',
   '/reset-password',
   '/sign-in-link',
+  '/change-email',
   // 🔴 The footer links here from the AUTH layout too, so an unauthed visitor
   // on /login can click it — and the API behind it sets
   // `Cache-Control: public, max-age=300` and performs no auth check. Three
@@ -84,6 +85,7 @@ const FLOW_PATHS: ReadonlySet<string> = new Set([
   '/forgot-password',
   '/reset-password',
   '/sign-in-link',
+  '/change-email',
 ])
 
 /**

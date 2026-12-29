@@ -212,15 +212,19 @@
         "email_unverified": "Your email address is not confirmed yet. Ask the person who runs this Studio.",
         "account_disabled": "This account is disabled. Ask the person who runs this Studio.",
         "too_many_attempts": "Too many attempts. Wait 15 minutes and try again.",
-        "unavailable": "Sign-in does not work right now. Try again in a moment.",
+        "unavailable": "That does not work right now. Try again in a moment.",
         "mail_unavailable": "This Studio cannot send email. Ask the person who runs it for a link.",
         "link_invalid": "This link is not valid. It may already have been used.",
         "link_expired": "This link has expired.",
         "password_too_short": "Use at least 12 characters.",
         "link_wrong_account": "You are signed in as someone else. The link belongs to another account.",
         "sign_up_closed": "You need an invitation to create an account here. Open the link in your invitation, or ask for a new one.",
-        "sign_up_other_address": "The invitation was sent to another email address. Use that one."
-      }
+        "sign_up_other_address": "The invitation was sent to another email address. Use that one.",
+        "wrong_password": "The current password is wrong.",
+        "same_email": "That is the address you have now.",
+        "last_owner": "An organization would be left without an owner. Make someone else an owner first."
+      },
+      "deleted": "Your account is deleted."
     },
     "signup": {
       "title": "Create your Grundtone Studio account",
@@ -843,7 +847,9 @@
       "member.disabled": "Disabled by the operator",
       "member.enabled": "Enabled by the operator",
       "account.password_changed": "Chose a new password",
-      "account.link_created": "Account link made by the operator"
+      "account.link_created": "Account link made by the operator",
+      "account.email_changed": "Changed email address",
+      "account.deleted": "Deleted their account"
     },
     "loadOlder": "Load older",
     "exportCsv": "Export CSV",
@@ -874,7 +880,8 @@
       "provisioning": "Provisioning key",
       "secret": "Secret key",
       "publishable": "Publishable key"
-    }
+    },
+    "deletedPerson": "Deleted person"
   },
   "invitation": {
     "title": "Invitation",
@@ -912,7 +919,17 @@
       "pending": "We've sent a confirmation email to your CURRENT address ({email}). Confirm there to complete the change.",
       "error": "Could not request email change",
       "managedByIdp": "Your e-mail address is managed by your identity provider. Change it there.",
-      "flowHint": "For security, the change is confirmed from your current address — only then does the new one take effect."
+      "flowHint": "For security, the change is confirmed from your current address — only then does the new one take effect.",
+      "flowHintOwn": "Your current address confirms first, then the new one. Until both have, you sign in with the current one.",
+      "waitingHeading": "You are changing your email to {newEmail}",
+      "waitingFor": {
+        "current": "We sent a link to {sentTo}, your current address. Open it to go on.",
+        "new": "Your current address has confirmed. We sent a link to {sentTo}. Open it to finish."
+      },
+      "waitingUntil": "Until then you sign in with {email}.",
+      "cancel": "Cancel the change",
+      "cancelError": "Could not cancel the change. Try again.",
+      "noMail": "This Studio cannot send email, so the address cannot be changed here. Ask the person who runs it."
     },
     "verification": {
       "banner": "Verify your email address to secure your account.",
@@ -928,7 +945,8 @@
       "submit": "Update password",
       "saved": "Password updated",
       "mismatch": "Passwords do not match",
-      "error": "Could not update password"
+      "error": "Could not update password",
+      "rule": "At least 12 characters. When the password changes, you are signed out everywhere else."
     },
     "organizations": {
       "empty": "You are not a member of any organizations.",
@@ -943,7 +961,8 @@
       "export": "Download my data",
       "exportHelp": "Exports your Studio data as JSON (GDPR data portability).",
       "exportError": "Could not export data",
-      "privacyLink": "Read the privacy policy"
+      "privacyLink": "Read the privacy policy",
+      "exportTooSoon": "You can make a new file in {minutes} minute. | You can make a new file in {minutes} minutes."
     },
     "delete": {
       "title": "Delete account",
@@ -953,10 +972,26 @@
       "confirm": "Yes, delete my account",
       "blocked": "You cannot delete your account yet:",
       "soleOwner": "You are the sole owner of {org}",
-      "error": "Could not delete account"
+      "error": "Could not delete account",
+      "bodyIdp": "This permanently deletes what Studio knows about you, and your access. Your company account stays. This cannot be undone."
     },
     "idpManaged": "Your name, e-mail address and password are managed at your identity provider.",
-    "ownAccounts": "Your name, email address and password cannot be changed here yet."
+    "sessions": {
+      "title": "Where you are signed in",
+      "help": "If you do not know one of them, end it and choose a new password.",
+      "current": "This device",
+      "end": "End",
+      "endNamed": "End the session in {name}",
+      "ended": "Session ended",
+      "endOthers": "Sign out everywhere else",
+      "endOthersConfirm": "Every other browser is signed out. You stay signed in here.",
+      "othersEnded": "You are signed out everywhere else",
+      "onlyHere": "You are only signed in here.",
+      "unknownBrowser": "Unknown browser",
+      "times": "Signed in {started} · last used {used}",
+      "loadError": "Could not show your sessions. Reload the page to try again.",
+      "endError": "Could not end the session. Try again."
+    }
   },
   "orgSettings": {
     "title": "Organization settings",
@@ -1167,5 +1202,15 @@
     "langNotice": "These terms are available in Danish only. Danish is the agreed contract language for Grundtone Studio. If you need clarification of any provision before accepting, contact us at",
     "dpaLinkText": "databehandleraftale",
     "version": "studio-tos-1.1"
+  },
+  "changeEmail": {
+    "title": "Change email",
+    "body": "The email address of your account will be {email}. Confirm only if you asked for this.",
+    "submit": "Confirm",
+    "sentHeading": "One step left",
+    "sentBody": "We sent a link to {email}. Open it to finish the change.",
+    "changedHeading": "Your email is changed",
+    "changedBody": "From now on you sign in with {email}.",
+    "toAccount": "Go to your account"
   }
 }

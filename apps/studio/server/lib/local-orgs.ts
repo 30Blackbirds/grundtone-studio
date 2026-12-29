@@ -11,6 +11,7 @@ import {
   organization,
   project,
 } from '../db/schema'
+import { holdPerson } from './hold-person'
 import { auditRow, type AuditEventInput } from './audit'
 import { canAssignRole, canManageMember, ORG_RANK } from './org-membership-input'
 import type { OrgRole } from './project-access'
@@ -109,7 +110,7 @@ async function enabledOwners(tx: Tx, orgId: string, except?: string): Promise<nu
   const rows = await tx
     .select({ userId: orgMember.userId, disabledAt: appUser.disabledAt })
     .from(orgMember)
-    .leftJoin(appUser, eq(appUser.id, orgMember.userId))
+    .innerJoin(appUser, eq(appUser.id, orgMember.userId))
     .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.role, 'owner')))
   return rows.filter((r) => r.userId !== except && !r.disabledAt).length
 }
@@ -137,6 +138,7 @@ export async function createOrganization(
   const name = input.name.trim()
   if (!name || name.length > 200 || !SLUG.test(input.slug)) throw new LocalOrgError('invalid_input')
   return db.transaction(async (tx) => {
+    if (!(await holdPerson(tx, actor.id))) throw new LocalOrgError('forbidden')
     const id = randomUUID()
     const [org] = await tx
       .insert(organization)
@@ -605,6 +607,7 @@ export async function acceptInvitation(
 ): Promise<{ organizationId: string; role: OrgRole }> {
   if (!token || token.length > 200) throw new LocalOrgError('invitation_invalid')
   return db.transaction(async (tx) => {
+    if (!(await holdPerson(tx, user.id))) throw new LocalOrgError('invitation_invalid')
     const [inv] = await tx
       .select()
       .from(orgInvitation)

@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { and, eq, isNull, lte, ne } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, lte, ne } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { appSession, appUser, localLink, orgMember, organization } from '../../db/schema'
+import { holdPerson } from '../hold-person'
 import type { OidcConfig } from './config'
 
 // Studio-owned browser sessions (AUTH_MODE=oidc). See
@@ -10,6 +11,8 @@ import type { OidcConfig } from './config'
 // 🔴 THE USER IS RE-READ ON EVERY LOOKUP. A session row says "this token was
 // issued to user X", never "user X may act now": a disabled user fails the very
 // next request, and disabling also deletes the rows so nothing lingers.
+
+const MAX_USER_AGENT = 512
 
 /** Writes to lastSeenAt at most this often, so a busy page is not a write storm. */
 const TOUCH_AFTER_MS = 60 * 1000
@@ -28,7 +31,7 @@ const hash = (token: string): string => createHash('sha256').update(token).diges
 export async function createSession(
   db: Db,
   cfg: Pick<OidcConfig, 'sessionMaxMs'>,
-  input: { userId: string; idToken: string | null },
+  input: { userId: string; idToken: string | null; userAgent?: string },
   now = new Date(),
 ): Promise<{ token: string; expiresAt: Date }> {
   // Housekeeping with the write, as for login attempts: nothing accumulates.
@@ -39,6 +42,7 @@ export async function createSession(
     tokenHash: hash(token),
     userId: input.userId,
     idToken: input.idToken,
+    userAgent: input.userAgent?.slice(0, MAX_USER_AGENT),
     createdAt: now,
     lastSeenAt: now,
     expiresAt,
@@ -100,8 +104,114 @@ export async function destroySession(db: Db, token: string | undefined): Promise
   return row?.idToken ?? null
 }
 
+export interface SessionView {
+  id: string
+  current: boolean
+  userAgent: string | null
+  createdAt: Date
+  lastSeenAt: Date
+}
+
+/** The person's open sessions, newest first. Never the token, nor its hash. */
+export async function listSessions(
+  db: Db,
+  cfg: Pick<OidcConfig, 'sessionIdleMs'>,
+  userId: string,
+  currentToken: string | undefined,
+  now = new Date(),
+): Promise<SessionView[]> {
+  const rows = await db
+    .select({
+      id: appSession.id,
+      tokenHash: appSession.tokenHash,
+      userAgent: appSession.userAgent,
+      createdAt: appSession.createdAt,
+      lastSeenAt: appSession.lastSeenAt,
+    })
+    .from(appSession)
+    .where(
+      and(
+        eq(appSession.userId, userId),
+        gt(appSession.expiresAt, now),
+        gt(appSession.lastSeenAt, new Date(now.getTime() - cfg.sessionIdleMs)),
+      ),
+    )
+    .orderBy(desc(appSession.lastSeenAt))
+  const current = currentToken ? hash(currentToken) : null
+  return rows.map(({ tokenHash, ...row }) => ({ ...row, current: tokenHash === current }))
+}
+
+/** Ends one of the person's own sessions. False when they have no such session. */
+export async function endSession(db: Db, userId: string, id: string): Promise<boolean> {
+  const ended = await db
+    .delete(appSession)
+    .where(and(eq(appSession.id, id), eq(appSession.userId, userId)))
+    .returning({ id: appSession.id })
+  return ended.length > 0
+}
+
+/** Ends every session of the person but the one with this token. */
+export async function endOtherSessions(
+  db: Pick<Db, 'delete'>,
+  userId: string,
+  currentToken: string | undefined,
+): Promise<void> {
+  await db
+    .delete(appSession)
+    .where(
+      and(
+        eq(appSession.userId, userId),
+        currentToken ? ne(appSession.tokenHash, hash(currentToken)) : undefined,
+      ),
+    )
+}
+
 export async function purgeExpiredSessions(db: Db, now = new Date()): Promise<void> {
   await db.delete(appSession).where(lte(appSession.expiresAt, now))
+}
+
+export class LastOwnerError extends Error {
+  constructor(readonly organizationIds: string[]) {
+    super('user is the only enabled owner of an organisation')
+  }
+}
+
+/**
+ * The organisations that would be left with no enabled owner without this
+ * person. Every organisation they are in stays locked until the transaction
+ * ends, so two owners cannot leave at the same time. Hold the person first
+ * (hold-person.ts), so nobody can make them an owner in between.
+ */
+export async function organizationsOnlyOwnedBy(
+  tx: Pick<Db, 'select'>,
+  userId: string,
+): Promise<string[]> {
+  const mine = await tx
+    .select({ id: organization.id })
+    .from(organization)
+    .innerJoin(orgMember, eq(orgMember.organizationId, organization.id))
+    .where(eq(orgMember.userId, userId))
+    .orderBy(organization.id)
+    .for('update', { of: organization })
+  if (mine.length === 0) return []
+  const owners = await tx
+    .select({ orgId: orgMember.organizationId, userId: orgMember.userId })
+    .from(orgMember)
+    .innerJoin(appUser, eq(appUser.id, orgMember.userId))
+    .where(
+      and(
+        inArray(
+          orgMember.organizationId,
+          mine.map((o) => o.id),
+        ),
+        eq(orgMember.role, 'owner'),
+        isNull(appUser.disabledAt),
+      ),
+    )
+  return mine
+    .map((o) => owners.filter((r) => r.orgId === o.id))
+    .filter((of) => of.length === 1 && of[0]!.userId === userId)
+    .map((of) => of[0]!.orgId)
 }
 
 /**
@@ -109,43 +219,13 @@ export async function purgeExpiredSessions(db: Db, now = new Date()): Promise<vo
  * sessions are deleted now. Role rows are kept so re-enabling restores access.
  * Returns false for an unknown user.
  */
-export class LastOwnerError extends Error {
-  constructor(readonly organizationIds: string[]) {
-    super('user is the only enabled owner of an organisation')
-  }
-}
-
 export async function disableUser(db: Db, userId: string, now = new Date()): Promise<boolean> {
   return db.transaction(async (tx) => {
+    // The person first, then organisations: the order every change here takes.
+    const enabled = await holdPerson(tx, userId)
     // An organisation must keep an enabled owner (as the member routes already
     // enforce): disabling its last one would leave nobody able to manage it.
-    const [current] = await tx
-      .select({ disabledAt: appUser.disabledAt })
-      .from(appUser)
-      .where(eq(appUser.id, userId))
-    const sole = current?.disabledAt
-      ? []
-      : await tx
-          .select({ orgId: orgMember.organizationId })
-          .from(orgMember)
-          .where(and(eq(orgMember.userId, userId), eq(orgMember.role, 'owner')))
-    const blocking: string[] = []
-    for (const { orgId } of sole) {
-      await tx.select().from(organization).where(eq(organization.id, orgId)).for('update')
-      const others = await tx
-        .select({ id: orgMember.userId })
-        .from(orgMember)
-        .innerJoin(appUser, eq(appUser.id, orgMember.userId))
-        .where(
-          and(
-            eq(orgMember.organizationId, orgId),
-            eq(orgMember.role, 'owner'),
-            ne(orgMember.userId, userId),
-            isNull(appUser.disabledAt),
-          ),
-        )
-      if (others.length === 0) blocking.push(orgId)
-    }
+    const blocking = enabled ? await organizationsOnlyOwnedBy(tx, userId) : []
     if (blocking.length) throw new LastOwnerError(blocking)
     const updated = await tx
       .update(appUser)

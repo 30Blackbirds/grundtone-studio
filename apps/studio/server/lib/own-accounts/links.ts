@@ -1,21 +1,26 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { and, eq, isNull, lt } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { appUser, localAccount, localLink, localUser } from '../../db/schema'
-import { lockPerson } from './session'
+import { holdPerson } from '../hold-person'
 
 // One-time links in e-mail. The library's own links are not used: its
 // confirmation link is a signed token that works until it expires, however
 // often it is opened. Here every link is a row that is deleted when it is used,
 // and the row holds only a hash.
 
-export type LinkPurpose = 'confirm' | 'password' | 'sign-in'
+/** `email-from` goes to the current address and `email-to` to the new one, in that order. */
+export type LinkPurpose = 'confirm' | 'password' | 'sign-in' | EmailChangePurpose
+export type EmailChangePurpose = 'email-from' | 'email-to'
+export const EMAIL_CHANGE: EmailChangePurpose[] = ['email-from', 'email-to']
 
 const MINUTE = 60 * 1000
 export const LINK_TTL_MS: Record<LinkPurpose, number> = {
   confirm: 24 * 60 * MINUTE,
   password: 60 * MINUTE,
   'sign-in': 10 * MINUTE,
+  'email-from': 60 * MINUTE,
+  'email-to': 24 * 60 * MINUTE,
 }
 /** An expired link is kept this long, so it can say that it expired. */
 const KEEP_EXPIRED_MS = 7 * 24 * 60 * MINUTE
@@ -26,6 +31,11 @@ export interface LinkUser {
   id: string
   email: string
   emailVerified: boolean
+}
+
+export interface OpenedLink extends LinkUser {
+  purpose: LinkPurpose
+  newEmail: string | null
 }
 
 export interface FoundUser extends LinkUser {
@@ -55,7 +65,7 @@ export async function findLinkUser(db: Db | Tx, email: string): Promise<FoundUse
 /** A new link token. It is returned once and never stored. */
 export async function createLink(
   db: Db | Tx,
-  user: Pick<LinkUser, 'id' | 'email'>,
+  user: Pick<LinkUser, 'id' | 'email'> & { newEmail?: string },
   purpose: LinkPurpose,
   now = new Date(),
 ): Promise<string> {
@@ -68,6 +78,7 @@ export async function createLink(
     userId: user.id,
     purpose,
     email: user.email,
+    newEmail: user.newEmail,
     createdAt: now,
     expiresAt: new Date(now.getTime() + LINK_TTL_MS[purpose]),
   })
@@ -81,21 +92,23 @@ export async function createLink(
  */
 export async function openLink(
   tx: Tx,
-  purpose: LinkPurpose,
+  purposes: LinkPurpose[],
   token: string,
   now = new Date(),
-): Promise<LinkUser | 'unknown' | 'expired'> {
+): Promise<OpenedLink | 'unknown' | 'expired'> {
   const [link] = await tx
     .select({ userId: localLink.userId })
     .from(localLink)
     .where(eq(localLink.tokenHash, hash(token)))
   if (!link) return 'unknown'
-  await lockPerson(tx, link.userId)
+  await holdPerson(tx, link.userId)
   const [row] = await tx
     .select({
       id: localUser.id,
       email: localUser.email,
       emailVerified: localUser.emailVerified,
+      purpose: sql<LinkPurpose>`${localLink.purpose}`,
+      newEmail: localLink.newEmail,
       expiresAt: localLink.expiresAt,
     })
     .from(localLink)
@@ -104,17 +117,21 @@ export async function openLink(
       and(eq(localUser.id, localLink.userId), eq(localUser.email, localLink.email)),
     )
     .innerJoin(appUser, and(eq(appUser.id, localUser.id), isNull(appUser.disabledAt)))
-    .where(and(eq(localLink.tokenHash, hash(token)), eq(localLink.purpose, purpose)))
+    .where(and(eq(localLink.tokenHash, hash(token)), inArray(localLink.purpose, purposes)))
   if (!row) return 'unknown'
   const { expiresAt, ...user } = row
   return expiresAt.getTime() <= now.getTime() ? 'expired' : user
 }
 
-/** Ends the person's links: those with one purpose, or all of them. */
-export async function spendLinks(tx: Tx, userId: string, purpose?: LinkPurpose): Promise<void> {
+/** Ends the person's links: those with these purposes, or all of them. */
+export async function spendLinks(
+  tx: Db | Tx,
+  userId: string,
+  purposes?: LinkPurpose[],
+): Promise<void> {
   await tx
     .delete(localLink)
-    .where(and(eq(localLink.userId, userId), purpose ? eq(localLink.purpose, purpose) : undefined))
+    .where(and(eq(localLink.userId, userId), purposes && inArray(localLink.purpose, purposes)))
 }
 
 /**
@@ -129,7 +146,13 @@ export function linkUrl(
   token: string,
   extra: { email?: string; next?: string } = {},
 ): string {
-  const path = { confirm: '/verify', password: '/reset-password', 'sign-in': '/sign-in-link' }
+  const path = {
+    confirm: '/verify',
+    password: '/reset-password',
+    'sign-in': '/sign-in-link',
+    'email-from': '/change-email',
+    'email-to': '/change-email',
+  }
   const params = new URLSearchParams({ token })
   if (extra.email) params.set('email', extra.email)
   if (extra.next) params.set('next', extra.next)

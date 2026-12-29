@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { createError, defineEventHandler, setHeader } from 'h3'
+import { createError, defineEventHandler, setHeader, type H3Event } from 'h3'
 import { requirePerson } from '~~/server/lib/require-person'
 import { db } from '~~/server/db'
 import {
@@ -11,7 +11,9 @@ import {
   projectInvitation,
   projectMember,
 } from '~~/server/db/schema'
+import { ownsIdentity } from '~~/server/lib/oidc/config'
 import { SlidingWindowRateLimiter } from '~~/server/lib/rate-limit'
+import { readSessionConfig } from '~~/server/lib/session-config'
 
 const EXPORT_WINDOW_MS = 60 * 60 * 1000
 const exportLimiter = new SlidingWindowRateLimiter(EXPORT_WINDOW_MS)
@@ -38,6 +40,10 @@ interface IdentityUnavailable {
 }
 
 async function fetchIdentityExport(userId: string): Promise<IdentityExport | IdentityUnavailable> {
+  if (ownsIdentity()) {
+    const { ownIdentityExport } = await import('~~/server/lib/own-identity-export')
+    return ownIdentityExport(db, userId, readSessionConfig().sessionIdleMs)
+  }
   const base = process.env.AUTH_INTERNAL_URL ?? process.env.AUTH_ISSUER
   const secret = process.env.IDENTITY_EXPORT_SERVICE_SECRET
   const unavailable: IdentityUnavailable = {
@@ -62,7 +68,7 @@ defineRouteMeta({
   openAPI: {
     summary: 'GDPR (art. 20) data export for the authenticated user (JSON download).',
     description:
-      "Aggregates the authenticated user's Studio data and joins their identity data from the central auth service, returned as a JSON attachment. Rate-limited to one complete export per hour per user; an incomplete export (auth unreachable) does not consume the limit so it stays retryable.",
+      "Aggregates the authenticated user's Studio data and joins their identity data (from Studio's own tables, or from the central auth service in better-auth mode), returned as a JSON attachment. Rate-limited to one complete export per hour per user; an incomplete export (auth unreachable) does not consume the limit so it stays retryable.",
     tags: ['Account'],
   },
 })
@@ -76,9 +82,24 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 429,
       statusMessage: 'Export rate limit exceeded — try again later',
+      data: { code: 'export_too_soon', retryAt: new Date(limit.resetAt).toISOString() },
     })
   }
 
+  try {
+    return await exportOf(event, actor, rateLimitKey)
+  } catch (err) {
+    // The person got no file, so the hour is not used.
+    exportLimiter.reset(rateLimitKey)
+    throw err
+  }
+})
+
+async function exportOf(
+  event: H3Event,
+  actor: ReturnType<typeof requirePerson>,
+  rateLimitKey: string,
+) {
   const userId = actor.sub
 
   const memberships = await db
@@ -138,6 +159,8 @@ export default defineEventHandler(async (event) => {
       targetType: auditLog.targetType,
       targetId: auditLog.targetId,
       targetLabel: auditLog.targetLabel,
+      ipAddress: auditLog.ipAddress,
+      userAgent: auditLog.userAgent,
       createdAt: auditLog.createdAt,
     })
     .from(auditLog)
@@ -181,6 +204,7 @@ export default defineEventHandler(async (event) => {
   }
 
   setHeader(event, 'Content-Type', 'application/json')
+  setHeader(event, 'Cache-Control', 'no-store')
   setHeader(
     event,
     'Content-Disposition',
@@ -188,4 +212,4 @@ export default defineEventHandler(async (event) => {
   )
 
   return payload
-})
+}

@@ -154,16 +154,66 @@ export function accountExistsEmail(
       )
 }
 
+/** To the new address, when the current one has confirmed the change. */
+export function newAddressEmail(
+  { url }: MagicLinkArgs,
+  locale: Locale = DEFAULT_LOCALE,
+): RenderedEmail {
+  return locale === 'da'
+    ? linkEmail(
+        'Bekræft din nye e-mail til Grundtone Studio',
+        'Denne e-mailadresse skal bruges til en konto i Grundtone Studio. Bekræft kun, hvis det er din konto:',
+        url,
+        'Linket virker én gang og udløber om 24 timer. Var det ikke dig, så ignorer e-mailen. Så sker der ikke noget.',
+      )
+    : linkEmail(
+        'Confirm your new email for Grundtone Studio',
+        'This email address is to be used for a Grundtone Studio account. Confirm it only if the account is yours:',
+        url,
+        "The link works once and expires in 24 hours. If it wasn't you, ignore this email. Then nothing happens.",
+      )
+}
+
+/** To the address a person has left. */
+export function emailChangedEmail(locale: Locale = DEFAULT_LOCALE): RenderedEmail {
+  const [subject, body] =
+    locale === 'da'
+      ? [
+          'Din e-mail i Grundtone Studio er skiftet',
+          'Din konto i Grundtone Studio bruger nu en anden e-mailadresse end denne. Var det ikke dig, så skriv straks til den, der driver Studio.',
+        ]
+      : [
+          'Your Grundtone Studio email was changed',
+          'Your Grundtone Studio account now uses another email address than this one. If it was not you, contact the person who runs Studio right away.',
+        ]
+  return { subject, text: body, html: `<p>${esc(body)}</p>` }
+}
+
+/** To an address someone wanted to change to, when it has an account of its own. */
+export function addressTakenEmail(locale: Locale = DEFAULT_LOCALE): RenderedEmail {
+  const [subject, body] =
+    locale === 'da'
+      ? [
+          'Din e-mail har allerede en konto i Grundtone Studio',
+          'Nogen ville bruge denne e-mailadresse til en anden konto i Grundtone Studio. Det kan ikke lade sig gøre, fordi adressen allerede har en konto. Var det dig, så slet først den konto, der har adressen. Var det ikke dig, kan du ignorere e-mailen. Din konto er ikke ændret.',
+        ]
+      : [
+          'Your email already has a Grundtone Studio account',
+          "Someone wanted to use this email address for another Grundtone Studio account. That is not possible, because the address already has an account. If it was you, delete the account that has the address first. If it wasn't you, ignore this email. Your account has not changed.",
+        ]
+  return { subject, text: body, html: `<p>${esc(body)}</p>` }
+}
+
 export function passwordChangedEmail(locale: Locale = DEFAULT_LOCALE): RenderedEmail {
   const [subject, body] =
     locale === 'da'
       ? [
           'Din adgangskode til Grundtone Studio er ændret',
-          'Adgangskoden til din konto er ændret, og du er logget ud alle steder. Var det ikke dig, så vælg straks en ny med "Glemt adgangskode?" på login-siden.',
+          'Adgangskoden til din konto er ændret, og alle andre enheder er logget ud. Var det ikke dig, så vælg straks en ny med "Glemt adgangskode?" på login-siden.',
         ]
       : [
           'Your Grundtone Studio password was changed',
-          'The password of your account was changed, and you are signed out everywhere. If it wasn\'t you, choose a new one now with "Forgot password?" on the sign-in page.',
+          'The password of your account was changed, and every other device is signed out. If it wasn\'t you, choose a new one now with "Forgot password?" on the sign-in page.',
         ]
   return { subject, text: body, html: `<p>${esc(body)}</p>` }
 }
@@ -301,13 +351,13 @@ export function changeEmailConfirmationEmail(
         '',
         url,
         '',
-        'Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.',
+        'Var det ikke dig, så klik ikke på linket. Nogen kan være logget ind som dig: vælg en ny adgangskode.',
       ].join('\n'),
       html: `
         <p>Du har anmodet om at ændre din e-mailadresse til <strong>${esc(newEmail)}</strong>.</p>
         <p>Bekræft ændringen ved at klikke på linket nedenfor:</p>
         <p><a href="${esc(url)}">Bekræft e-mailskift</a></p>
-        <p>Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.</p>
+        <p>Var det ikke dig, så klik ikke på linket. Nogen kan være logget ind som dig: vælg en ny adgangskode.</p>
       `,
     }
   }
@@ -321,13 +371,13 @@ export function changeEmailConfirmationEmail(
       '',
       url,
       '',
-      `If you didn't request this, ignore this email.`,
+      `If it was not you, do not use the link. Someone may be signed in as you: choose a new password.`,
     ].join('\n'),
     html: `
       <p>You requested to change your email address to <strong>${esc(newEmail)}</strong>.</p>
       <p>Confirm the change by clicking the link below:</p>
       <p><a href="${esc(url)}">Confirm email change</a></p>
-      <p>If you didn't request this, ignore this email.</p>
+      <p>If it was not you, do not use the link. Someone may be signed in as you: choose a new password.</p>
     `,
   }
 }
