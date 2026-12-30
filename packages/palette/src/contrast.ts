@@ -36,9 +36,8 @@ const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 export function parseColor(input: string | undefined | null): RGB | null {
   if (!input) return null
   const v = input.trim()
-  const match = HEX_RE.exec(v)
-  if (!match) return null
-  let hex = match[1]
+  let hex = HEX_RE.exec(v)?.[1]
+  if (!hex) return null
   if (hex.length === 3) {
     hex = hex
       .split('')
@@ -49,16 +48,18 @@ export function parseColor(input: string | undefined | null): RGB | null {
   return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff }
 }
 
+/** One sRGB channel, 0 to 255, as light. */
+export function toLinear(channel: number): number {
+  const c = channel / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+
 /**
  * Relative luminance per WCAG 2.1: converts sRGB to linear-light, then
  * applies the standard weighted sum. Output range 0 (black) – 1 (white).
  */
 export function relativeLuminance({ r, g, b }: RGB): number {
-  const channel = (c8: number) => {
-    const c = c8 / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
 }
 
 /**

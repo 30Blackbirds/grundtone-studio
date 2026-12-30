@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { parseColor } from '~~/utils/contrast'
+  import { parseColor } from '@grundtone-studio/palette'
   import { isCssColor } from '~~/utils/css-values'
 
   // A picker and a code that follow each other. The design system has no colour
