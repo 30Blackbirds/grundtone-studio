@@ -89,6 +89,7 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
       await db.delete(s.activeVersion).where(inArray(s.activeVersion.projectId, ids))
       await db.delete(s.project).where(inArray(s.project.id, ids))
     }
+    await db.delete(s.client).where(eq(s.client.organizationId, team))
     const old = await db
       .delete(s.fontLicenceAttestation)
       .where(eq(s.fontLicenceAttestation.organizationId, team))
@@ -138,7 +139,7 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
     await db.insert(s.projectMember).values({ projectId, userId: 'visitor', role: 'viewer' })
     return project!
   }
-  const copy = (from: { id: string; organizationId: string }, more: object = {}) =>
+  const copy = (from: Parameters<typeof copyBrand>[1]['from'], more: object = {}) =>
     copyBrand({} as never, { from, name: `Outlet ${randomUUID()}`, user, fontLicence, ...more })
 
   it('copies what is live, as a draft with its own files and nothing else', async () => {
@@ -172,6 +173,16 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
     const made = await copy(from)
     expect((await versions(made.id))[0]!.themeSource?.seeds).toEqual({ primary: '#9a1b1b' })
     expect(copied.map((c) => c.from)).toContain(`p/${from.id}/draft/${LOGO}`)
+  })
+
+  it('puts the copy under the same client', async () => {
+    const from = await brand(null)
+    const [client] = await db
+      .insert(s.client)
+      .values({ organizationId: team, name: 'Perron Nord' })
+      .returning()
+    const made = await copy({ ...from, clientId: client!.id })
+    expect((await brands()).find((b) => b.id === made.id)!.clientId).toBe(client!.id)
   })
 
   it('copies a brand nobody has worked on as one', async () => {

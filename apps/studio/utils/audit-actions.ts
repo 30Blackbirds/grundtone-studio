@@ -43,6 +43,10 @@ export const AUDIT_ACTIONS = [
   'project.renamed',
   'project.copied',
   'project.deleted',
+  'client.created',
+  'client.renamed',
+  'client.deleted',
+  'project.client_changed',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

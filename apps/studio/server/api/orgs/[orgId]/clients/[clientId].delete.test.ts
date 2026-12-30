@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeEvent, mockH3, ORG } from '~~/tests/helpers/endpoint-fixtures'
+
+// Who may delete a client, and the log. What is stored: clients.pg.test.ts.
+
+vi.mock('h3', () => mockH3())
+vi.mock('~~/server/db', () => ({ db: {} }))
+const audited = vi.fn()
+vi.mock('~~/server/lib/audit', () => ({
+  recordAuditEvent: (_event: unknown, entry: unknown) => audited(entry),
+}))
+const deleteClient = vi.fn()
+vi.mock('~~/server/lib/clients', async (actual) => ({
+  ...(await actual<typeof import('~~/server/lib/clients')>()),
+  deleteClient: (...a: unknown[]) => deleteClient(...a),
+}))
+const requireOrgRole = vi.fn()
+vi.mock('~~/server/lib/project-access', () => ({
+  orgRoleHelpers: {},
+  requireOrgRole: (...a: unknown[]) => requireOrgRole(...a),
+}))
+
+type Handler = (e: unknown) => Promise<unknown>
+const remove = (await import('./[clientId].delete')).default as unknown as Handler
+const clientId = '00000000-0000-4000-8000-00000000000a'
+const event = (id = clientId) =>
+  fakeEvent({
+    params: { orgId: ORG.id, clientId: id },
+    context: { auth: { sub: 'user-1', tenant: ORG.id } },
+  })
+const no = Object.assign(new Error('no'), { statusCode: 403 })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  requireOrgRole.mockResolvedValue({})
+  deleteClient.mockResolvedValue({ id: clientId, name: 'Old' })
+})
+
+describe('DELETE /api/orgs/[orgId]/clients/[clientId]', () => {
+  it('needs an owner', async () => {
+    requireOrgRole.mockRejectedValue(no)
+    await expect(remove(event())).rejects.toMatchObject({ statusCode: 403 })
+    expect(requireOrgRole).toHaveBeenCalledWith(expect.anything(), ORG.id, 'owner')
+    expect(deleteClient).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 for an id of the wrong shape', async () => {
+    await expect(remove(event('x'))).rejects.toMatchObject({ statusCode: 404 })
+    expect(deleteClient).not.toHaveBeenCalled()
+  })
+
+  it('deletes and writes the name in the log', async () => {
+    await expect(remove(event())).resolves.toEqual({ id: clientId })
+    expect(audited).toHaveBeenCalledExactlyOnceWith({
+      organizationId: ORG.id,
+      action: 'client.deleted',
+      targetType: 'client',
+      targetId: clientId,
+      targetLabel: 'Old',
+    })
+  })
+})

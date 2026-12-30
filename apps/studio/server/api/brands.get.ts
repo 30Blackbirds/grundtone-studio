@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, notInArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~~/server/db'
-import { activeVersion, auditLog, configVersion, project } from '~~/server/db/schema'
+import { activeVersion, auditLog, client, configVersion, project } from '~~/server/db/schema'
 import type { AuditAction } from '~~/utils/audit-actions'
 import { batchCheckProjects } from '~~/server/lib/authorizer'
 import { assembleBrands } from '~~/server/lib/brands'
@@ -29,8 +29,8 @@ defineRouteMeta({
   openAPI: {
     summary: 'The brands of a team with their state, and the latest changes.',
     description:
-      'Lists the brands the caller may see in one team: live version, waiting draft, main colour ' +
-      'and number of contrast warnings. The latest changes are included for managers and owners, ' +
+      'Lists the brands the caller may see in one team: client, live version, waiting draft, main ' +
+      'colour and number of contrast warnings, and the clients of the team. The latest changes are included for managers and owners, ' +
       'the same rule as the full log.',
     tags: ['Projects'],
   },
@@ -50,10 +50,21 @@ export default defineEventHandler(async (event) => {
   if (!org) throw createError({ statusCode: 404, statusMessage: 'Organization not found' })
   const role = (org.members?.find((m) => m.userId === actor.sub)?.role ?? null) as OrgRole | null
 
-  const all = await db
-    .select({ id: project.id, slug: project.slug, name: project.name })
-    .from(project)
-    .where(eq(project.organizationId, org.id))
+  const [all, clients] = await Promise.all([
+    db
+      .select({
+        id: project.id,
+        slug: project.slug,
+        name: project.name,
+        clientId: project.clientId,
+      })
+      .from(project)
+      .where(eq(project.organizationId, org.id)),
+    db
+      .select({ id: client.id, name: client.name })
+      .from(client)
+      .where(eq(client.organizationId, org.id)),
+  ])
   const allIds = all.map((p) => p.id)
   const [view, edit] = await Promise.all([
     batchCheckProjects(event, allIds, 'can_view'),
@@ -112,9 +123,16 @@ export default defineEventHandler(async (event) => {
           .limit(ACTIVITY_LIMIT)
       : []
 
+  // The rule of POST /api/projects: everyone in the team but billing.
+  const canCreate = Boolean(role && role !== 'billing')
+  const usedClients = new Set(projects.map((p) => p.clientId))
   return assembleBrands({
-    // The rule of POST /api/projects: everyone in the team but billing.
-    canCreate: Boolean(role && role !== 'billing'),
+    canCreate,
+    canRenameClients: Boolean(role && orgRoleHelpers.canManageOrgMembers(role)),
+    canDeleteClients: role === 'owner',
+    // Whoever makes brands chooses among all of them. Nobody else gets the name of a
+    // client whose brands they cannot see.
+    clients: clients.filter((c) => canCreate || usedClients.has(c.id)),
     projects,
     live,
     drafts,

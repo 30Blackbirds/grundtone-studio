@@ -5,6 +5,7 @@ import {
   apiKey,
   appUser,
   auditLog,
+  client,
   orgInvitation,
   orgMember,
   orgMemberClaim,
@@ -206,6 +207,7 @@ export async function deleteOrganization(db: Db, actor: Actor, orgId: string): P
       .update(apiKey)
       .set({ revokedAt: new Date() })
       .where(and(eq(apiKey.organizationId, orgId), isNull(apiKey.revokedAt)))
+    await tx.delete(client).where(eq(client.organizationId, orgId))
     await tx.delete(orgMember).where(eq(orgMember.organizationId, orgId))
     await tx.delete(organization).where(eq(organization.id, orgId))
     await tx.insert(auditLog).values(

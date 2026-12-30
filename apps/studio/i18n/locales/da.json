@@ -945,7 +945,11 @@
       "config.draft_deleted": "Slettede kladden",
       "project.renamed": "Omdøbte brandet",
       "project.deleted": "Slettede brandet",
-      "project.copied": "Kopierede et brand"
+      "project.copied": "Kopierede et brand",
+      "client.created": "Oprettede en kunde",
+      "client.renamed": "Omdøbte en kunde",
+      "client.deleted": "Slettede en kunde",
+      "project.client_changed": "Skiftede brandets kunde"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1324,6 +1328,34 @@
     "latest": "Seneste",
     "latestAll": "Al aktivitet"
   },
+  "clients": {
+    "label": "Kunde (valgfri)",
+    "help": "Brands vises samlet under deres kunde.",
+    "none": "Ingen kunde",
+    "new": "Ny kunde …",
+    "name": "Kundens navn",
+    "nameMissing": "Giv kunden et navn",
+    "all": "Alle kunder",
+    "show": "Vis kunde",
+    "of": "Kunde: {name}",
+    "count": "{n} brand | {n} brands",
+    "empty": "Kunden har ingen brands.",
+    "loadFailed": "Kunderne kunne ikke hentes",
+    "actions": "Administrér {name}",
+    "rename": {
+      "action": "Omdøb kunden",
+      "title": "Omdøb {name}",
+      "done": "Kunden er omdøbt",
+      "failed": "Kunden blev ikke omdøbt. Prøv igen."
+    },
+    "delete": {
+      "action": "Slet kunden",
+      "title": "Slet {name}?",
+      "body": "Kunden har ingen brands, så intet tema forsvinder.",
+      "done": "{name} er slettet",
+      "failed": "Kunden blev ikke slettet. Prøv igen."
+    }
+  },
   "start": {
     "failed": "Dine teams kunne ikke hentes"
   },
@@ -1385,7 +1417,10 @@
     "contrast_not_acknowledged": "Noget af teksten er svær at læse. Sæt kryds for at publicere alligevel.",
     "no_draft": "Der er ingen kladde længere.",
     "wrong_name": "Navnet er ikke brandets. Det kan være omdøbt, så genindlæs siden.",
-    "copy_failed": "Logoet eller en skrifttype kunne ikke kopieres. Der er ikke lavet noget nyt brand."
+    "copy_failed": "Logoet eller en skrifttype kunne ikke kopieres. Der er ikke lavet noget nyt brand.",
+    "client_name_taken": "En anden kunde har dette navn",
+    "client_gone": "Kunden findes ikke længere. Genindlæs siden.",
+    "client_not_empty": "Kunden har brands. Flyt eller slet dem først."
   },
   "upload": {
     "max": "Højst {size}",
@@ -1414,6 +1449,14 @@
       "help": "Kun navnet ændres. Nøgler, filer og adresser er de samme, så apps og links virker videre.",
       "done": "Brandet er omdøbt. Nøgler og adresser er de samme.",
       "failed": "Brandet blev ikke omdøbt. Prøv igen."
+    },
+    "client": {
+      "action": "Skift kunde",
+      "title": "Kunde for {name}",
+      "body": "Nøgler, adresser og versioner er de samme, så apps mærker ikke noget.",
+      "done": "{name} hører nu til {client}",
+      "doneNone": "{name} har nu ingen kunde",
+      "failed": "Brandet blev ikke flyttet. Prøv igen."
     },
     "copy": {
       "action": "Kopiér brandet",

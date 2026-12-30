@@ -945,7 +945,11 @@
       "config.draft_deleted": "Deleted the draft",
       "project.renamed": "Renamed the brand",
       "project.deleted": "Deleted the brand",
-      "project.copied": "Copied a brand"
+      "project.copied": "Copied a brand",
+      "client.created": "Created a client",
+      "client.renamed": "Renamed a client",
+      "client.deleted": "Deleted a client",
+      "project.client_changed": "Changed the client of the brand"
     },
     "loadOlder": "Show older",
     "exportCsv": "Download CSV",
@@ -1324,6 +1328,34 @@
     "latest": "Latest",
     "latestAll": "All activity"
   },
+  "clients": {
+    "label": "Client (optional)",
+    "help": "Brands are shown together under their client.",
+    "none": "No client",
+    "new": "New client …",
+    "name": "Name of the client",
+    "nameMissing": "Give the client a name",
+    "all": "All clients",
+    "show": "Show client",
+    "of": "Client: {name}",
+    "count": "{n} brand | {n} brands",
+    "empty": "The client has no brands.",
+    "loadFailed": "The clients could not be loaded",
+    "actions": "Manage {name}",
+    "rename": {
+      "action": "Rename client",
+      "title": "Rename {name}",
+      "done": "Client renamed",
+      "failed": "The client was not renamed. Try again."
+    },
+    "delete": {
+      "action": "Delete client",
+      "title": "Delete {name}?",
+      "body": "The client has no brands, so no theme is lost.",
+      "done": "{name} deleted",
+      "failed": "The client was not deleted. Try again."
+    }
+  },
   "start": {
     "failed": "Your teams could not be loaded"
   },
@@ -1385,7 +1417,10 @@
     "contrast_not_acknowledged": "Some text is hard to read. Tick the box to publish anyway.",
     "no_draft": "There is no draft any more.",
     "wrong_name": "That is not the name of the brand. It may have been renamed, so reload the page.",
-    "copy_failed": "The logo or a font could not be copied. No new brand was made."
+    "copy_failed": "The logo or a font could not be copied. No new brand was made.",
+    "client_name_taken": "Another client has this name",
+    "client_gone": "The client no longer exists. Reload the page.",
+    "client_not_empty": "The client has brands. Move or delete them first."
   },
   "upload": {
     "max": "At most {size}",
@@ -1414,6 +1449,14 @@
       "help": "Only the name changes. Keys, files and addresses stay, so apps and links keep working.",
       "done": "Brand renamed. Keys and addresses are unchanged.",
       "failed": "The brand was not renamed. Try again."
+    },
+    "client": {
+      "action": "Change client",
+      "title": "Client for {name}",
+      "body": "Keys, addresses and versions stay the same, so apps notice nothing.",
+      "done": "{name} now belongs to {client}",
+      "doneNone": "{name} now has no client",
+      "failed": "The brand was not moved. Try again."
     },
     "copy": {
       "action": "Copy brand",

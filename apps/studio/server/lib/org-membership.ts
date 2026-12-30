@@ -1,10 +1,10 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, notExists } from 'drizzle-orm'
 import { isIP } from 'node:net'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { createError, getRequestHeader, type H3Event } from 'h3'
 import type { Db } from '../db'
 import * as schema from '../db/schema'
-import { auditLog, orgMember } from '../db/schema'
+import { auditLog, client, orgMember, project } from '../db/schema'
 import { auditRow, type AuditEventInput } from './audit'
 import { canAssignRole, canManageMember, ORG_WRITE_CREDENTIAL_HEADER } from './org-membership-input'
 import { recordOrgWriteIncomplete } from './metrics'
@@ -694,6 +694,22 @@ export async function deleteOrganization(deps: MembershipDeps, event: H3Event, o
       { organizationId: orgId },
       {
         remove: (tx) => tx.delete(orgMember).where(eq(orgMember.organizationId, orgId)).returning(),
+        // A client with a brand left stays, as the brand does.
+        apply: async (tx) => {
+          await tx
+            .delete(client)
+            .where(
+              and(
+                eq(client.organizationId, orgId),
+                notExists(
+                  tx
+                    .select({ id: project.id })
+                    .from(project)
+                    .where(eq(project.clientId, client.id)),
+                ),
+              ),
+            )
+        },
         entry: {
           organizationId: orgId,
           action: 'organization.deleted',

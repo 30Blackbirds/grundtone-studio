@@ -8,6 +8,7 @@ export interface BrandSummary {
   id: string
   slug: string
   name: string
+  clientId: string | null
   /** The main colour: of the live version, else of the draft. */
   color: string | null
   live: { version: number; publishedAt: string | null } | null
@@ -15,6 +16,11 @@ export interface BrandSummary {
   /** Colour pairs that are hard to read, in the draft if there is one. */
   warnings: number
   canEdit: boolean
+}
+
+export interface BrandClient {
+  id: string
+  name: string
 }
 
 export interface BrandActivity {
@@ -29,6 +35,9 @@ export interface BrandActivity {
 
 export interface BrandsPayload {
   canCreate: boolean
+  canRenameClients: boolean
+  canDeleteClients: boolean
+  clients: BrandClient[]
   brands: BrandSummary[]
   activity: BrandActivity[]
 }
@@ -50,11 +59,15 @@ interface ActivityRow {
   createdAt: Date | string
 }
 
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'da')
 const iso = (d: Date | string) => (typeof d === 'string' ? d : d.toISOString())
 
 export function assembleBrands(input: {
   canCreate: boolean
-  projects: { id: string; slug: string; name: string }[]
+  canRenameClients: boolean
+  canDeleteClients: boolean
+  clients: BrandClient[]
+  projects: { id: string; slug: string; name: string; clientId: string | null }[]
   live: VersionRow[]
   drafts: Pick<VersionRow, 'projectId' | 'tokensJson'>[]
   editable: Set<string>
@@ -66,6 +79,9 @@ export function assembleBrands(input: {
 
   return {
     canCreate: input.canCreate,
+    canRenameClients: input.canRenameClients,
+    canDeleteClients: input.canDeleteClients,
+    clients: input.clients.toSorted(byName),
     brands: input.projects
       .map((p) => {
         const live = liveOf.get(p.id)
@@ -76,6 +92,7 @@ export function assembleBrands(input: {
           id: p.id,
           slug: p.slug,
           name: p.name,
+          clientId: p.clientId,
           color: shown?.colors?.primary ?? null,
           live: live
             ? {
@@ -88,7 +105,7 @@ export function assembleBrands(input: {
           canEdit: input.editable.has(p.id),
         }
       })
-      .sort((a, b) => a.name.localeCompare(b.name, 'da')),
+      .sort(byName),
     activity: input.activity.map((r) => ({
       id: r.id,
       action: r.action,

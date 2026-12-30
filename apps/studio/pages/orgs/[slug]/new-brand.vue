@@ -2,6 +2,7 @@
   import { BRAND_NAME_MAX } from '~~/lib/limits'
   import { serverErrorText } from '~~/lib/server-errors'
   import type { BrandsPayload } from '~~/server/lib/brands'
+  import { chosenClient, pickOf } from '~~/utils/client-choice'
   import { setSeeds } from '~~/utils/theme-source'
   import { fieldStyle } from '~~/utils/tones'
 
@@ -11,7 +12,8 @@
 
   const { t } = useI18n()
   const toast = useToast()
-  const slug = useRoute().params.slug as string
+  const route = useRoute()
+  const slug = route.params.slug as string
   const brandsPath = `/orgs/${slug}`
   useHead({ title: () => `${t('newBrand.title')} · ${t('app.name')}` })
 
@@ -30,6 +32,10 @@
   )
 
   const name = ref('')
+  // Coming from the list of one client, the brand is for that client.
+  const client = ref(pickOf(brands.value?.clients.find((c) => c.id === route.query.client)?.id))
+  const clientError = ref('')
+  watch(client, () => (clientError.value = ''))
   // A place to start. The person picks their own.
   const theme = ref(setSeeds({ tokens: {}, source: null }, { primary: '#0059b3' }))
   const fieldColor = computed(() => theme.value.tokens.colors?.primary ?? null)
@@ -41,21 +47,34 @@
   watch(name, () => (nameError.value = ''))
 
   const form = useTemplateRef<HTMLFormElement>('form')
-  async function refuseName(text: string) {
-    nameError.value = text
+  async function focusOn(field: string) {
     await nextTick()
-    form.value?.querySelector<HTMLInputElement>('[name=brand-name]')?.focus()
+    form.value?.querySelector<HTMLInputElement>(`[name=${field}]`)?.focus()
+  }
+  function refuseName(text: string) {
+    nameError.value = text
+    return focusOn('brand-name')
   }
 
   async function create() {
     if (!name.value.trim()) return refuseName(t('newBrand.nameMissing'))
+    const chosen = chosenClient(client.value)
+    if (chosen === undefined) {
+      clientError.value = t('clients.nameMissing')
+      return focusOn('client-name')
+    }
     creating.value = true
     error.value = null
     limit.value = null
     try {
       const made = await $fetch<{ slug: string }>('/api/projects', {
         method: 'POST',
-        body: { name: name.value, seeds: theme.value.source?.seeds, organizationSlug: slug },
+        body: {
+          name: name.value,
+          seeds: theme.value.source?.seeds,
+          organizationSlug: slug,
+          ...(chosen && { client: chosen }),
+        },
       })
       toast.success(t('newBrand.saved'))
       await navigateTo(`/orgs/${slug}/projects/${made.slug}/theme`)
@@ -107,6 +126,7 @@
             block
           />
           <BrandColors v-model="theme" />
+          <ClientPicker v-model="client" :clients="brands.clients" :name-error="clientError" />
           <BrandLimit v-if="limit !== null" kind="brands" :limit="limit" :team="slug" />
           <GTAlert v-if="error" variant="error" :heading="error" />
           <div class="flex flex-wrap gap-3">

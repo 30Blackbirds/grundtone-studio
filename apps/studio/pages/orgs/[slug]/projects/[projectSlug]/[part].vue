@@ -66,6 +66,7 @@
     id: string
     slug: string
     name: string
+    client: { id: string; name: string } | null
   }
 
   const {
@@ -90,7 +91,7 @@
   // were invited for, and the effective role is max(org-mapped, direct).
   const projectId = computed(() => project.value?.id ?? null)
   const { role, canEdit, canManage } = useProjectRole(projectId)
-  const { canCreateProjects } = useOrgContext()
+  const { canCreateProjects, canViewProjects } = useOrgContext()
 
   const part = computed(() => route.params.part)
   const base = computed(() => `/orgs/${slug.value}/projects/${projectSlug.value}`)
@@ -283,6 +284,7 @@
         <PageBackLink :to="`/orgs/${slug}`" :label="t('project.all')" />
         <h1 ref="brandName" class="field__name" tabindex="-1">{{ project.name }}</h1>
         <p class="field__state">
+          <span v-if="project.client">{{ t('clients.of', { name: project.client.name }) }}</span>
           <span>{{
             config?.active
               ? t('project.active', { version: config.active.version })
@@ -296,8 +298,10 @@
           :team="slug"
           :unsaved="isDirty"
           :can-copy="canCreateProjects"
+          :can-move="canViewProjects"
           :can-delete="canManage"
           @renamed="refreshProject()"
+          @moved="refreshProject()"
           @copied="openCopy"
           @deleted="leaveDeleted"
         />

@@ -1,11 +1,14 @@
 <script setup lang="ts">
   import type { BrandSummary, BrandsPayload } from '~~/server/lib/brands'
+  import { NO_CLIENT } from '~~/utils/client-choice'
   import { fieldStyle } from '~~/utils/tones'
 
   definePageMeta({ layout: 'app' })
 
   const { t, locale } = useI18n()
+  const { activeOrg } = useOrgContext()
   const route = useRoute()
+  const router = useRouter()
   const slug = computed(() => route.params.slug as string)
 
   // No default: a list that never came must not look like a team without brands.
@@ -24,7 +27,35 @@
   )
   const brands = computed(() => data.value?.brands ?? [])
 
-  const newBrandPath = computed(() => `/orgs/${slug.value}/new-brand`)
+  // A team without clients sees one list and nothing about clients.
+  const allGroups = computed(() => {
+    const clients = data.value?.clients ?? []
+    const under = (id: string | null) => brands.value.filter((b) => b.clientId === id)
+    if (!clients.length) return [{ id: '', name: '', client: null, brands: brands.value }]
+    return [
+      ...clients.map((c) => ({ ...c, client: c, brands: under(c.id) })),
+      { id: NO_CLIENT, name: t('clients.none'), client: null, brands: under(null) },
+      // An empty client is only of use to somebody who can do something about it.
+    ].filter((g) => g.brands.length || (g.client && data.value?.canRenameClients))
+  })
+  const hasClients = computed(() => allGroups.value.some((g) => g.client))
+  const canFilter = computed(() => allGroups.value.filter((g) => g.client).length > 1)
+  // In the address, so the list of one client can be shared and survives a reload.
+  const only = computed(
+    () => (canFilter.value && allGroups.value.find((g) => g.id === route.query.client)?.id) || '',
+  )
+  const groups = computed(() => allGroups.value.filter((g) => !only.value || g.id === only.value))
+  const filterOptions = computed(() => [
+    { value: 'all', label: t('clients.all') },
+    ...allGroups.value.map((g) => ({ value: g.id, label: g.name })),
+  ])
+  const filterBy = (value: string) =>
+    router.replace({ query: { ...route.query, client: value === 'all' ? undefined : value } })
+
+  const newBrandPath = computed(
+    () =>
+      `/orgs/${slug.value}/new-brand${only.value && only.value !== NO_CLIENT ? `?client=${only.value}` : ''}`,
+  )
   const brandPath = (brandSlug: string) => `/orgs/${slug.value}/projects/${brandSlug}/theme`
   const action = (b: BrandSummary) =>
     t(`brands.${b.canEdit ? (b.hasDraft ? 'review' : 'edit') : 'view'}`)
@@ -47,7 +78,6 @@
 
   // Kontrakt §2: eksplicit entitlements-refetch på checkout-success-URL'en, så
   // opgraderingen føles øjeblikkelig (ellers op til 60s TTL).
-  const router = useRouter()
   const toast = useToast()
   onMounted(async () => {
     if (route.query.upgrade === 'success') {
@@ -89,27 +119,54 @@
     </div>
 
     <template v-else>
-      <ul class="brand-wall list-reset">
-        <li v-for="b in brands" :key="b.id">
-          <NuxtLink :to="brandPath(b.slug)" class="brand-card">
-            <!-- The brand's own colour is DATA, so it is bound, not themed. -->
-            <span class="brand-card__front" :style="fieldStyle(b.color)">
-              <ToneBars class="brand-card__tones" :color="b.color" on-field />
-              <h2 class="brand-card__name">{{ b.name }}</h2>
-            </span>
-            <span class="brand-card__foot">
-              <strong>{{
-                b.live
-                  ? t('project.active', { version: b.live.version })
-                  : t('project.notPublished')
-              }}</strong>
-              <span v-if="b.hasDraft">{{ t('project.draftWaiting') }}</span>
-              <span v-if="b.warnings">{{ warningText(b.warnings) }}</span>
-              <span class="brand-card__action">{{ action(b) }}</span>
-            </span>
-          </NuxtLink>
-        </li>
-      </ul>
+      <div v-if="canFilter" class="client-filter">
+        <GTSelect
+          :model-value="only || 'all'"
+          :label="t('clients.show')"
+          :options="filterOptions"
+          block
+          @update:model-value="filterBy"
+        />
+      </div>
+      <section v-for="g in groups" :key="g.id" class="client-group">
+        <header v-if="hasClients" class="client-group__head">
+          <h2 class="m-0">{{ g.name }}</h2>
+          <span class="text-tertiary text-sm">{{
+            t('clients.count', { n: g.brands.length }, g.brands.length)
+          }}</span>
+          <ClientMenu
+            v-if="g.client && data.canRenameClients && activeOrg"
+            :client="g.client"
+            :org-id="activeOrg.id"
+            :can-delete="data.canDeleteClients && !g.brands.length"
+            @changed="refresh()"
+          />
+        </header>
+        <ul v-if="g.brands.length" class="brand-wall list-reset">
+          <li v-for="b in g.brands" :key="b.id">
+            <NuxtLink :to="brandPath(b.slug)" class="brand-card">
+              <!-- The brand's own colour is DATA, so it is bound, not themed. -->
+              <span class="brand-card__front" :style="fieldStyle(b.color)">
+                <ToneBars class="brand-card__tones" :color="b.color" on-field />
+                <component :is="hasClients ? 'h3' : 'h2'" class="brand-card__name">{{
+                  b.name
+                }}</component>
+              </span>
+              <span class="brand-card__foot">
+                <strong>{{
+                  b.live
+                    ? t('project.active', { version: b.live.version })
+                    : t('project.notPublished')
+                }}</strong>
+                <span v-if="b.hasDraft">{{ t('project.draftWaiting') }}</span>
+                <span v-if="b.warnings">{{ warningText(b.warnings) }}</span>
+                <span class="brand-card__action">{{ action(b) }}</span>
+              </span>
+            </NuxtLink>
+          </li>
+        </ul>
+        <p v-else class="m-0">{{ t('clients.empty') }}</p>
+      </section>
 
       <div v-if="canEditAny || data.activity.length" class="brand-below">
         <section v-if="canEditAny">
