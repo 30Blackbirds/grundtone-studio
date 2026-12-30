@@ -68,11 +68,12 @@ describe.skipIf(!DATABASE_URL)('theme source (real Postgres)', () => {
       const from = status === 'draft' ? 'draft' : 'active'
       const before = (await loadTokenSource(id, from))!
       expect(before.source).toBeNull()
-      await save(id, before.tokens)
-      const after = (await loadTokenSource(id, 'draft'))!
-      expect(after.source).toBeNull()
-      expect(JSON.stringify(after.tokens)).toBe(JSON.stringify(before.tokens))
-      expect(renderTokensCss(after.tokens)).toBe(renderTokensCss(before.tokens))
+      const after = await save(id, before.tokens)
+      expect(after.themeSource).toBeNull()
+      expect(JSON.stringify(after.tokensJson)).toBe(JSON.stringify(before.tokens))
+      expect(renderTokensCss(after.tokensJson as Tokens)).toBe(renderTokensCss(before.tokens))
+      // The same as what is live, so there is nothing to publish.
+      expect(after.sameAsLive).toBe(status === 'published')
     },
   )
 
