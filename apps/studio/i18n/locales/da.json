@@ -915,7 +915,8 @@
       "account.deleted": "Slettede sin konto",
       "config.draft_deleted": "Slettede kladden",
       "project.renamed": "Omdøbte brandet",
-      "project.deleted": "Slettede brandet"
+      "project.deleted": "Slettede brandet",
+      "project.copied": "Kopierede et brand"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1354,7 +1355,8 @@
     "name_taken": "Et andet brand har dette navn",
     "contrast_not_acknowledged": "Noget af teksten er svær at læse. Sæt kryds for at publicere alligevel.",
     "no_draft": "Der er ingen kladde længere.",
-    "wrong_name": "Navnet er ikke brandets. Det kan være omdøbt, så genindlæs siden."
+    "wrong_name": "Navnet er ikke brandets. Det kan være omdøbt, så genindlæs siden.",
+    "copy_failed": "Logoet eller en skrifttype kunne ikke kopieres. Der er ikke lavet noget nyt brand."
   },
   "upload": {
     "max": "Højst {size}",
@@ -1383,6 +1385,17 @@
       "help": "Kun navnet ændres. Nøgler, filer og adresser er de samme, så apps og links virker videre.",
       "done": "Brandet er omdøbt. Nøgler og adresser er de samme.",
       "failed": "Brandet blev ikke omdøbt. Prøv igen."
+    },
+    "copy": {
+      "action": "Kopiér brandet",
+      "title": "Kopiér {name}",
+      "suggestion": "{name} kopi",
+      "body": "Farver, skrifttyper, logo, hjørner og afstande kommer med. Nøgler, personer og versioner gør ikke. Kopien er en kladde, indtil I publicerer den.",
+      "unsaved": "Ændringer, du ikke har gemt, kommer ikke med.",
+      "font": "Brandet bruger jeres egne filer til {font}. Bekræft licensen for kopien.",
+      "licenceMissing": "Bekræft licensen for {font}.",
+      "done": "{name} er oprettet som kladde",
+      "failed": "Brandet blev ikke kopieret. Prøv igen."
     },
     "delete": {
       "action": "Slet brandet",

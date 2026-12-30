@@ -90,6 +90,8 @@ vi.stubGlobal('useRequestHeaders', () => ({}))
 const role = ref<string | null>('admin')
 const canEdit = ref(true)
 const canManage = ref(true)
+const canCreateProjects = ref(true)
+vi.stubGlobal('useOrgContext', () => ({ canCreateProjects }))
 vi.stubGlobal('useProjectRole', () => ({ role, canEdit, canManage }))
 
 const slot = (name: string, props: string[] = []) =>
@@ -155,7 +157,11 @@ async function open() {
           GTDetails: slot('GTDetails'),
           ClientOnly: slot('ClientOnly'),
           BrandPreview: leaf('BrandPreview', ['tokens', 'mode', 'name', 'projectId']),
-          BrandMenu: leaf('BrandMenu', ['brand', 'canDelete'], ['renamed', 'deleted']),
+          BrandMenu: leaf(
+            'BrandMenu',
+            ['brand', 'team', 'unsaved', 'canCopy', 'canDelete'],
+            ['renamed', 'copied', 'deleted'],
+          ),
           BrandAssetsSection: leaf('BrandAssetsSection', ['modelValue', 'projectId', 'canEdit']),
           ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage', 'base', 'published']),
           TryDraft: leaf('TryDraft', ['base', 'hasDraft', 'unsaved', 'liveVersion']),
@@ -222,6 +228,19 @@ describe('the menu of the brand', () => {
     canManage.value = false
     const { page } = await open()
     expect(page.findComponent({ name: 'BrandMenu' }).props('canDelete')).toBe(false)
+  })
+
+  it('can copy for people who may make brands in the team, and goes to the copy', async () => {
+    const { page, edit } = await open()
+    const menu = page.findComponent({ name: 'BrandMenu' })
+    expect(menu.props()).toMatchObject({ canCopy: true, unsaved: false, team: 'org' })
+    edit(colors('#333333'))
+    canCreateProjects.value = false
+    await flushPromises()
+    expect(menu.props()).toMatchObject({ canCopy: false, unsaved: true })
+    canCreateProjects.value = true
+    menu.vm.$emit('copied', 'outlet')
+    expect(goingTo).toEqual(['/orgs/org/projects/outlet/theme'])
   })
 
   it('goes to the list when the brand is deleted, and does not ask about changes', async () => {

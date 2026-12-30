@@ -40,6 +40,7 @@ export const AUDIT_ACTIONS = [
   'config.draft_deleted',
   'api_key.updated',
   'project.renamed',
+  'project.copied',
   'project.deleted',
 ] as const
 

@@ -53,6 +53,8 @@
     await navigateTo(to)
     mayLeave = false
   }
+  /** Unsaved changes to this brand are asked about on the way. */
+  const openCopy = (made: string) => navigateTo(`/orgs/${slug.value}/projects/${made}/theme`)
   /** Changes that are not saved have nowhere to go, so nothing is asked. */
   async function leaveDeleted() {
     mayLeave = true
@@ -88,6 +90,7 @@
   // were invited for, and the effective role is max(org-mapped, direct).
   const projectId = computed(() => project.value?.id ?? null)
   const { role, canEdit, canManage } = useProjectRole(projectId)
+  const { canCreateProjects } = useOrgContext()
 
   const part = computed(() => route.params.part)
   const base = computed(() => `/orgs/${slug.value}/projects/${projectSlug.value}`)
@@ -290,8 +293,12 @@
         <BrandMenu
           v-if="canEdit"
           :brand="project"
+          :team="slug"
+          :unsaved="isDirty"
+          :can-copy="canCreateProjects"
           :can-delete="canManage"
           @renamed="refreshProject()"
+          @copied="openCopy"
           @deleted="leaveDeleted"
         />
       </div>

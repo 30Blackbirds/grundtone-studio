@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import {
   activeVersion,
   apiKey,
@@ -20,8 +20,9 @@ import { forgetBrand } from '~~/server/lib/served'
  * gone: the keys stop with it. The files, the CDN and the permissions service
  * cannot be part of that step; what to remove there is stored in it instead, and
  * is tried until it is done. `undefined` when somebody else deleted it first.
+ * `maker`: for a brand that was never finished, so the activity does not know it.
  */
-export async function deleteBrand(brand: { id: string; organizationId: string }) {
+export async function deleteBrand(brand: { id: string; organizationId: string }, maker?: string) {
   const { id, organizationId } = brand
   const gone = await withBrandLock(id, async (tx) => {
     // Nobody can add a key or a version to it from here.
@@ -50,7 +51,13 @@ export async function deleteBrand(brand: { id: string; organizationId: string })
     const [made] = await tx
       .select({ by: auditLog.actorUserId })
       .from(auditLog)
-      .where(and(eq(auditLog.targetId, id), eq(auditLog.action, 'project.created')))
+      .where(
+        and(
+          eq(auditLog.targetId, id),
+          inArray(auditLog.action, ['project.created', 'project.copied']),
+        ),
+      )
+    const madeBy = maker ?? made?.by
     const versions = await tx.$count(
       configVersion,
       and(eq(configVersion.projectId, id), eq(configVersion.status, 'published')),
@@ -80,8 +87,8 @@ export async function deleteBrand(brand: { id: string; organizationId: string })
         .map((k) => ({ kind: 'machine' as const, id: k.id, role: 'editor' as const })),
       { kind: 'org', id: organizationId },
     ]
-    if (made?.by && !members.some((m) => m.id === made.by && m.role === 'admin')) {
-      links.push({ kind: 'user', id: made.by, role: 'admin' })
+    if (madeBy && !members.some((m) => m.id === madeBy && m.role === 'admin')) {
+      links.push({ kind: 'user', id: madeBy, role: 'admin' })
     }
     await tx
       .insert(brandCleanup)
