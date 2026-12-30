@@ -1,22 +1,23 @@
 // @vitest-environment happy-dom
 
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, ref, Suspense, type Component } from 'vue'
+import { computed, defineComponent, h, ref, Suspense, watch, type Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { browserLabel } from '~~/utils/user-agent'
 import AccountDataExport from './AccountDataExport.vue'
 import AccountDeleteSection from './AccountDeleteSection.vue'
 import AccountSessions from './AccountSessions.vue'
 
-const { deleteUser, signOut, guard } = vi.hoisted(() => ({
+const { deleteUser, signOut, guard, session } = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   signOut: vi.fn(),
   guard: vi.fn(),
+  session: { current: null as unknown },
 }))
 vi.mock('~~/lib/auth-client', () => ({
   deleteUser,
   signOut,
-  useSession: () => ({ value: { data: { user: { id: 'joan' } } } }),
+  useSession: () => session.current,
 }))
 vi.mock('~~/composables/useAccountDeletionGuards', () => ({ checkAccountDeletionGuards: guard }))
 
@@ -42,12 +43,13 @@ const global = {
     GTConfirmDialog: defineComponent({
       props: ['open'],
       emits: ['confirm'],
-      template: `<a v-if="open" @click="$emit('confirm')">confirm</a>`,
+      template: `<div v-if="open"><slot /><a @click="$emit('confirm')">confirm</a></div>`,
     }),
   },
   stubs: { NuxtLink: { template: '<i><slot /></i>' } },
 }
 const managedByIdp = ref(false)
+const joan = { data: { user: { id: 'joan' } } }
 const toast = { success: vi.fn() }
 const request = vi.fn()
 
@@ -62,6 +64,7 @@ async function open(component: Component) {
 
 beforeEach(() => {
   managedByIdp.value = false
+  session.current = { value: joan }
   for (const mock of [deleteUser, signOut, guard, request, toast.success]) mock.mockReset()
   deleteUser.mockResolvedValue({ error: null })
   guard.mockResolvedValue({ blocked: false, soleOwnerOrgs: [] })
@@ -72,6 +75,9 @@ beforeEach(() => {
   vi.stubGlobal('useToast', () => toast)
   vi.stubGlobal('useManagedByIdp', () => managedByIdp)
   vi.stubGlobal('useRequestHeaders', () => ({}))
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('watch', watch)
   vi.stubGlobal('useAsyncData', async (_: string, run: () => Promise<unknown>) => ({
     data: ref(await run()),
   }))
@@ -136,7 +142,7 @@ describe('AccountDeleteSection', () => {
     const w = await open(AccountDeleteSection)
     await w.find('button').trigger('click')
     if (password) await w.find('input').setValue(password)
-    await w.find('form').trigger('submit')
+    await w.find('a').trigger('click')
     await flushPromises()
     return w
   }
@@ -167,6 +173,21 @@ describe('AccountDeleteSection', () => {
       soleOwnerOrgs: [{ orgId: '1', orgName: 'Sort Sol', orgSlug: 'sort-sol' }],
     })
     const w = await open(AccountDeleteSection)
+    expect(w.text()).toContain('Sort Sol')
+    expect(w.find('button').exists()).toBe(false)
+  })
+
+  it('asks again when the session comes after the page', async () => {
+    const late = ref<object>({ data: null })
+    session.current = late
+    const w = await open(AccountDeleteSection)
+    expect(guard).not.toHaveBeenCalled()
+    guard.mockImplementation(async (id) => ({
+      blocked: id === 'joan',
+      soleOwnerOrgs: [{ orgId: '1', orgName: 'Sort Sol', orgSlug: 'sort-sol' }],
+    }))
+    late.value = joan
+    await flushPromises()
     expect(w.text()).toContain('Sort Sol')
     expect(w.find('button').exists()).toBe(false)
   })

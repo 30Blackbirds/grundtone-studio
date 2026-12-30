@@ -81,3 +81,6 @@ export function fieldStyle(color: string | null | undefined): Record<string, str
   const ink = inkOn(color)
   return color && ink ? { '--field': color.trim(), '--field-ink': ink } : {}
 }
+
+/** Five made-up brands for the wall beside the sign-in form: example data, not Studio's own colours. */
+export const WALL_COLORS = ['#b3261e', '#e0a100', '#00695c', '#1d5fa8', '#5b3fd0'] as const

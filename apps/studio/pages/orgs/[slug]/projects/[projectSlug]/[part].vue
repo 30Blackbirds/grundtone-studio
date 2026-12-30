@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
   import type { Tokens } from '~~/server/lib/tokens'
   import { BRAND_PARTS, isBrandPart } from '~~/lib/main-nav'
   import { fieldStyle } from '~~/utils/tones'
@@ -115,7 +116,7 @@
       // Silent when called as part of publish — one toast per user action.
       if (!opts.silent) toast.success(t('toasts.draftSaved'))
     } catch (err) {
-      error.value = (err as Error).message
+      error.value = serverErrorText(t, err, 'project.saveFailed')
     } finally {
       saving.value = false
     }
@@ -127,7 +128,11 @@
     error.value = null
     brandLimit.value = null
     try {
-      if (isDirty.value) await saveDraft({ silent: true })
+      if (isDirty.value) {
+        await saveDraft({ silent: true })
+        // Not saved: publishing now would send out the draft from before.
+        if (error.value) return
+      }
       await $fetch(`/api/projects/${project.value.id}/publish`, { method: 'POST' })
       await refreshConfig()
       toast.success(t('toasts.published'))
@@ -136,7 +141,7 @@
       if (data?.code === 'brand_quota_exceeded') {
         brandLimit.value = data.limit ?? 0
       } else {
-        error.value = (err as Error).message
+        error.value = serverErrorText(t, err, 'project.publishFailed')
       }
     } finally {
       publishing.value = false

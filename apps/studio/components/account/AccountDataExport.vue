@@ -36,10 +36,12 @@
 
 <template>
   <div class="flex flex-col gap-4">
-    <p class="text-tertiary m-0">{{ t('account.privacy.exportHelp') }}</p>
-    <GTButton variant="secondary" :loading="pending" @click="download">
-      {{ t('account.privacy.export') }}
-    </GTButton>
+    <p class="m-0">{{ t('account.privacy.exportHelp') }}</p>
+    <div>
+      <GTButton variant="secondary" :loading="pending" @click="download">
+        {{ t('account.privacy.export') }}
+      </GTButton>
+    </div>
     <GTAlert v-if="error" variant="error" :heading="error" />
     <p class="m-0">
       <NuxtLink to="/privacy" class="text-primary">{{ t('account.privacy.privacyLink') }}</NuxtLink>

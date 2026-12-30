@@ -31,7 +31,7 @@
       errorMessage.value =
         data?.code === 'brand_quota_exceeded'
           ? t('quota.brandBody', { limit: data.limit ?? 0 })
-          : ((err as Error).message ?? t('onboarding.install.error'))
+          : t('onboarding.install.error')
       status.value = 'error'
     }
   }
@@ -47,7 +47,6 @@
 <template>
   <div class="flex flex-col gap-6">
     <OnboardingStepHeader
-      icon="check-circle"
       :title="t('onboarding.install.title')"
       :subtitle="t('onboarding.install.subtitle')"
     />
@@ -75,11 +74,11 @@
       <InstallSnippet :api-key="state.apiKey" />
     </template>
 
-    <div class="flex justify-between">
+    <div class="flex justify-between gap-3">
       <GTButton type="button" variant="secondary" :disabled="status === 'publishing'" @click="back">
         {{ t('onboarding.back') }}
       </GTButton>
-      <GTButton :disabled="status !== 'ready'" @click="goToProject">
+      <GTButton :disabled="status === 'publishing'" @click="goToProject">
         {{ t('onboarding.install.finish') }}
       </GTButton>
     </div>

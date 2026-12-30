@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
   import { ASSIGNABLE_ORG_ROLES } from '~~/composables/useOrgRoles'
@@ -62,7 +63,7 @@
     })
     inviting.value = false
     if (res.error) {
-      inviteError.value = res.error.message ?? t('members.inviteError')
+      inviteError.value = serverErrorText(t, res.error, 'members.inviteError')
       return
     }
     showInvite.value = false

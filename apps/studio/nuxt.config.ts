@@ -31,6 +31,8 @@ export default defineNuxtConfig({
     '/dashboard': { ssr: false },
     '/orgs/**': { ssr: false },
     '/account': { ssr: false },
+    // What they show depends on who is signed in, which only the browser knows here.
+    '/invitations/**': { ssr: false },
   },
   // 🔴 DEV ONLY: point Nitro at the resolved entry file of
   // @opentelemetry/resources (KH-1184).

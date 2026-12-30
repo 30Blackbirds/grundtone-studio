@@ -1,27 +1,12 @@
 <script setup lang="ts">
-  import { applyThemeToDOM } from '@grundtone/vue'
-  import { createTheme } from '@grundtone/core'
+  import { serverErrorText } from '~~/lib/server-errors'
+  import { fieldStyle } from '~~/utils/tones'
 
   const { t } = useI18n()
   const { state, next, back } = useOnboardingState()
 
   const submitting = ref(false)
   const error = ref<string | null>(null)
-
-  // Scope the live preview to a single container instead of leaking the
-  // partial theme onto :root globally. Same pattern as BrandPreview.vue.
-  const previewEl = useTemplateRef<HTMLDivElement>('previewEl')
-  watchEffect(() => {
-    if (!previewEl.value) return
-    try {
-      const theme = createTheme({
-        light: { colors: { primary: state.value.primaryColor } },
-      })
-      applyThemeToDOM(theme.light, previewEl.value)
-    } catch (err) {
-      console.warn('Failed to apply onboarding preview theme', err)
-    }
-  })
 
   async function submit() {
     if (!state.value.projectId) {
@@ -37,7 +22,7 @@
       })
       next()
     } catch (err) {
-      error.value = (err as Error).message ?? t('onboarding.tokens.error')
+      error.value = serverErrorText(t, err, 'onboarding.tokens.error')
     } finally {
       submitting.value = false
     }
@@ -47,31 +32,21 @@
 <template>
   <form class="flex flex-col gap-6" @submit.prevent="submit">
     <OnboardingStepHeader
-      icon="settings"
       :title="t('onboarding.tokens.title')"
       :subtitle="t('onboarding.tokens.subtitle')"
     />
 
-    <div class="grid grid-cols-2 gap-6 items-start">
-      <TokenColorField v-model="state.primaryColor" :label="t('tokens.color.primary')" />
+    <TokenColorField v-model="state.primaryColor" :label="t('tokens.color.primary')" />
 
-      <ClientOnly>
-        <!-- Ref on a wrapper div so applyThemeToDOM has a stable DOM node;
-             CSS variables cascade into the GTCard children. -->
-        <div ref="previewEl">
-          <GTCard variant="bordered" :title="t('onboarding.tokens.preview')">
-            <div class="flex gap-3">
-              <GTButton variant="primary">Primary</GTButton>
-              <GTButton variant="secondary">Secondary</GTButton>
-            </div>
-          </GTCard>
-        </div>
-      </ClientOnly>
+    <!-- The brand as its card will look in the team's list. -->
+    <div class="brand-card__front onboarding-brand" :style="fieldStyle(state.primaryColor)">
+      <ToneBars class="brand-card__tones" :color="state.primaryColor" on-field />
+      <strong class="brand-card__name">{{ state.projectName }}</strong>
     </div>
 
     <GTAlert v-if="error" variant="error" :heading="error" />
 
-    <div class="flex justify-between">
+    <div class="flex justify-between gap-3">
       <GTButton type="button" variant="secondary" :disabled="submitting" @click="back">
         {{ t('onboarding.back') }}
       </GTButton>

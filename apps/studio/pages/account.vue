@@ -11,58 +11,50 @@
   // provider. The sessions are Studio's own, unless the auth service keeps them.
   const managedByIdp = useManagedByIdp()
   const hasSessions = computed(() => ownsIdentity(authMode.value))
-  const tabs = computed(() => [
-    { id: 'profile', label: t('account.tabs.profile') },
-    { id: 'security', label: t('account.tabs.security') },
-    { id: 'organizations', label: t('account.tabs.organizations') },
-    { id: 'privacy', label: t('account.tabs.privacy') },
-  ])
 </script>
 
 <template>
-  <section class="p-6 max-w-3xl">
-    <header class="mb-6">
-      <h1 class="m-0">{{ t('account.title') }}</h1>
-      <p v-if="session.data?.user?.email" class="text-tertiary mt-2 mb-0">
-        {{ session.data.user.email }}
-      </p>
-    </header>
+  <section class="p-6 flex flex-col gap-8">
+    <GTPageHeader :title="t('account.title')" :description="session.data?.user?.email" />
 
-    <AccountVerificationBanner class="mb-6" />
+    <AccountVerificationBanner />
 
-    <GTTabs :tabs="tabs">
-      <GTTabPanel id="profile">
-        <GTCard :title="t('account.tabs.profile')">
-          <p v-if="managedByIdp" class="m-0 text-tertiary">{{ t('account.idpManaged') }}</p>
-          <template v-else-if="managedByIdp === false">
-            <AccountProfileForm />
-            <hr class="my-6" />
-            <AccountEmailForm />
-          </template>
-        </GTCard>
-      </GTTabPanel>
+    <GTAlert v-if="managedByIdp" variant="info" :heading="t('account.idpManagedHeading')">
+      {{ t('account.idpManaged') }}
+    </GTAlert>
+    <template v-else-if="managedByIdp === false">
+      <section class="settings-part">
+        <h2 class="m-0">{{ t('account.profile.title') }}</h2>
+        <AccountProfileForm />
+      </section>
+      <section class="settings-part">
+        <h2 class="m-0">{{ t('account.profile.emailLabel') }}</h2>
+        <AccountEmailForm />
+      </section>
+      <section class="settings-part">
+        <h2 class="m-0">{{ t('auth.password') }}</h2>
+        <AccountPasswordForm />
+      </section>
+    </template>
 
-      <GTTabPanel id="security">
-        <GTCard v-if="managedByIdp === false" :title="t('auth.password')" class="mb-6">
-          <AccountPasswordForm />
-        </GTCard>
-        <GTCard v-if="hasSessions" :title="t('account.sessions.title')">
-          <AccountSessions />
-        </GTCard>
-      </GTTabPanel>
+    <section v-if="hasSessions" class="settings-part">
+      <h2 class="m-0">{{ t('account.sessions.title') }}</h2>
+      <AccountSessions />
+    </section>
 
-      <GTTabPanel id="organizations">
-        <GTCard :title="t('account.tabs.organizations')">
-          <AccountOrganizationsList />
-        </GTCard>
-      </GTTabPanel>
+    <section class="settings-part">
+      <h2 class="m-0">{{ t('account.organizations.title') }}</h2>
+      <AccountOrganizationsList />
+    </section>
 
-      <GTTabPanel id="privacy">
-        <GTCard :title="t('account.privacy.export')" class="mb-6">
-          <AccountDataExport />
-        </GTCard>
-        <AccountDeleteSection />
-      </GTTabPanel>
-    </GTTabs>
+    <section class="settings-part">
+      <h2 class="m-0">{{ t('account.privacy.title') }}</h2>
+      <AccountDataExport />
+    </section>
+
+    <section class="settings-part">
+      <h2 class="m-0">{{ t('account.delete.title') }}</h2>
+      <AccountDeleteSection />
+    </section>
   </section>
 </template>

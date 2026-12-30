@@ -73,23 +73,19 @@
 
 <template>
   <div class="flex flex-col gap-4">
-    <p class="text-tertiary m-0">{{ t('account.sessions.help') }}</p>
+    <p class="m-0">{{ t('account.sessions.help') }}</p>
     <GTAlert v-if="error" variant="error" :heading="error" />
-    <ul v-if="sessions.length" class="list-reset flex flex-col gap-2">
-      <li
-        v-for="s in sessions"
-        :key="s.id"
-        class="card-row flex items-center justify-between gap-4 p-4 bg-surface-raised border rounded-lg"
-      >
+    <ul v-if="sessions.length" class="list-reset brand-lines">
+      <li v-for="s in sessions" :key="s.id">
         <div>
           <strong>{{ nameOf(s) }}</strong>
-          <p class="text-tertiary text-sm m-0">
+          <p class="m-0 text-sm">
             {{
               t('account.sessions.times', { started: when(s.createdAt), used: when(s.lastSeenAt) })
             }}
           </p>
         </div>
-        <GTBadge v-if="s.current" variant="success">{{ t('account.sessions.current') }}</GTBadge>
+        <GTBadge v-if="s.current" variant="neutral">{{ t('account.sessions.current') }}</GTBadge>
         <GTButton
           v-else
           variant="outlined"
@@ -102,10 +98,10 @@
         </GTButton>
       </li>
     </ul>
-    <p v-if="!loading && !error && !others.length" class="text-tertiary m-0">
+    <p v-if="!loading && !error && !others.length" class="m-0">
       {{ t('account.sessions.onlyHere') }}
     </p>
-    <div v-if="others.length" class="flex justify-end">
+    <div v-if="others.length">
       <GTButton variant="secondary" @click="confirmOthers = true">
         {{ t('account.sessions.endOthers') }}
       </GTButton>

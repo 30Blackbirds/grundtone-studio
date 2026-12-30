@@ -8,6 +8,12 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Sign-in, account, invitations and the first steps in the new look.** Every page before sign-in
+  shares one layout with a wall of brand colours, also on a phone. An invitation says which account
+  you are signed in with, tells you when it is not the invited one, and lets you change account. The
+  account page is one page with your name, email, password, signed-in devices, teams and data. The
+  first steps are team, brand, colour and publish, and once there is a team the rest can wait.
+  People who may not make a team are told what to do. Errors are shown in your language.
 - **Versions, keys, activity, settings and people in the new look.** Versions can be compared two by
   two, and each says who published it and what changed. A new key is shown once, already placed in
   the code to copy, and closing it uncopied asks first. A domain that can never match is named

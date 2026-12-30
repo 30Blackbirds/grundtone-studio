@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
   import { daysUntil } from '~~/utils/invite-expiry'
   import type { ProjectRole } from '~~/composables/useProjectRole'
 
@@ -71,7 +72,7 @@
       await refresh()
       inviteToast(saved, 'inviteSent')
     } catch (err) {
-      inviteError.value = (err as Error).message
+      inviteError.value = serverErrorText(t, err, 'members.inviteError')
     } finally {
       inviting.value = false
     }

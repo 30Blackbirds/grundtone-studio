@@ -2,15 +2,11 @@
   "app": {
     "name": "Grundtone Studio",
     "signOut": "Log ud",
-    "signIn": "Log ind",
-    "signUp": "Opret konto",
     "create": "Opret",
     "cancel": "Annullér",
     "save": "Gem",
-    "delete": "Slet",
     "loading": "Indlæser …",
     "language": "Sprog",
-    "account": "Konto",
     "close": "Luk"
   },
   "footer": {
@@ -188,29 +184,29 @@
     "ssrBody": "I Nuxt, Next.js og andre server-renderede frameworks lægger du linket til tokens.css i det server-renderede head, som i Nuxt- og Next.js-fanerne. Så er brandet på plads før første visning, uden JavaScript. Klient-pluginet anvender først brandet, når JavaScript har kørt, så brug det til single-page apps."
   },
   "auth": {
-    "email": "Email",
+    "email": "E-mail",
     "password": "Adgangskode",
     "name": "Navn",
     "login": {
-      "title": "Log ind på Grundtone Studio",
+      "title": "Log ind",
       "submit": "Log ind",
-      "noAccount": "Ingen konto?",
-      "createAccount": "Opret en",
+      "noAccount": "Ingen konto endnu?",
+      "createAccount": "Opret konto",
       "forgotPassword": "Glemt adgangskode?",
       "resetSuccess": "Din adgangskode er opdateret. Log ind med den nye adgangskode.",
-      "error": "Login mislykkedes",
+      "error": "Du kunne ikke logges ind",
       "or": "eller",
       "magicLink": {
-        "send": "Send mig et login-link",
-        "sentHeading": "Login-link sendt",
-        "sentBody": "Vi har sendt et login-link til {email}. Det udløber om 5 minutter.",
-        "emailRequired": "Udfyld din email først, så sender vi linket dertil.",
-        "error": "Kunne ikke sende login-link",
-        "sentBodyOwn": "Hvis {email} har en konto, er et link på vej. Det virker én gang og udløber om 10 minutter."
+        "send": "Send mig et link til at logge ind",
+        "sentHeading": "Se i din indbakke",
+        "sentBody": "Et link til at logge ind er på vej til {email}. Det virker i 5 minutter.",
+        "emailRequired": "Skriv din e-mailadresse først. Linket sendes dertil.",
+        "error": "Linket kunne ikke sendes",
+        "sentBodyOwn": "Hvis {email} har en konto, er et link på vej. Det virker én gang, i 10 minutter."
       },
       "errors": {
-        "invalid_credentials": "Forkert email eller adgangskode.",
-        "email_unverified": "Din email er ikke bekræftet endnu. Kontakt den, der driver dette Studio.",
+        "invalid_credentials": "Forkert e-mail eller adgangskode.",
+        "email_unverified": "Din e-mailadresse er ikke bekræftet endnu. Kontakt den, der driver dette Studio.",
         "account_disabled": "Kontoen er lukket. Kontakt den, der driver dette Studio.",
         "too_many_attempts": "For mange forsøg. Vent 15 minutter, og prøv igen.",
         "unavailable": "Det virker ikke lige nu. Prøv igen om lidt.",
@@ -220,60 +216,54 @@
         "password_too_short": "Brug mindst 12 tegn.",
         "link_wrong_account": "Du er logget ind som en anden. Linket hører til en anden konto.",
         "sign_up_closed": "Du skal have en invitation for at oprette en konto her. Åbn linket i din invitation, eller bed om en ny.",
-        "sign_up_other_address": "Invitationen er sendt til en anden emailadresse. Brug den.",
+        "sign_up_other_address": "Invitationen er sendt til en anden e-mailadresse. Brug den.",
         "wrong_password": "Den nuværende adgangskode er forkert.",
         "same_email": "Det er den adresse, du har nu.",
-        "last_owner": "En organisation ville stå uden ejer. Gør først en anden til ejer.",
+        "last_owner": "Et team ville stå uden ejer. Gør først en anden til ejer.",
         "company_account": "Det styrer dit firma. Ret det der."
       },
       "deleted": "Din konto er slettet."
     },
     "signup": {
-      "title": "Opret konto i Grundtone Studio",
+      "title": "Opret konto",
       "submit": "Opret konto",
-      "haveAccount": "Har du allerede en konto?",
+      "haveAccount": "Har du en konto?",
       "loginLink": "Log ind",
-      "error": "Kunne ikke oprette konto",
+      "error": "Kontoen kunne ikke oprettes",
       "inviteOnly": "Du skal have en invitation",
       "inviteOnlyBody": "Kun inviterede kan oprette en konto i dette Studio. Åbn linket i din invitation, eller bed en fra teamet om at invitere dig.",
       "closed": "Du kan ikke oprette en konto her",
-      "closedBody": "Dette Studio kan ikke sende email. Bed den, der driver det, om et link.",
+      "closedBody": "Dette Studio kan ikke sende e-mail. Bed den, der driver det, om et link.",
       "passwordLater": "Vi sender en mail med et link, hvor du vælger din adgangskode."
     },
-    "captchaError": "Sikkerhedstjek mislykkedes. Prøv igen.",
-    "verifyRequired": "Bekræft din e-mail før du logger ind. Tjek din indbakke for linket.",
-    "magicLink": {
-      "subject": "Log ind på Grundtone Studio",
-      "body": "Klik på linket nedenfor for at logge ind:",
-      "ignore": "Hvis du ikke har anmodet om dette, kan du ignorere e-mailen."
-    },
+    "captchaError": "Sikkerhedstjekket mislykkedes. Prøv igen.",
     "forgotPassword": {
       "title": "Glemt adgangskode",
-      "body": "Indtast din e-mailadresse, så sender vi et link til at nulstille din adgangskode.",
-      "submit": "Send nulstillingslink",
-      "sent": "Hvis der findes en konto med den adresse, har vi sendt et nulstillingslink.",
-      "backToLogin": "Tilbage til login",
-      "error": "Kunne ikke sende nulstillingslink"
+      "body": "Skriv din e-mailadresse, så sender vi dig et link.",
+      "submit": "Send link",
+      "sent": "Se i din indbakke",
+      "backToLogin": "Tilbage til log ind",
+      "error": "Linket kunne ikke sendes",
+      "sentBody": "Hvis {email} har en konto, er et link til at vælge en ny adgangskode på vej."
     },
     "resetPassword": {
-      "title": "Nulstil adgangskode",
-      "body": "Vælg en ny adgangskode til din konto.",
+      "title": "Vælg en ny adgangskode",
       "newPassword": "Ny adgangskode",
-      "confirmPassword": "Bekræft adgangskode",
-      "submit": "Opdater adgangskode",
-      "success": "Adgangskoden er opdateret.",
-      "invalidToken": "Linket er ugyldigt eller udløbet.",
-      "mismatch": "Adgangskoderne matcher ikke.",
-      "requestNewLink": "Anmod om nyt link",
-      "error": "Kunne ikke opdatere adgangskode",
+      "confirmPassword": "Ny adgangskode igen",
+      "submit": "Gem adgangskode",
+      "success": "Adgangskoden er gemt. Du sendes til log ind.",
+      "invalidToken": "Linket virker ikke længere.",
+      "mismatch": "De to adgangskoder er ikke ens.",
+      "requestNewLink": "Få et nyt link",
+      "error": "Adgangskoden kunne ikke gemmes",
       "rule": "Mindst 12 tegn. Du bliver logget ud alle steder, når adgangskoden ændres.",
       "titleOwn": "Vælg din adgangskode"
     },
     "backToSignIn": "Tilbage til log ind",
     "oidc": {
-      "intro": "Log ind med din organisations konto.",
+      "intro": "Dette Studio bruger dit firmas eget login. Du kommer tilbage hertil bagefter.",
       "continue": "Fortsæt til log ind",
-      "company": "Log ind med firmakonto",
+      "company": "Fortsæt med din firmakonto",
       "retry": "Prøv igen",
       "errors": {
         "not_allowed": "Din firmakonto har ikke adgang til dette Studio. Spørg den, der driver det.",
@@ -285,22 +275,23 @@
     "signInLink": {
       "body": "Tryk på knappen for at logge ind. Linket virker én gang.",
       "requestNew": "Få et nyt link"
-    }
+    },
+    "showPassword": "Vis",
+    "hidePassword": "Skjul"
   },
   "orgs": {
-    "title": "Organisationer",
-    "new": "Ny organisation",
-    "empty": "Ingen organisationer endnu.",
-    "nameLabel": "Navn",
-    "slugLabel": "Slug",
-    "createError": "Kunne ikke oprette organisation",
-    "switch": "Skift organisation"
+    "new": "Nyt team",
+    "nameLabel": "Teamets navn",
+    "slugLabel": "Adresse",
+    "createError": "Teamet kunne ikke oprettes",
+    "switch": "Skift team"
   },
   "projects": {
     "title": "Brands",
     "new": "Nyt brand",
     "nameLabel": "Navn",
-    "slugLabel": "Slug"
+    "slugLabel": "Adresse",
+    "createError": "Brandet kunne ikke oprettes. Prøv en anden adresse."
   },
   "project": {
     "active": "Live: version {version}",
@@ -322,13 +313,15 @@
     "notFound": "Brandet blev ikke fundet",
     "loadFailed": "Brandet kunne ikke hentes. Genindlæs siden, og prøv igen.",
     "keysAdminOnly": "Kun administratorer af brandet kan se og lave API-nøgler",
-    "keysAdminOnlyBody": "Bed en ejer eller manager i organisationen om en nøgle eller om at blive administrator.",
+    "keysAdminOnlyBody": "Bed en ejer eller manager i teamet om en nøgle eller om at blive administrator.",
     "state": {
       "unsaved": "Ikke gemt",
       "draft": "Kladden er gemt",
       "live": "Samme som det, der er live",
       "new": "Ingen kladde endnu"
-    }
+    },
+    "saveFailed": "Temaet kunne ikke gemmes. Dine ændringer er her stadig. Prøv igen.",
+    "publishFailed": "Temaet kunne ikke publiceres. Prøv igen."
   },
   "projectMembers": {
     "title": "Personer med adgang",
@@ -355,59 +348,58 @@
   },
   "projectInvitation": {
     "title": "Du er inviteret",
-    "body": "{email} er inviteret til projektet \"{project}\" som {role}.",
-    "expired": "Invitationen er udløbet — bed afsender om at sende en ny."
+    "body": "Du er inviteret til brandet {project}. Din rolle bliver {role}.",
+    "expired": "Invitationen er for gammel. Bed om en ny."
   },
   "onboarding": {
-    "welcomeKicker": "Velkommen til",
-    "welcomeTitle": "Grundtone Studio",
-    "skip": "Spring over til dashboard",
+    "skip": "Gør resten senere",
     "continue": "Fortsæt",
     "back": "Tilbage",
     "steps": {
-      "org": "Organisation",
-      "project": "Projekt",
-      "tokens": "Brand",
-      "install": "Installer"
+      "org": "Team",
+      "project": "Brand",
+      "tokens": "Farve",
+      "install": "Publicér"
     },
     "org": {
-      "title": "Opret din organisation",
-      "subtitle": "Organisationen samler projekter, medlemmer og temaer ét sted.",
-      "nameLabel": "Organisationsnavn",
-      "nameHelp": "Det navn dine medlemmer kommer til at se.",
-      "slugLabel": "Slug",
-      "slugHelp": "Bruges i URL'er. Kun små bogstaver, tal og bindestreger.",
-      "error": "Kunne ikke oprette organisation"
+      "title": "Giv dit team et navn",
+      "subtitle": "Et team har sine brands og de personer, der arbejder med dem.",
+      "nameLabel": "Teamets navn",
+      "nameHelp": "Alle i teamet kan se det.",
+      "slugLabel": "Adresse",
+      "slugHelp": "Den sidste del af webadressen. Små bogstaver, tal og bindestreger.",
+      "error": "Teamet kunne ikke oprettes"
     },
     "project": {
-      "title": "Opret dit første projekt",
-      "subtitle": "Hver organisation kan have flere projekter. {org} kan altid få flere senere.",
-      "nameLabel": "Projektnavn",
-      "nameHelp": "Fx 'Main', 'Marketing site', 'Mobile app'.",
-      "slugLabel": "Slug",
-      "slugHelp": "Bruges i URL'er.",
-      "error": "Kunne ikke oprette projekt",
-      "noOrg": "Vi mistede din organisation — gå tilbage og prøv igen."
+      "title": "Lav dit første brand",
+      "subtitle": "{org} kan have så mange brands, I har brug for.",
+      "nameLabel": "Brandets navn",
+      "slugLabel": "Adresse",
+      "slugHelp": "Den sidste del af webadressen.",
+      "error": "Brandet kunne ikke oprettes. Prøv en anden adresse.",
+      "noOrg": "Teamet mangler. Gå et trin tilbage."
     },
     "tokens": {
-      "title": "Vælg din primær-farve",
-      "subtitle": "Det er den farve dine knapper, links og fremhævede elementer får. Du kan finjustere alt på næste side.",
-      "preview": "Forhåndsvisning",
-      "error": "Kunne ikke gemme tokens",
-      "noProject": "Vi mistede dit projekt — gå tilbage og prøv igen."
+      "title": "Vælg hovedfarven",
+      "subtitle": "Knapper og links får denne farve. Du kan ændre alt senere.",
+      "error": "Farven kunne ikke gemmes",
+      "noProject": "Brandet mangler. Gå et trin tilbage."
     },
     "install": {
-      "title": "Næsten færdig",
-      "subtitle": "Vi publicerer dine tokens og opretter din første API-nøgle.",
+      "title": "Sæt det ind i din app",
+      "subtitle": "Studio publicerer temaet og laver en nøgle til din app.",
       "publishing": "Publicerer …",
-      "successHeading": "Klar!",
-      "successBody": "Dine tokens er live på CDN'et, og du har en API-nøgle. Kopiér én af snippets'erne nedenfor ind i din kundeapp.",
-      "error": "Kunne ikke afslutte opsætningen",
+      "successHeading": "Dit brand er live",
+      "successBody": "Kopiér koden herunder ind i din app. Du finder den igen under Apps og nøgler.",
+      "error": "Temaet kunne ikke publiceres",
       "retry": "Prøv igen",
-      "finish": "Gå til dit projekt"
+      "finish": "Gå til dit brand"
     },
-    "stepAnnouncement": "Trin {current} af {total}: {label}",
-    "stepLabel": "Trin {current} af {total} — {title}"
+    "stepLabel": "Trin {current} af {total}: {title}",
+    "noTeam": {
+      "title": "Du er ikke med i et team endnu",
+      "body": "Bed ejeren af et team om at invitere dig. Åbn derefter linket i invitationen."
+    }
   },
   "changelog": {
     "title": "Hvad er nyt",
@@ -797,42 +789,41 @@
     "transferHeading": "Giv ejerskabet videre"
   },
   "verifyEmail": {
-    "title": "Tjek din indbakke",
-    "bodyWithEmail": "Vi har sendt et verifikationslink til {email}. Klik på linket for at fuldføre din tilmelding.",
-    "bodyGeneric": "Vi har sendt et verifikationslink til din e-mail. Klik på linket for at fuldføre din tilmelding.",
-    "didntArriveHint": "Linket kan tage et minut at nå frem. Husk at tjekke spam-mappen.",
-    "resend": "Send verifikationsmail igen",
-    "resending": "Sender…",
-    "resentHeading": "Verifikationsmail sendt igen",
-    "resentBody": "Vi har sendt endnu et verifikationslink til {email}.",
-    "resendError": "Kunne ikke sende verifikationsmail igen",
-    "backToLogin": "Tilbage til login"
+    "title": "Se i din indbakke",
+    "bodyWithEmail": "Vi har sendt et link til {email}. Åbn det for at gøre din konto færdig.",
+    "bodyGeneric": "Vi har sendt dig et link. Åbn det for at gøre din konto færdig.",
+    "didntArriveHint": "Er der intet efter nogle minutter? Se i din spam-mappe.",
+    "resend": "Send linket igen",
+    "resentHeading": "Linket er sendt igen",
+    "resentBody": "Se efter det hos {email}.",
+    "resendError": "Linket kunne ikke sendes",
+    "backToLogin": "Tilbage til log ind"
   },
   "verify": {
-    "title": "Bekræfter din email…",
-    "body": "Et øjeblik — vi logger dig ind automatisk når det er gjort.",
-    "ownTitle": "Bekræft din email",
+    "title": "Bekræfter din e-mail …",
+    "body": "Du bliver logget ind, så snart det er gjort.",
+    "ownTitle": "Bekræft din e-mail",
     "ownBody": "Tryk på knappen for at bekræfte {email}. Gør det kun, hvis du selv har oprettet kontoen.",
-    "ownSubmit": "Bekræft email"
+    "ownSubmit": "Bekræft e-mail"
   },
   "verifyDone": {
-    "successTitle": "Din email er bekræftet",
-    "successBody": "Du er allerede logget ind — klar til at komme i gang.",
-    "continue": "Fortsæt til Studio →",
+    "successTitle": "Din e-mail er bekræftet",
+    "successBody": "Du er logget ind og klar til at gå i gang.",
+    "continue": "Fortsæt til Studio",
     "expiredTitle": "Linket er udløbet",
-    "expiredBody": "Ingen grund til bekymring — bekræftelseslinks holder kun kort tid. Vi sender gerne et nyt.",
-    "resend": "Send nyt bekræftelseslink",
-    "invalidTitle": "Linket kunne ikke genkendes",
-    "invalidBody": "Det kan skyldes at det allerede er brugt, eller at det er kopieret ufuldstændigt. Prøv at logge ind, eller anmod om et nyt link.",
+    "expiredBody": "Et link virker kun kort tid. Få et nyt.",
+    "resend": "Send et nyt link",
+    "invalidTitle": "Linket virker ikke",
+    "invalidBody": "Det er måske allerede brugt, eller en del af det mangler. Prøv at logge ind, eller få et nyt link.",
     "logIn": "Log ind",
     "userGoneTitle": "Kontoen findes ikke længere",
-    "userGoneBody": "Brugeren bag dette link eksisterer ikke længere. Opret en ny konto for at komme i gang.",
-    "signUp": "Opret konto →",
+    "userGoneBody": "Opret en ny konto for at gå i gang.",
+    "signUp": "Opret konto",
     "wrongUserTitle": "Linket hører til en anden konto",
-    "wrongUserBody": "Du er logget ind som en anden bruger end det her link tilhører. Log ud og åbn linket igen for at bekræfte.",
+    "wrongUserBody": "Du er logget ind som en anden. Log ud for at fortsætte med linket.",
     "signOutRetry": "Log ud og prøv igen",
     "successBodyOwn": "Du kan logge ind nu.",
-    "failedTitle": "Vi kunne ikke bekræfte din email",
+    "failedTitle": "Din e-mail kunne ikke bekræftes",
     "failedBody": "Noget gik galt i Studio. Dit link virker stadig, så prøv igen om lidt.",
     "retry": "Prøv igen"
   },
@@ -869,10 +860,10 @@
       "asset.font_uploaded": "Uploadede skrifttype",
       "asset.logo_uploaded": "Uploadede logo",
       "audit.exported": "Eksporterede revisionslog",
-      "organization.updated": "Opdaterede organisation",
-      "organization.created": "Oprettede organisation",
-      "organization.deleted": "Slettede organisation",
-      "member.left": "Forlod organisation",
+      "organization.updated": "Ændrede teamet",
+      "organization.created": "Oprettede teamet",
+      "organization.deleted": "Slettede teamet",
+      "member.left": "Forlod teamet",
       "member.sync_removed": "Fjernet ved afstemning med auth",
       "member.backfilled": "Indlæst fra auth",
       "member.disabled": "Deaktiveret af driftsansvarlig",
@@ -920,42 +911,45 @@
     "searchHelp": "En person, et brand eller en IP-adresse"
   },
   "invitation": {
-    "title": "Invitation",
-    "body": "{email} er blevet inviteret til at deltage i {org} på Grundtone Studio.",
-    "accept": "Accepter",
+    "title": "Du er inviteret",
+    "body": "Teamet {org} har inviteret dig.",
+    "accept": "Deltag",
     "reject": "Afvis",
-    "acceptError": "Kunne ikke acceptere invitation",
-    "notFound": "Invitation kunne ikke findes eller er udløbet",
-    "signInRequired": "Log ind eller opret en konto for at acceptere invitationen.",
-    "bodyGeneric": "Du er inviteret til en organisation. Accepter med den konto, invitationen er sendt til."
+    "acceptError": "Det virker ikke lige nu. Prøv igen om lidt.",
+    "notFound": "Invitationen virker ikke længere. Bed om en ny.",
+    "signInRequired": "Log ind med den adresse, invitationen er sendt til.",
+    "bodyGeneric": "Et team har inviteret dig.",
+    "later": "Ikke nu",
+    "signedInAs": "Du er logget ind som {email}. Det skal være den adresse, invitationen er sendt til.",
+    "otherAccount": "Brug en anden konto",
+    "toStudio": "Gå til Studio",
+    "errors": {
+      "invalid": "Denne konto kan ikke bruge invitationen. Den er sendt til en anden adresse, eller den er brugt eller for gammel.",
+      "unverified": "Din e-mailadresse er ikke bekræftet endnu. Bekræft den, og åbn invitationen igen."
+    }
   },
   "skip": {
     "toContent": "Spring til hovedindhold"
   },
   "account": {
-    "title": "Konto",
+    "title": "Din konto",
     "nav": "Konto",
-    "tabs": {
-      "profile": "Profil",
-      "security": "Sikkerhed",
-      "organizations": "Organisationer",
-      "privacy": "Data og privatliv"
-    },
     "profile": {
       "nameLabel": "Navn",
       "emailLabel": "E-mail",
-      "emailVerified": "E-mail bekræftet",
-      "emailNotVerified": "E-mail ikke bekræftet",
-      "saved": "Profil opdateret",
-      "error": "Kunne ikke opdatere profil"
+      "emailVerified": "Adressen er bekræftet.",
+      "emailNotVerified": "Adressen er ikke bekræftet.",
+      "saved": "Navnet er gemt",
+      "error": "Navnet kunne ikke gemmes",
+      "title": "Navn"
     },
     "email": {
       "newEmail": "Ny e-mailadresse",
       "submit": "Skift e-mail",
-      "pending": "Vi har sendt en bekræftelsesmail til din NUVÆRENDE adresse ({email}). Bekræft dér for at fuldføre skiftet.",
-      "error": "Kunne ikke anmode om e-mailskift",
-      "managedByIdp": "Din e-mailadresse administreres af din identitetsudbyder. Ret den dér.",
-      "flowHint": "Af sikkerhedshensyn bekræftes skiftet fra din nuværende adresse — først derefter aktiveres den nye.",
+      "pending": "Vi har sendt et link til {email}, din nuværende adresse. Åbn det for at gå videre.",
+      "error": "E-mailen kunne ikke skiftes",
+      "managedByIdp": "Dit firma styrer adressen. Ret den dér.",
+      "flowHint": "Din nuværende adresse skal bekræfte først. Derefter overtager den nye.",
       "flowHintOwn": "Din nuværende adresse bekræfter først, derefter den nye. Indtil begge har, logger du ind med den nuværende.",
       "waitingHeading": "Du er ved at skifte e-mail til {newEmail}",
       "waitingFor": {
@@ -968,50 +962,54 @@
       "noMail": "Dette Studio kan ikke sende e-mail, så adressen kan ikke skiftes her. Spørg den, der driver det."
     },
     "verification": {
-      "banner": "Bekræft din e-mailadresse for at sikre din konto.",
-      "idp": "Din identitetsudbyder har ikke bekræftet adressen. Bekræft den dér.",
-      "resend": "Gensend bekræftelsesmail",
-      "resent": "Bekræftelsesmail sendt.",
-      "error": "Kunne ikke sende bekræftelsesmail"
+      "banner": "Bekræft din e-mailadresse",
+      "idp": "Dit firma har ikke bekræftet adressen. Bekræft den dér.",
+      "resend": "Send linket igen",
+      "resent": "Linket er sendt. Se i din indbakke.",
+      "error": "Linket kunne ikke sendes"
     },
     "security": {
       "currentPassword": "Nuværende adgangskode",
       "newPassword": "Ny adgangskode",
-      "confirmPassword": "Bekræft adgangskode",
-      "submit": "Opdater adgangskode",
-      "saved": "Adgangskode opdateret",
-      "mismatch": "Adgangskoderne matcher ikke",
-      "error": "Kunne ikke opdatere adgangskode",
+      "confirmPassword": "Ny adgangskode igen",
+      "submit": "Skift adgangskode",
+      "saved": "Adgangskoden er skiftet",
+      "mismatch": "De to adgangskoder er ikke ens",
+      "error": "Adgangskoden kunne ikke skiftes",
       "rule": "Mindst 12 tegn. Når adgangskoden ændres, bliver du logget ud alle andre steder."
     },
     "organizations": {
-      "empty": "Du er ikke medlem af nogen organisationer.",
+      "empty": "Du er ikke med i et team.",
       "role": "Rolle: {role}",
-      "settings": "Indstillinger",
-      "leave": "Forlad",
-      "leaveConfirm": "Er du sikker på, at du vil forlade {org}?",
-      "leaveError": "Kunne ikke forlade organisationen",
-      "ownerBlocked": "Som eneste ejer skal du overdrage ejerskab eller slette organisationen først."
+      "leave": "Forlad team",
+      "leaveConfirm": "Du kan ikke længere se teamets brands. En ejer kan invitere dig igen.",
+      "leaveError": "Du kunne ikke forlade teamet",
+      "ownerBlocked": "En ejer kan ikke forlade teamet. Gør først en anden til ejer.",
+      "title": "Dine teams",
+      "open": "Åbn",
+      "leaveAsk": "Forlad {org}?"
     },
     "privacy": {
       "export": "Download mine data",
-      "exportHelp": "Eksporterer dine Studio-data som JSON (GDPR dataportabilitet).",
-      "exportError": "Kunne ikke eksportere data",
+      "exportHelp": "Få en fil med det, Studio gemmer om dig.",
+      "exportError": "Filen kunne ikke laves",
       "privacyLink": "Læs privatlivspolitikken",
-      "exportTooSoon": "Du kan lave en ny fil om {minutes} minut. | Du kan lave en ny fil om {minutes} minutter."
+      "exportTooSoon": "Du kan lave en ny fil om {minutes} minut. | Du kan lave en ny fil om {minutes} minutter.",
+      "title": "Dine data"
     },
     "delete": {
       "title": "Slet konto",
-      "body": "Dette sletter din konto permanent. Denne handling kan ikke fortrydes.",
-      "password": "Bekræft med adgangskode",
-      "submit": "Slet min konto",
-      "confirm": "Ja, slet min konto",
-      "blocked": "Du kan ikke slette din konto endnu:",
-      "soleOwner": "Du er eneste ejer af {org}",
-      "error": "Kunne ikke slette konto",
-      "bodyIdp": "Dette sletter permanent det, Studio ved om dig, og din adgang. Din firmakonto bliver. Det kan ikke fortrydes."
+      "body": "Dit login og din adgang fjernes. Versioner, du har publiceret, bliver.",
+      "submit": "Slet konto",
+      "blocked": "Du kan ikke slette din konto endnu",
+      "soleOwner": "Du er den eneste ejer af {org}.",
+      "error": "Kontoen kunne ikke slettes",
+      "bodyIdp": "Det, Studio ved om dig, og din adgang fjernes. Din firmakonto bliver.",
+      "ask": "Slet din konto?",
+      "final": "Det kan ikke fortrydes.",
+      "makeOwner": "Gør en anden til ejer"
     },
-    "idpManaged": "Dit navn, din e-mailadresse og din adgangskode administreres hos din identitetsudbyder.",
+    "idpManaged": "Ret dit navn, din e-mail og din adgangskode dér.",
     "sessions": {
       "title": "Her er du logget ind",
       "help": "Kender du ikke en af dem, så afslut den, og vælg en ny adgangskode.",
@@ -1027,7 +1025,8 @@
       "times": "Logget ind {started} · sidst brugt {used}",
       "loadError": "Kunne ikke vise dine sessioner. Genindlæs siden for at prøve igen.",
       "endError": "Kunne ikke afslutte sessionen. Prøv igen."
-    }
+    },
+    "idpManagedHeading": "Styres af dit firma"
   },
   "orgSettings": {
     "title": "Indstillinger",
@@ -1067,7 +1066,7 @@
     "versionActivated": "Version {version} er live",
     "memberRemoved": "Personen er fjernet",
     "inviteCancelled": "Invitationen er trukket tilbage",
-    "leftOrg": "Du har forladt organisationen",
+    "leftOrg": "Du har forladt teamet",
     "inviteSent": "Invitation sendt",
     "inviteResent": "Invitation gensendt",
     "upgraded": "Din plan er opgraderet.",
@@ -1254,7 +1253,7 @@
     "latestAll": "Al aktivitet"
   },
   "start": {
-    "failed": "Studio kunne ikke hente dine organisationer"
+    "failed": "Dine teams kunne ikke hentes"
   },
   "preview": {
     "captionLight": "Forhåndsvisning, lys",
@@ -1302,5 +1301,11 @@
       "moved": "Indgangen er flyttet",
       "movedBody": "Brug døren mod nord."
     }
+  },
+  "errors": {
+    "slug_taken": "Adressen er taget. Vælg en anden.",
+    "last_owner": "Et team skal have en ejer. Gør først en anden til ejer.",
+    "org_not_empty": "Slet først teamets brands.",
+    "org_role_rule": "Din rolle tillader det ikke."
   }
 }

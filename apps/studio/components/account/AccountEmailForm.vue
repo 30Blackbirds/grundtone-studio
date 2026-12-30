@@ -50,13 +50,13 @@
 <template>
   <div class="flex flex-col gap-4">
     <GTInput :model-value="currentEmail" :label="t('account.profile.emailLabel')" readonly />
-    <p class="text-tertiary text-sm m-0">
+    <p class="m-0 text-sm">
       {{
         emailVerified ? t('account.profile.emailVerified') : t('account.profile.emailNotVerified')
       }}
     </p>
 
-    <p v-if="identity.managedByIdp" class="text-tertiary text-sm m-0">
+    <p v-if="identity.managedByIdp" class="m-0 text-sm">
       {{ t('account.email.managedByIdp') }}
     </p>
 
@@ -69,13 +69,14 @@
       @cancelled="waiting = null"
     />
 
-    <p v-else-if="isOwn && !emailLinks" class="text-tertiary m-0">
+    <p v-else-if="isOwn && !emailLinks" class="m-0">
       {{ t('account.email.noMail') }}
     </p>
 
     <form v-else-if="!identity.managedByIdp" class="flex flex-col gap-4" @submit.prevent="submit">
       <GTInput
         v-model="newEmail"
+        block
         type="email"
         :label="t('account.email.newEmail')"
         required
@@ -84,7 +85,7 @@
       <!-- Better Auth sends the change-confirmation to the CURRENT address
            (ownership proof — required for verified users). The copy must say
            so, or users watch the wrong inbox. -->
-      <p class="text-tertiary text-sm m-0">
+      <p class="m-0 text-sm">
         {{ t(isOwn ? 'account.email.flowHintOwn' : 'account.email.flowHint') }}
       </p>
       <GTAlert
@@ -93,7 +94,7 @@
         :heading="t('account.email.pending', { email: currentEmail })"
       />
       <GTAlert v-if="error" variant="error" :heading="error" />
-      <div class="flex justify-end">
+      <div>
         <GTButton type="submit" :loading="pending">{{ t('account.email.submit') }}</GTButton>
       </div>
     </form>

@@ -69,7 +69,7 @@
   <AuthCard :title="t(`auth.resetPassword.${authMode === 'local' ? 'titleOwn' : 'title'}`)">
     <template v-if="linkRefused || (ready && (hasInvalidToken || !token))">
       <GTAlert variant="error" :heading="t('auth.resetPassword.invalidToken')" />
-      <p class="mt-4">
+      <p class="m-0">
         <NuxtLink to="/forgot-password">{{ t('auth.resetPassword.requestNewLink') }}</NuxtLink>
       </p>
     </template>
@@ -79,17 +79,20 @@
     </template>
 
     <template v-else-if="canReset">
-      <p v-if="authMode === 'local'">{{ t('auth.resetPassword.rule') }}</p>
-      <p v-else class="text-tertiary">{{ t('auth.resetPassword.body') }}</p>
-      <form class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
+      <p v-if="authMode === 'local'" class="m-0">{{ t('auth.resetPassword.rule') }}</p>
+      <form class="flex flex-col gap-4" @submit.prevent="submit">
         <GTPasswordInput
           v-model="password"
+          :show-label="t('auth.showPassword')"
+          :hide-label="t('auth.hidePassword')"
           :label="t('auth.resetPassword.newPassword')"
           required
           autocomplete="new-password"
         />
         <GTPasswordInput
           v-model="confirmPassword"
+          :show-label="t('auth.showPassword')"
+          :hide-label="t('auth.hidePassword')"
           :label="t('auth.resetPassword.confirmPassword')"
           required
           autocomplete="new-password"
@@ -106,8 +109,8 @@
       </form>
     </template>
 
-    <p class="mt-4 mb-0 text-sm text-tertiary text-center">
-      <NuxtLink to="/login" class="auth-card__standalone-link">
+    <p class="m-0">
+      <NuxtLink to="/login">
         {{ t('auth.forgotPassword.backToLogin') }}
       </NuxtLink>
     </p>

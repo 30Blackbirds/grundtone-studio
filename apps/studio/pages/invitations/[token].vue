@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { ownsIdentity } from '~~/lib/account-identity'
   import { authClient, organization } from '~~/lib/auth-client'
+  import { invitationErrorKey } from '~~/lib/invitation-errors'
   import { orgWrites } from '~~/lib/org-writes'
 
   definePageMeta({ layout: 'auth' })
@@ -16,21 +17,21 @@
   const invitationId = computed(() => route.params.token as string)
 
   const session = await authClient.getSession()
-  const isAuthed = computed(() => Boolean(session.data?.session))
+  const email = computed(() => (session.data?.session ? (session.data.user.email ?? '') : null))
 
   // When Studio owns the teams the link carries a one-use token and there is no preview of
   // who invited whom: only the signed-in, invited address can accept it.
-  const { data: invitation, error: loadError } = await useAsyncData(
-    `invitation-${invitationId.value}`,
-    async () => {
-      if (isOwn) return { organizationName: '', email: '' }
-      const res = await organization.getInvitation({
-        query: { id: invitationId.value },
-        fetchOptions: { headers: useRequestHeaders(['cookie']) as HeadersInit },
-      })
-      return res.data
-    },
-  )
+  const { data: invitation } = await useAsyncData(`invitation-${invitationId.value}`, async () => {
+    if (isOwn) return { organizationName: '' }
+    const res = await organization.getInvitation({
+      query: { id: invitationId.value },
+      fetchOptions: { headers: useRequestHeaders(['cookie']) as HeadersInit },
+    })
+    return res.data
+  })
+
+  // The auth service shows an invitation only to someone who is signed in.
+  const missing = computed(() => email.value !== null && !invitation.value)
 
   const accepting = ref(false)
   const acceptError = ref<string | null>(null)
@@ -41,7 +42,7 @@
     const res = await orgWrites.acceptInvitation(invitationId.value)
     accepting.value = false
     if (res.error) {
-      acceptError.value = res.error.message ?? t('invitation.acceptError')
+      acceptError.value = t(invitationErrorKey(res.error))
       return
     }
     const acceptedOrgId = res.data?.invitation?.organizationId
@@ -59,48 +60,31 @@
 
 <template>
   <AuthCard :title="t('invitation.title')">
-    <GTAlert v-if="loadError" variant="error" :heading="t('invitation.notFound')" class="mb-4" />
-
-    <template v-else-if="invitation">
-      <p v-if="isOwn">{{ t('invitation.bodyGeneric') }}</p>
-      <p v-else>
+    <template v-if="missing">
+      <GTAlert variant="error" :heading="t('invitation.notFound')" />
+      <p class="m-0">
+        <NuxtLink to="/dashboard">{{ t('invitation.toStudio') }}</NuxtLink>
+      </p>
+    </template>
+    <template v-else>
+      <p class="m-0">
         {{
-          t('invitation.body', {
-            org: invitation.organizationName,
-            email: invitation.email,
-          })
+          invitation?.organizationName
+            ? t('invitation.body', { org: invitation.organizationName })
+            : t('invitation.bodyGeneric')
         }}
       </p>
-
-      <GTAlert
-        v-if="!isAuthed"
-        variant="info"
-        :heading="t('invitation.signInRequired')"
-        class="my-4"
-      >
-        <NuxtLink :to="`/login?redirect=/invitations/${invitationId}`">
-          {{ t('auth.login.submit') }}
-        </NuxtLink>
-      </GTAlert>
-      <GTButton
-        v-if="!isAuthed && authMode === 'local' && maySignUp"
-        as="a"
-        :href="`/signup?redirect=/invitations/${invitationId}`"
-        block
-      >
-        {{ t('auth.signup.submit') }}
-      </GTButton>
-
-      <GTAlert v-if="acceptError" variant="error" :heading="acceptError" class="my-4" />
-
-      <div v-if="isAuthed" class="flex gap-3 justify-end mt-6">
-        <GTButton variant="secondary" :disabled="accepting" @click="reject">
-          {{ t('invitation.reject') }}
-        </GTButton>
-        <GTButton :loading="accepting" @click="accept">
-          {{ t('invitation.accept') }}
-        </GTButton>
-      </div>
+      <InvitationAnswer
+        :path="route.path"
+        :email="email"
+        :can-sign-up="authMode === 'local' && maySignUp"
+        :can-decline="!isOwn"
+        :accepting="accepting"
+        :declining="false"
+        :error="acceptError"
+        @accept="accept"
+        @decline="reject"
+      />
     </template>
   </AuthCard>
 </template>

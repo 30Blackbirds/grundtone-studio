@@ -105,6 +105,8 @@ const FLOW_PATHS: ReadonlySet<string> = new Set([
 export function isInformationalPath(path: string): boolean {
   if (!isPublicPath(path)) return false
   if (isAuthPath(path)) return false
+  // An invitation is answered, not read.
+  if (path.startsWith('/invitations/')) return false
   return !FLOW_PATHS.has(path)
 }
 

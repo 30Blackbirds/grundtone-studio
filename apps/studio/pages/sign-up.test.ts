@@ -5,6 +5,7 @@ import { GTButton } from '@grundtone/vue'
 import { computed, defineComponent, h, ref, Suspense, watch, type Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSignUp } from '~~/composables/useSignUp'
+import InvitationAnswer from '~~/components/InvitationAnswer.vue'
 import Invitation from './invitations/[token].vue'
 import ProjectInvitation from './invitations/project/[token].vue'
 import SignUp from './signup.vue'
@@ -179,12 +180,12 @@ describe('the page of an invitation', () => {
     vi.stubGlobal('useRoute', () => ({ path, query: {}, params: { token: 'abc-123' } }))
     vi.stubGlobal('useRequestHeaders', () => ({}))
     vi.stubGlobal('useAsyncData', async () => ({
-      data: ref({ expired: false, projectName: 'Goo', role: 'editor' }),
+      data: ref({ expired: false, status: 'pending', projectName: 'Goo', role: 'editor' }),
       error: ref(null),
     }))
     const w = mount(
       { render: () => h(Suspense, null, { default: () => h(page) }) },
-      { global: { ...global, components: { ...global.components, GTButton } } },
+      { global: { ...global, components: { ...global.components, GTButton, InvitationAnswer } } },
     )
     await flushPromises()
     return w

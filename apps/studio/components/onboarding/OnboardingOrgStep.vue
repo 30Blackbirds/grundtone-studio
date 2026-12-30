@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
+  import { serverErrorText } from '~~/lib/server-errors'
 
   const { t } = useI18n()
   const { state, next } = useOnboardingState()
@@ -21,7 +22,7 @@
     const res = await orgWrites.create({ name: name.value, slug: slug.value })
     submitting.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('onboarding.org.error')
+      error.value = serverErrorText(t, res.error, 'onboarding.org.error')
       return
     }
     state.value.orgId = res.data?.id ?? null
@@ -40,7 +41,6 @@
 <template>
   <form class="flex flex-col gap-6" @submit.prevent="submit">
     <OnboardingStepHeader
-      icon="users"
       :title="t('onboarding.org.title')"
       :subtitle="t('onboarding.org.subtitle')"
     />
@@ -48,6 +48,7 @@
     <div class="flex flex-col gap-4">
       <GTInput
         v-model="name"
+        block
         :label="t('onboarding.org.nameLabel')"
         :help-text="t('onboarding.org.nameHelp')"
         required
@@ -55,6 +56,7 @@
       />
       <GTInput
         v-model="slug"
+        block
         :label="t('onboarding.org.slugLabel')"
         :help-text="t('onboarding.org.slugHelp')"
         pattern="[a-z0-9-]+"
@@ -65,7 +67,7 @@
 
     <GTAlert v-if="error" variant="error" :heading="error" />
 
-    <div class="flex justify-end">
+    <div>
       <GTButton type="submit" :loading="submitting" :disabled="!name || !slug">
         {{ t('onboarding.continue') }}
       </GTButton>

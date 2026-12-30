@@ -19,11 +19,15 @@ const colors = (primary: string) => ({ colors: { primary } })
 let server: Config
 let projectsError: Error | null = null
 const saved: unknown[] = []
+const posted: string[] = []
+let saveFails = false
 
 vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unknown }) => {
   if (url === '/api/projects' && projectsError) throw projectsError
   if (url === '/api/projects') return [{ id: 'p1', slug: 'main', name: 'Main' }]
   if (opts?.method === 'POST') {
+    if (saveFails && url.endsWith('/config')) throw new Error('[POST] 500 Server Error')
+    posted.push(url)
     saved.push(opts.body)
     return {}
   }
@@ -146,6 +150,8 @@ async function open() {
 
 beforeEach(() => {
   saved.length = 0
+  posted.length = 0
+  saveFails = false
   Object.assign(route.params, { projectSlug: 'main', part: 'theme' })
   role.value = 'admin'
   canManage.value = true
@@ -224,6 +230,18 @@ describe('with unsaved changes', () => {
     await button('project.discard')!.trigger('click')
     expect(page.findComponent(DtcgImport).exists()).toBe(true)
     expect(canGoBack()).toBe(true)
+  })
+
+  it('publishes nothing when they cannot be saved: that would be the draft from before', async () => {
+    const { button, edit, alerts, shown } = await open()
+    edit(colors('#333333'))
+    await flushPromises()
+    saveFails = true
+    await button('project.publish')!.trigger('click')
+    await flushPromises()
+    expect(posted).toEqual([])
+    expect(alerts()).toContain('project.saveFailed')
+    expect(shown()).toEqual(colors('#333333'))
   })
 
   it('keeps them while another part of the brand is open', async () => {

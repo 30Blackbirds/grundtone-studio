@@ -328,3 +328,10 @@ it('shows someone signed in why a company sign-in failed, but only for a known r
   expect(to('company=whatever')).toBe('redirect')
   expect(to('redirect=/x')).toBe('redirect')
 })
+
+describe('an invitation is answered, not read', () => {
+  it.each(['/invitations/abc', '/invitations/project/abc'])('%s', (path) => {
+    expect(isPublicPath(path)).toBe(true)
+    expect(isInformationalPath(path)).toBe(false)
+  })
+})

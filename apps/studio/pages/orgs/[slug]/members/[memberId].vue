@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
   import { ownsIdentity } from '~~/lib/account-identity'
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
@@ -123,7 +124,7 @@
     )
     saving.value = false
     if (res.error) {
-      saveError.value = res.error.message ?? t('memberDetail.saveError')
+      saveError.value = serverErrorText(t, res.error, 'memberDetail.saveError')
       return
     }
     await refresh()
@@ -142,7 +143,7 @@
     try {
       const res = await orgWrites.transferOwnership(activeOrg.value.id, member.value.userId)
       if (res.error) {
-        transferError.value = res.error.message ?? t('memberDetail.transferError')
+        transferError.value = serverErrorText(t, res.error, 'memberDetail.transferError')
         return
       }
       transferOpen.value = false
@@ -164,7 +165,7 @@
     try {
       const res = await orgWrites.removeMember(activeOrg.value.id, memberId.value)
       if (res.error) {
-        removeError.value = res.error.message ?? t('memberDetail.removeError')
+        removeError.value = serverErrorText(t, res.error, 'memberDetail.removeError')
         return
       }
       removeOpen.value = false
