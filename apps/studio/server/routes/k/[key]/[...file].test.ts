@@ -56,9 +56,14 @@ vi.mock('~~/server/db/schema', () => ({
 // KH-987: the usage signal is mocked so the cell can read WHETHER the route
 // records the use, not how the record is stored — that is key-usage.test.ts.
 const recordedUses: string[] = []
-vi.mock('~~/server/lib/key-usage', () => ({
+const testKeyCalls: object[] = []
+vi.mock('~~/server/lib/key-usage', async (original) => ({
+  ...(await original<typeof import('~~/server/lib/key-usage')>()),
   recordKeyUse: (hash: string) => {
     recordedUses.push(hash)
+  },
+  recordTestKeyUse: (_hash: string, call: object) => {
+    testKeyCalls.push(call)
   },
 }))
 // What the draft holds is draft-files.test.ts; here only when it is asked.
@@ -571,6 +576,30 @@ describe('a test key for apps', () => {
     storage.set(path, 'published')
     return { key, path }
   }
+
+  it('says who asked, also when the site is refused, and does not count by the hour', async () => {
+    testKeyCalls.length = recordedUses.length = 0
+    const { key } = brand({ allowedOrigins: ['acme.com'] })
+    await css(key, { origin: 'https://acme.com' }).body
+    // A stylesheet link sends no Origin.
+    await css(key, { referer: 'https://acme.com/shop' }).body
+    await expect(css(key, { origin: 'https://acme.dk' }).body).rejects.toMatchObject({
+      statusCode: 403,
+    })
+    expect(testKeyCalls).toEqual([
+      { domain: 'acme.com', refused: false },
+      { domain: 'acme.com', refused: false },
+      { domain: 'acme.dk', refused: true },
+    ])
+    expect(recordedUses).toEqual([])
+  })
+
+  it('a live key never says who asked', async () => {
+    testKeyCalls.length = 0
+    const { key } = brand({ environment: 'live' })
+    await css(key, { origin: 'https://acme.com' }).body
+    expect(testKeyCalls).toEqual([])
+  })
 
   it('gets the draft as it is at each request, and nobody may keep it', async () => {
     const { key } = brand()

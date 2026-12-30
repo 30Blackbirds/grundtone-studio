@@ -147,6 +147,10 @@ export const apiKey = pgTable(
       .default(sql`'[]'::jsonb`),
     rateLimit: integer().notNull().default(1000),
     lastUsedAt: timestamp({ withTimezone: true }),
+    // Test keys only: the site that asked last, and whether it was refused for
+    // not being on the key's list. A domain, never an address of a person.
+    lastDomain: text(),
+    lastRefused: boolean().notNull().default(false),
     revokedAt: timestamp({ withTimezone: true }),
     // Central user id (= JWT sub) of the creator, plus their email captured at
     // write-time so the keys list can attribute without an auth round-trip.

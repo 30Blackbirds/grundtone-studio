@@ -18,6 +18,11 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A test key says when it was used and from where.**
+  `GET /api/projects/{id}/api-keys/{keyId}/activity` answers `lastUsedAt`, `domain` and `refused` a
+  few seconds after the call. Only test keys keep a domain, only the latest one, and never an
+  address of a person. `refused` is a site that is not on the key's list. All other keys are as
+  before: the time, at most once an hour.
 - **Editors can make, see and stop test keys.** All other keys still need an admin of the brand. An
   API key can never handle keys.
 - **A key can change.** `PATCH /api/projects/{id}/api-keys/{keyId}` takes `name` and

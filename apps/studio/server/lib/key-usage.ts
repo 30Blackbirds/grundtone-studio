@@ -73,3 +73,56 @@ export function recordKeyUse(keyHash: string, now = Date.now()): void {
       // retried at the next throttle window.
     })
 }
+
+/** How long a test key's latest call waits to be written, so a page with five files is one write. */
+export const TEST_KEY_DELAY_MS = 1000
+
+interface TestKeyCall {
+  /** The site that asked, when the browser said so. */
+  domain: string | null
+  /** Refused because the site is not on the key's list. */
+  refused: boolean
+}
+
+const waiting = new Map<string, TestKeyCall & { at: Date }>()
+
+/**
+ * A test key was used. Somebody is looking at a screen that waits for this, so
+ * an hour is too slow: the latest call is written a second later, and a key is
+ * never written more than once a second. Never throws and never waited for.
+ */
+export function recordTestKeyUse(keyHash: string, call: TestKeyCall): void {
+  const first = !waiting.has(keyHash)
+  waiting.set(keyHash, { ...call, at: new Date() })
+  if (first) setTimeout(() => void writeTestKeyUse(keyHash), TEST_KEY_DELAY_MS).unref()
+}
+
+async function writeTestKeyUse(keyHash: string): Promise<void> {
+  const call = waiting.get(keyHash)
+  waiting.delete(keyHash)
+  if (!call) return
+  try {
+    await db
+      .update(apiKey)
+      .set({ lastUsedAt: call.at, lastDomain: call.domain, lastRefused: call.refused })
+      .where(eq(apiKey.keyHash, keyHash))
+  } catch (err) {
+    // The cause only: the outer message repeats the query with its values.
+    const cause = (err as Error)?.cause ?? err
+    console.warn(`[key-usage] last use not saved: ${(cause as Error)?.message ?? String(cause)}`)
+  }
+}
+
+/**
+ * The site a browser says it is on. A stylesheet link sends no `Origin`, so the
+ * page address is next best; only its domain is kept. Anybody can write these
+ * headers, so this is what the caller says, not proof.
+ */
+export function callingDomain(origin?: string, referer?: string): string | null {
+  for (const value of [origin, referer]) {
+    if (!value || !URL.canParse(value)) continue
+    const { host } = new URL(value)
+    if (host && host.length <= 253) return host
+  }
+  return null
+}
