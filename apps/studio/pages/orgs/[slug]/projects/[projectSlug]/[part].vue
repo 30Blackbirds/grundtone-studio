@@ -169,7 +169,6 @@
 
   const editorKey = ref(0)
   const editorMode = ref<'base' | 'dark'>('base')
-  const fileRevision = ref(0)
 
   const hasDraft = computed(() => Boolean(config.value?.draft))
   const draftState = computed(() => {
@@ -314,7 +313,6 @@
             :key="editorKey"
             v-model="tokens"
             v-model:mode="editorMode"
-            v-model:revision="fileRevision"
             :project-id="project.id"
             :can-edit="canEdit"
           />
@@ -326,7 +324,6 @@
                 :mode="editorMode"
                 :name="project.name"
                 :project-id="project.id"
-                :file-revision="fileRevision"
               />
             </ClientOnly>
           </div>

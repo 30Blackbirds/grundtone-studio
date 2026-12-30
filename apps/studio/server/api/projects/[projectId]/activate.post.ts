@@ -7,18 +7,20 @@ import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
 import { purgeProjectCdn } from '~~/server/lib/bunny'
+import { makeLive, missingFiles } from '~~/server/lib/live-files'
 import { requireProjectAccess } from '~~/server/lib/project-access'
-import { paths, putObject, getObjectAsString } from '~~/server/lib/storage'
+import { getObjectAsString, paths } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
+import type { Tokens } from '~~/server/lib/tokens'
 
 const bodySchema = z.object({ versionId: z.uuid() })
 
 defineRouteMeta({
   openAPI: {
     summary:
-      'Aktiverer (ruller tilbage til) en tidligere publiceret version: genskriver current-blobs og purger CDN.',
+      'Aktiverer (ruller tilbage til) en tidligere publiceret version med farver, logo og skrifttyper og purger CDN.',
     description:
-      'Aktiverer en tidligere publiceret version (rollback). Genskriver current-blobs fra den valgte version og purger CDN. Kræver editor.',
+      'Aktiverer en tidligere publiceret version (rollback): farver, logo og skrifttyper hentes fra versionens arkiv, og CDN purges. Mangler en af filerne, er svaret 409 (version_files_missing), og intet ændres. Kræver editor.',
     tags: ['Versions'],
   },
 })
@@ -48,6 +50,19 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Published version not found' })
   }
 
+  // Before anything is written: an old theme without its logo or fonts is not
+  // that version, so then the live one stays.
+  const tokens = version.tokensJson as Tokens
+  const missing = await missingFiles(projectId, version.version, tokens)
+  if (missing.length > 0) {
+    console.error(`[activate] v${version.version} of ${projectId} lacks ${missing.join(', ')}`)
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'Files of this version are missing',
+      data: { code: 'version_files_missing' },
+    })
+  }
+
   // Active-brand cap: only relevant if this project has no active version yet
   // (null for a rollback). A first activation creates the brand before any blob
   // write: the cap is re-checked under a per-organization lock and the
@@ -70,23 +85,13 @@ export default defineEventHandler(async (event) => {
   // Rebuild "current" pointer files from the historical version's tokens.
   // Avoids re-reading from storage when the JSON is already in the DB row.
   const p = paths(projectId)
-  const tokens = version.tokensJson
   const json = JSON.stringify(tokens, null, 2)
 
   // Try to reuse the previously rendered CSS; fall back to re-rendering.
   let css = await getObjectAsString(p.versionedCss(version.version))
   if (!css) css = renderTokensCss(tokens)
 
-  await Promise.all([
-    putObject(p.currentJson, json, {
-      contentType: 'application/json',
-      cacheControl: 'public, max-age=60, must-revalidate',
-    }),
-    putObject(p.currentCss, css, {
-      contentType: 'text/css',
-      cacheControl: 'public, max-age=60, must-revalidate',
-    }),
-  ])
+  await makeLive(projectId, version.version, { tokens, json, css })
 
   await db
     .insert(activeVersion)

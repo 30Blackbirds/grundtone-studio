@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getRouterParam, readRawBody } from 'h3'
-import { validateLogoUpload } from '~~/server/lib/asset-upload'
+import { hashedName, validateLogoUpload } from '~~/server/lib/asset-upload'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { paths, putObject } from '~~/server/lib/storage'
@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const file = `logo.${validated.type}`
+  const file = hashedName(`logo.${validated.type}`, validated.body)
   await putObject(paths(projectId).draftAsset(file), validated.body, {
     contentType: validated.contentType,
     cacheControl: 'no-store',

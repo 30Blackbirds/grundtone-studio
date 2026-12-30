@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { db } from '~~/server/db'
 import { fontLicenceAttestation } from '~~/server/db/schema'
 import { FONT_LICENCE_VERSION } from '~~/lib/legal'
-import { fontFileName, validateFontUpload } from '~~/server/lib/asset-upload'
+import { fontFileName, hashedName, validateFontUpload } from '~~/server/lib/asset-upload'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { paths, putObject } from '~~/server/lib/storage'
@@ -86,7 +86,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const file = fontFileName(query.data.family, query.data.weight, query.data.slot)
+  const file = hashedName(
+    fontFileName(query.data.family, query.data.weight, query.data.slot),
+    validated.body,
+  )
 
   // Bevis FØR fil: fejler skrivningen bagefter, står vi med en erklæring uden
   // fil (harmløst) frem for en fil uden erklæring (præcis det jura forbyder).

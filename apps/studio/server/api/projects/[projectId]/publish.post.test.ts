@@ -131,6 +131,9 @@ vi.mock('~~/server/lib/storage', () => ({
     await new Promise((r) => setTimeout(r, 1))
     log.push(`copy:${to}`)
   },
+  listObjects: () => Promise.resolve([]),
+  deleteObject: () => Promise.resolve(),
+  objectExists: () => Promise.resolve(true),
 }))
 
 let brandClaim: unknown = null

@@ -24,8 +24,13 @@ vi.mock('h3', () => mockH3())
 vi.mock('drizzle-orm', () => ({
   and: () => null,
   eq: () => null,
+  inArray: () => null,
+  isNull: () => null,
+  notInArray: () => null,
 }))
 
+const servedFonts: Array<Date | null> = []
+let gone: string[] = []
 const txMock = { handle: 'transaction' }
 const dbMock = {
   transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(txMock),
@@ -33,6 +38,12 @@ const dbMock = {
     from: () => ({
       where: () => Promise.resolve(versions.slice(0, 1)),
     }),
+  }),
+  update: () => ({
+    set: (s: { servingEndedAt: Date | null }) => {
+      servedFonts.push(s.servingEndedAt)
+      return { where: () => Promise.resolve() }
+    },
   }),
   insert: () => ({
     values: (v: Record<string, unknown>) => {
@@ -45,6 +56,7 @@ vi.mock('~~/server/db', () => ({ db: dbMock }))
 vi.mock('~~/server/db/schema', () => ({
   configVersion: { _: { name: 'config_version' } },
   activeVersion: { _: { name: 'active_version' } },
+  fontLicenceAttestation: {},
 }))
 
 vi.mock('~~/server/lib/css-renderer', () => ({
@@ -55,11 +67,20 @@ vi.mock('~~/server/lib/storage', () => ({
     versionedCss: (n: number) => `p/${projectId}/v${n}/tokens.css`,
     currentJson: `p/${projectId}/current.json`,
     currentCss: `p/${projectId}/current.css`,
+    versionedAsset: (n: number, name: string) => `p/${projectId}/v${n}/${name}`,
+    currentAsset: (name: string) => `p/${projectId}/current/${name}`,
   }),
   putObject: (key: string, body: string, opts: { contentType: string }) => {
     spies.storage.push({ key, contentType: opts.contentType, bodyPreview: body.slice(0, 32) })
     return Promise.resolve()
   },
+  copyObject: (from: string, key: string, opts: { contentType: string }) => {
+    spies.storage.push({ key, contentType: opts.contentType, bodyPreview: `copy:${from}` })
+    return Promise.resolve()
+  },
+  listObjects: () => Promise.resolve([]),
+  deleteObject: () => Promise.resolve(),
+  objectExists: (key: string) => Promise.resolve(!gone.includes(key)),
   // Returns the cached versioned CSS so activate skips re-rendering.
   getObjectAsString: () => Promise.resolve(':root{--cached}'),
 }))
@@ -102,6 +123,8 @@ beforeEach(() => {
   spies.storage.length = 0
   spies.bunnyPurges.length = 0
   versions.length = 0
+  servedFonts.length = 0
+  gone = []
   assertBrandCapacity.mockReset()
   assertBrandCapacity.mockResolvedValue(null)
   claimBrandSlot.mockReset()
@@ -184,6 +207,59 @@ describe('POST /api/projects/[projectId]/activate', () => {
 
     expect(spies.bunnyPurges).toEqual([PROJECT.id])
   })
+  const withFiles = {
+    id: '11111111-1111-4111-8111-111111111109',
+    projectId: PROJECT.id,
+    version: 3,
+    status: 'published' as const,
+    tokensJson: {
+      assets: { logo: { file: 'logo-0123456789abcdef.svg', type: 'svg' } },
+      typography: {
+        slots: {
+          heading: {
+            source: 'custom',
+            family: 'Rock',
+            weights: [700],
+            files: { '700': 'fonts/heading-rock-700.woff2' },
+            fallbacks: ['humanist'],
+          },
+        },
+      },
+    },
+  }
+  const goBack = () =>
+    handler(fakeEvent({ params: { projectId: PROJECT.id }, body: { versionId: withFiles.id } }))
+
+  it('brings back the logo and the fonts, and records that the font is served again', async () => {
+    versions.push(withFiles)
+    await goBack()
+    expect(spies.storage.map((s) => [s.key, s.bodyPreview]).slice(0, 3)).toEqual(
+      [
+        ['logo-0123456789abcdef.svg', 'logo-0123456789abcdef.svg'],
+        ['fonts/heading-rock-700.woff2', 'fonts/heading-rock-700.woff2'],
+        ['logo.svg', 'logo-0123456789abcdef.svg'],
+      ].map(([to, from]) => [`p/${PROJECT.id}/current/${to}`, `copy:p/${PROJECT.id}/v3/${from}`]),
+    )
+    // Else the proof of a font in use would be on its way to being deleted.
+    expect(servedFonts).toEqual([null, expect.any(Date)])
+  })
+
+  it('changes nothing when a file of the version is gone', async () => {
+    versions.push(withFiles)
+    gone = [`p/${PROJECT.id}/v3/fonts/heading-rock-700.woff2`]
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(goBack()).rejects.toMatchObject({
+      statusCode: 409,
+      data: { code: 'version_files_missing' },
+    })
+    expect(error).toHaveBeenCalledOnce()
+    error.mockRestore()
+    expect(spies.storage).toHaveLength(0)
+    expect(spies.inserts).toHaveLength(0)
+    expect(spies.audit).toHaveLength(0)
+    expect(claimBrandSlot).not.toHaveBeenCalled()
+  })
+
   it('refuses when activating would create a new brand over the hard cap, writing nothing', async () => {
     versions.push({
       id: '11111111-1111-4111-8111-111111111106',

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
   import { REDACTED_EMAIL } from '~~/lib/deleted-person'
   import { absoluteDate } from '~~/utils/relative-time'
   import { diffTokens } from '~~/utils/token-diff'
@@ -35,12 +36,14 @@
 
   const toast = useToast()
   const activating = ref(false)
+  const activateError = ref<string | null>(null)
   const pending = ref<VersionRow | null>(null)
 
   async function confirmActivate() {
     if (!pending.value) return
     const { id: versionId, version } = pending.value
     activating.value = true
+    activateError.value = null
     try {
       await $fetch(`/api/projects/${props.projectId}/activate`, {
         method: 'POST',
@@ -52,11 +55,13 @@
       emit('activated')
     } catch (err) {
       // Active-brand cap (riff bfxmm7xktk6xkfanh5eennva): shown as a plan limit.
-      // Every other failure is rethrown, so its handling is unchanged.
       const data = (err as { data?: { data?: { code?: string; limit?: number } } }).data?.data
-      if (data?.code !== 'brand_quota_exceeded') throw err
       pending.value = null
-      toast.info(t('quota.brandBody', { limit: data.limit ?? 0 }))
+      if (data?.code === 'brand_quota_exceeded') {
+        toast.info(t('quota.brandBody', { limit: data.limit ?? 0 }))
+      } else {
+        activateError.value = serverErrorText(t, err, 'versions.activateError')
+      }
     } finally {
       activating.value = false
     }
@@ -108,6 +113,8 @@
         {{ t('versions.draftWaiting', { date: dateOf(draft.createdAt) }) }}
       </p>
     </header>
+
+    <GTAlert v-if="activateError" variant="error" :heading="activateError" />
 
     <GTEmptyState
       v-if="!published.length"

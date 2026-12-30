@@ -165,6 +165,9 @@ vi.mock('~~/server/lib/storage', () => ({
     })
     return Promise.resolve()
   },
+  listObjects: () => Promise.resolve([]),
+  deleteObject: () => Promise.resolve(),
+  objectExists: () => Promise.resolve(true),
 }))
 
 // ─── tokens schema — pass-through, no validation in tests ────────────────

@@ -88,7 +88,6 @@ describe('FontSlotEditor', () => {
     expect(slots(w).at(-1)).toMatchObject({
       files: { '400': 'heading-400.woff2', '700': 'heading-700.woff2' },
     })
-    expect(w.emitted('uploaded')).toHaveLength(1)
   })
 
   it('says that the file is wrong only when the server said so', async () => {

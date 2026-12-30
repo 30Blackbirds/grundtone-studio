@@ -79,6 +79,10 @@ const GTSelect = defineComponent({
   emits: ['update:modelValue'],
   template: `<i />`,
 })
+const GTAlert = defineComponent({
+  props: ['heading'],
+  template: `<p role="alert">{{ heading }}</p>`,
+})
 const ToneBars = defineComponent({ props: ['color'], template: `<i />` })
 
 const GTDetails = defineComponent({
@@ -92,6 +96,7 @@ const GTDetails = defineComponent({
 
 const global = {
   components: {
+    GTAlert,
     GTButton,
     GTConfirmDialog,
     GTDetails,
@@ -200,6 +205,20 @@ describe('VersionHistory', () => {
     ])
     expect(w.emitted('activated')).toHaveLength(1)
     expect(w.find('[data-test="dialog"]').exists()).toBe(false)
+  })
+
+  it.each([
+    [{ data: { data: { code: 'version_files_missing' } } }, 'errors.version_files_missing'],
+    [new Error('500'), 'versions.activateError'],
+  ])('says on the page that the version was not made live', async (error, text) => {
+    const w = await open([v('p2', 2, 'published'), v('p1', 1, 'published')], 'p1')
+    await w.find('ol button').trigger('click')
+    fetchMock.mockRejectedValueOnce(error)
+    await w.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[role="alert"]').text()).toBe(text)
+    expect(w.find('[data-test="dialog"]').exists()).toBe(false)
+    expect(w.emitted('activated')).toBeUndefined()
   })
 
   it('does nothing when the question is cancelled', async () => {

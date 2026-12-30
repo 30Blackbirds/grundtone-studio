@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { MAX_ASSET_BYTES } from '~~/lib/limits'
 import { looksLikeSvg, sanitizeSvg } from './svg-sanitize'
 import type { Tokens } from './tokens'
@@ -81,15 +82,23 @@ export function fontFileName(family: string, weight: number, slot?: 'heading' | 
   return slot ? `fonts/${slot}-${slug}-${weight}.woff2` : `fonts/${slug}-${weight}.woff2`
 }
 
-const ASSET_TYPES: Record<string, string> = {
-  'logo.svg': 'image/svg+xml',
-  'logo.png': 'image/png',
+/**
+ * Puts the content's own mark in the name: `logo.svg` → `logo-<hash>.svg`. A new
+ * file never replaces the one a published version uses, two versions with
+ * different logos differ in their tokens, and a new file has a new address.
+ */
+export function hashedName(name: string, body: string | Buffer): string {
+  const hash = createHash('sha256').update(body).digest('hex').slice(0, 16)
+  return name.replace(/\.[a-z0-9]+$/, (extension) => `-${hash}${extension}`)
 }
+
+/** Uploads have the hash; themes from before it, and the fixed address, have not. */
+export const LOGO_FILE = /^logo(?:-[0-9a-f]{16})?\.(?:svg|png)$/
 export const FONT_FILE = /^fonts\/[a-z0-9-]+\.woff2$/
 
 /** The type of a file a brand can have; null for any other name. */
 export function assetContentType(file: string): string | null {
-  if (Object.hasOwn(ASSET_TYPES, file)) return ASSET_TYPES[file]
+  if (LOGO_FILE.test(file)) return file.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
   if (FONT_FILE.test(file)) return 'font/woff2'
   return null
 }

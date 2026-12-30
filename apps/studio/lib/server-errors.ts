@@ -1,6 +1,12 @@
 // Codes the API answers with that say what the person can do about it. The texts
 // are `errors.<code>`. The server's own words are English and for the log.
-const KNOWN = ['slug_taken', 'last_owner', 'org_not_empty', 'org_role_rule'] as const
+const KNOWN = [
+  'slug_taken',
+  'last_owner',
+  'org_not_empty',
+  'org_role_rule',
+  'version_files_missing',
+] as const
 
 /** The text for a failed call: a thrown `$fetch` error, or the `error` of lib/org-writes.ts. */
 export function serverErrorText(

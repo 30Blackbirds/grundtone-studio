@@ -112,7 +112,7 @@ describe('POST assets/font — licence attestation gate', () => {
       projectId: PROJECT.id,
       organizationId: ORG.id,
       slot: 'body',
-      file: 'fonts/body-asp-grotesk-400.woff2',
+      file: 'fonts/body-asp-grotesk-400-d8fb97023a9cf03d.woff2',
       weight: 400,
       family: 'Asp Grotesk',
       version: 'studio-font-licence-1.0',
@@ -121,7 +121,9 @@ describe('POST assets/font — licence attestation gate', () => {
     // Tidsstemplet gemmes som afgivet af klienten (afkrydsnings-tidspunktet),
     // ikke som serverens now() — beviset er hvornår BRUGEREN erklærede.
     expect((inserted[0].acceptedAt as Date).toISOString()).toBe('2026-08-04T12:00:00.000Z')
-    expect(stored).toEqual([`p/${PROJECT.id}/draft/fonts/body-asp-grotesk-400.woff2`])
+    expect(stored).toEqual([
+      `p/${PROJECT.id}/draft/fonts/body-asp-grotesk-400-d8fb97023a9cf03d.woff2`,
+    ])
   })
 
   it('records a fresh proof per file — a second upload does not reuse the first', async () => {
@@ -129,8 +131,8 @@ describe('POST assets/font — licence attestation gate', () => {
     await upload({ ...VALID_QUERY, weight: '700', licenceAcceptedAt: '2026-08-04T12:05:00.000Z' })
     expect(inserted).toHaveLength(2)
     expect(inserted.map((r) => r.file)).toEqual([
-      'fonts/body-asp-grotesk-400.woff2',
-      'fonts/body-asp-grotesk-700.woff2',
+      'fonts/body-asp-grotesk-400-d8fb97023a9cf03d.woff2',
+      'fonts/body-asp-grotesk-700-d8fb97023a9cf03d.woff2',
     ])
     expect((inserted[1].acceptedAt as Date).toISOString()).toBe('2026-08-04T12:05:00.000Z')
   })

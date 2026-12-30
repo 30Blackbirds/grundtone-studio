@@ -422,7 +422,7 @@
     "active": "Live nu",
     "activate": "Gør version {version} live",
     "empty": "Ingen versioner endnu",
-    "confirmActivate": "Farver, skrifttyper, hjørner og afstande skifter til version {version}. Apps får den inden for cirka et minut. Ingen version slettes, og din kladde bliver.",
+    "confirmActivate": "Farver, logo, skrifttyper, hjørner og afstande skifter til version {version}. Apps får den inden for cirka et minut. Ingen version slettes, og din kladde bliver.",
     "diffSummary": "{n} ændring fra versionen før | {n} ændringer fra versionen før",
     "diffFirst": "Den første version, {n} værdier sat",
     "diff": {
@@ -443,7 +443,8 @@
     "compare": "Sammenlign to versioner",
     "compareFrom": "Fra",
     "compareTo": "Til",
-    "compareSame": "De to versioner er ens."
+    "compareSame": "De to versioner er ens.",
+    "activateError": "Versionen blev ikke gjort live. Prøv igen."
   },
   "dtcgExport": {
     "title": "Eksport (DTCG)",
@@ -1317,7 +1318,8 @@
     "slug_taken": "Adressen er taget. Vælg en anden.",
     "last_owner": "Et team skal have en ejer. Gør først en anden til ejer.",
     "org_not_empty": "Slet først teamets brands.",
-    "org_role_rule": "Din rolle tillader det ikke."
+    "org_role_rule": "Din rolle tillader det ikke.",
+    "version_files_missing": "Logoet eller en skrifttype fra den version findes ikke længere. Intet er ændret."
   },
   "upload": {
     "max": "Højst {size}",
