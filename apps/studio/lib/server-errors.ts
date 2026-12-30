@@ -9,6 +9,7 @@ const KNOWN = [
   'version_files_missing',
   'draft_files_missing',
   'contrast_not_acknowledged',
+  'no_draft',
 ] as const
 
 /** The text for a failed call: a thrown `$fetch` error, or the `error` of lib/org-writes.ts. */

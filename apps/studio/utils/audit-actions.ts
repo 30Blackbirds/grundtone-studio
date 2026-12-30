@@ -37,6 +37,7 @@ export const AUDIT_ACTIONS = [
   'account.link_created',
   'account.email_changed',
   'account.deleted',
+  'config.draft_deleted',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

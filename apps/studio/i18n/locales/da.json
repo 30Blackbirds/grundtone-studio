@@ -314,7 +314,20 @@
       "new": "Ingen kladde endnu"
     },
     "saveFailed": "Temaet kunne ikke gemmes. Dine ændringer er her stadig. Prøv igen.",
-    "publishFailed": "Temaet kunne ikke publiceres. Prøv igen."
+    "publishFailed": "Temaet kunne ikke publiceres. Prøv igen.",
+    "deleteDraft": {
+      "action": "Slet kladden",
+      "title": "Slet kladden?",
+      "body": "Temaet går tilbage til version {version}, som er live. Apps mærker det ikke. Kladden kan ikke hentes igen.",
+      "failed": "Kladden blev ikke slettet. Prøv igen."
+    },
+    "leave": {
+      "title": "Du har ændringer, der ikke er gemt",
+      "body": "Forlader du brandet nu, er de væk.",
+      "save": "Gem og fortsæt",
+      "stay": "Bliv her",
+      "discard": "Forlad uden at gemme"
+    }
   },
   "projectMembers": {
     "title": "Personer med adgang",
@@ -399,7 +412,10 @@
     "compareFrom": "Fra",
     "compareTo": "Til",
     "compareSame": "De to versioner er ens.",
-    "activateError": "Versionen blev ikke gjort live. Prøv igen."
+    "activateError": "Versionen blev ikke gjort live. Prøv igen.",
+    "noNote": "Ingen note",
+    "accepted": "Publiceret med ét farvepar, der er svært at læse | Publiceret med {n} farvepar, der er svære at læse",
+    "byKeyName": "API-nøglen {key}"
   },
   "dtcgExport": {
     "title": "Eksport (DTCG)",
@@ -879,7 +895,8 @@
       "account.password_changed": "Valgte ny adgangskode",
       "account.link_created": "Konto-link lavet af driftsansvarlig",
       "account.email_changed": "Skiftede e-mailadresse",
-      "account.deleted": "Slettede sin konto"
+      "account.deleted": "Slettede sin konto",
+      "config.draft_deleted": "Slettede kladden"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1079,7 +1096,10 @@
     "upgraded": "Din plan er opgraderet.",
     "ownershipTransferred": "Ejerskabet er overdraget",
     "inviteNotSent": "Invitationen er gemt, men mailen blev ikke sendt. Prøv at gensende den, eller bed den, der driver dette Studio, om et link.",
-    "roleChanged": "Rolle gemt"
+    "roleChanged": "Rolle gemt",
+    "draftDeleted": "Kladden er slettet. Du ser det, der er live.",
+    "draftAlreadyGone": "Kladden var allerede slettet. Du ser det, der er live.",
+    "sameAsLive": "Temaet er nu det samme som det, der er live. Der er ingen kladde."
   },
   "validation": {
     "cssColor": "Skriv en farve, for eksempel #0059b3",
@@ -1310,7 +1330,8 @@
     "version_files_missing": "Logoet eller en skrifttype fra den version findes ikke længere. Intet er ændret.",
     "draft_files_missing": "Kladden bruger et logo eller en skrifttype, som brandet ikke har. Upload filen igen, og publicér.",
     "name_taken": "Et andet brand har dette navn",
-    "contrast_not_acknowledged": "Noget af teksten er svær at læse. Sæt kryds for at publicere alligevel."
+    "contrast_not_acknowledged": "Noget af teksten er svær at læse. Sæt kryds for at publicere alligevel.",
+    "no_draft": "Der er ingen kladde længere."
   },
   "upload": {
     "max": "Højst {size}",

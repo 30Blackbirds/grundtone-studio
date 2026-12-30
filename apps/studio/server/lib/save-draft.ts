@@ -2,6 +2,7 @@ import { and, desc, eq, max } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
+import { dropIfLive } from '~~/server/lib/delete-draft'
 import type { Tokens } from '~~/server/lib/tokens'
 import { asTheme, loadTokenSource } from '~~/server/lib/token-source'
 import {
@@ -36,6 +37,7 @@ export interface DraftAccess {
  * Upsert the project's draft and write the audit event. Nothing is published:
  * a draft is a draft whoever saved it. Brand colours with hand-set ones become
  * finished tokens here; finished tokens keep the brand colours the theme had.
+ * `sameAsLive`: the theme is what is live already, so no draft is left.
  */
 export async function saveDraft(
   event: Parameters<typeof recordAuditEvent>[0],
@@ -72,7 +74,7 @@ export async function saveDraft(
     next: theme,
     ...(options.source ? { source: options.source } : {}),
   })
-  return row
+  return { ...row, sameAsLive: await dropIfLive(row.id) }
 }
 
 /** What people chose. The colours made from it would fill the log with names nobody touched. */

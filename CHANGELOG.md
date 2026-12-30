@@ -8,6 +8,14 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A draft can be deleted.** "Delete draft" asks first, and the editor then shows what is live.
+  Apps do not notice. Files that only the draft used are removed. `DELETE /api/projects/{id}/config`
+  answers `204`, `404` with `no_draft`, or `409` with `never_published`. Saving a theme that is the
+  same as what is live leaves no draft; the answer then has `sameAsLive`.
+- **The versions say who and why.** Each has its note or "No note", the name of the person or the
+  start of the API key that published it, and whether hard-to-read text was accepted.
+- **Leaving a brand with changes that are not saved asks first.** You can stay, leave, or save and
+  continue. Closing the tab asks too.
 - **A page to look before you publish.** "Review and publish" shows what is live next to the draft,
   in light and dark, with every change listed. You can write a note. If some text is hard to read,
   the page says which colours, the contrast, and a colour that works, and asks for a tick before it

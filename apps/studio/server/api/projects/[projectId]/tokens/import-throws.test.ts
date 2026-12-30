@@ -62,6 +62,8 @@ vi.mock('~~/server/db/schema', () => ({
 }))
 
 const auditEvents: unknown[] = []
+// Needs a real database: delete-draft.pg.test.ts.
+vi.mock('~~/server/lib/delete-draft', () => ({ dropIfLive: () => Promise.resolve(false) }))
 vi.mock('~~/server/lib/audit', () => ({
   recordAuditEvent: (_e: unknown, payload: unknown) => {
     auditEvents.push(payload)
