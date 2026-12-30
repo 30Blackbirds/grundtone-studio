@@ -7,7 +7,8 @@
     "save": "Save",
     "loading": "Loading …",
     "language": "Language",
-    "close": "Close"
+    "close": "Close",
+    "toStudio": "To Studio"
   },
   "footer": {
     "installGuide": "Install guide",
@@ -170,18 +171,18 @@
     }
   },
   "integrationGuide": {
-    "title": "Integration guide",
-    "intro": "Drop your published Grundtone tokens into any frontend. Pick the snippet that matches your stack.",
-    "scriptTag": "Script tag (vanilla)",
-    "keyNoticeHeading": "Need an API key first?",
-    "keyNoticeBody": "Create one inside Studio under the project's 'API keys' tab.",
-    "keyNoticeLink": "Open dashboard →",
-    "sriHeading": "Production: pin a version + use Sub-Resource Integrity",
-    "sriBody": "For long-lived production deploys, pin to an immutable version URL and add an SRI hash. The corresponding hash is served at the same path with a .sri suffix.",
-    "modeHeading": "Light / dark mode",
-    "modeBody": "The SDK applies the theme matching the chosen mode. Use 'auto' to follow the OS preference.",
-    "ssrHeading": "Server-rendered apps: link the stylesheet",
-    "ssrBody": "In Nuxt, Next.js and other server-rendered frameworks, put the tokens.css link in the server-rendered head, as in the Nuxt and Next.js tabs. The brand is then in place before first paint, without JavaScript. The client plugin applies the brand only after JavaScript has run, so use it for single-page apps."
+    "title": "Put your theme in your app",
+    "intro": "Choose what your app is built with, and copy the code.",
+    "scriptTag": "Plain HTML",
+    "keyNoticeHeading": "You need a key",
+    "keyNoticeBody": "Make one in Studio: open the brand and choose Keys. Put it where the code says your key.",
+    "keyNoticeLink": "Open Studio",
+    "sriHeading": "Stay on one version",
+    "sriBody": "The address with a version number never changes. With the hash, the browser refuses a file that was altered. Find the hash at the same address with .sri at the end.",
+    "modeHeading": "Light and dark",
+    "modeBody": "Choose light, dark or auto. Auto follows the visitor's device.",
+    "ssrHeading": "Is your app rendered on a server?",
+    "ssrBody": "Then link tokens.css in the head, as the code for Nuxt and Next.js does. The brand is there from the first moment, also without JavaScript. The plugin puts it on after JavaScript has run, so it suits single-page apps."
   },
   "auth": {
     "email": "Email",
@@ -259,7 +260,6 @@
       "rule": "At least 12 characters. You are signed out everywhere when the password changes.",
       "titleOwn": "Choose your password"
     },
-    "backToSignIn": "Back to sign in",
     "oidc": {
       "intro": "This Studio uses your company's own sign-in. You come back here afterwards.",
       "continue": "Continue to sign in",
@@ -403,10 +403,10 @@
   },
   "changelog": {
     "title": "What's new",
-    "intro": "Follow what's changing in Grundtone Studio and the SDK. The studio app ships continuously; the SDK is semver-versioned.",
+    "intro": "What has changed in Studio and in the SDK.",
     "studio": "Studio",
     "sdk": "SDK",
-    "empty": "No releases yet."
+    "empty": "Nothing here yet."
   },
   "install": {
     "title": "Connect your app",
@@ -606,29 +606,26 @@
   },
   "brandAssets": {
     "logoTitle": "Logo",
-    "logoSub": "SVG or PNG, max 512 KB. Shown in the product header and on emails.",
-    "dropzone": "Drag a file here, or click to choose",
-    "fontDropzone": "Drag a .woff2 file here, or click to choose",
-    "logoRules": "SVG/PNG · max 512 KB · sanitized automatically (scripts/external references removed from SVG)",
-    "fontRules": "Only .woff2 · max 512 KB · one file = one weight (upload again for more weights)",
+    "logoRules": "SVG or PNG. Scripts and links to other places are removed from an SVG.",
+    "fontRules": "A .woff2 file. Each file is one thickness, so upload one at a time.",
     "removeLogo": "Remove logo",
     "remove": "Remove",
     "uploading": "Uploading…",
-    "modeCurated": "Choose from library",
-    "modeCustom": "Upload your own font",
-    "familyLabel": "Typeface",
-    "customFamilyLabel": "Font name (font-family)",
-    "weightsLabel": "Weights to include",
-    "weightsHint": "— only the selected ones load from the CDN",
-    "weightForFile": "Which weight is this file?",
+    "modeCurated": "The library",
+    "modeCustom": "Your own file",
+    "familyLabel": "Font",
+    "customFamilyLabel": "Name of the font",
+    "weightsLabel": "Thicknesses",
+    "weightsHint": "Your visitors load only the ones you choose.",
+    "weightForFile": "Which thickness is the file?",
     "license": "I warrant that I have the right to use this typeface and to let Grundtone distribute it to the users who visit my brands.",
     "licenseHelp": "Web distribution usually requires a different licence from the one that comes with a typeface bought for your own computer. Check your licence for webfont, web embedding or web use.",
     "licenseMore": "Read more about font licences",
-    "errTooLarge": "The file is too large — reduce it to under 512 KB and try again.",
-    "errLogoFormat": "Wrong file format — only SVG and PNG are accepted.",
-    "errFontFormat": "Wrong file format — only .woff2 is accepted. Convert your font and try again.",
-    "errLicenceRequired": "Tick the licence declaration before uploading — we need to be able to document it.",
-    "errFamilyFirst": "Enter the font name before uploading.",
+    "errTooLarge": "The file is larger than 512 KB. Make it smaller and try again.",
+    "errLogoFormat": "Studio could not use the file. It must be an SVG or a PNG.",
+    "errFontFormat": "Studio could not use the file. It must be a .woff2 file.",
+    "errLicenceRequired": "Confirm the licence before you upload the file.",
+    "errFamilyFirst": "Write the name of the font first.",
     "slot": {
       "heading": {
         "title": "Headings",
@@ -641,9 +638,9 @@
         "fallbackExpl": "Used while the font loads, and if it cannot be fetched."
       }
     },
-    "fallbackTitle": "System fallbacks",
-    "fallback1": "Fallback 1",
-    "fallback2": "Fallback 2",
+    "fallbackTitle": "If the font cannot be shown",
+    "fallback1": "Use instead",
+    "fallback2": "And if that is missing",
     "fallbackNone": "None",
     "stacks": {
       "system-grotesk": "System grotesque (Segoe UI, Roboto…)",
@@ -653,9 +650,22 @@
       "serif-typewriter": "Serif — typewriter (Times New Roman…)",
       "monospace": "Monospace (SF Mono, Consolas…)"
     },
-    "budgetFull": "Max 4 font files in total across the two font slots — remove one to add another.",
-    "budgetCounter": "{used} of {max} font files used",
-    "modeLabel": "Where the font comes from"
+    "budgetFull": "The brand has all the font files it can have. Remove one to add another.",
+    "budgetCounter": "The brand uses {used} of {max} font files.",
+    "modeLabel": "Where does the font come from?",
+    "logoNow": "The logo of the brand",
+    "logoChoose": "Choose a logo",
+    "logoReplace": "Choose another logo",
+    "fontFile": "Font file",
+    "removeWeight": "Remove {weight}",
+    "weight": {
+      "400": "Regular (400)",
+      "500": "Medium (500)",
+      "600": "Semibold (600)",
+      "700": "Bold (700)",
+      "800": "Extra bold (800)"
+    },
+    "errNotStored": "The file was not stored. Try again."
   },
   "contrast": {
     "poor": "Too little contrast: {ratio}:1 with {other} (needs {needs}:1)",
@@ -1128,7 +1138,8 @@
       "privacy": "Privacy policy",
       "dpa": "Data processing agreement (DPA)",
       "subProcessors": "Sub-processors",
-      "cookies": "Cookies and local storage"
+      "cookies": "Cookies and local storage",
+      "terms": "Subscription terms"
     },
     "fontLicensesHeading": "Typefaces and licences",
     "fontLicensesLibrary": "The typefaces in our library are freely licensed (SIL Open Font License) and can be used as they are.",
@@ -1307,5 +1318,11 @@
     "last_owner": "A team must have an owner. Make someone else owner first.",
     "org_not_empty": "Delete the brands of the team first.",
     "org_role_rule": "Your role does not allow this."
+  },
+  "upload": {
+    "max": "At most {size}",
+    "drop": "Drop the file here, or",
+    "browse": "choose it on your device",
+    "remove": "Remove {file}"
   }
 }

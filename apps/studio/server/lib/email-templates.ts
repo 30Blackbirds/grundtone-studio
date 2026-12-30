@@ -25,23 +25,6 @@ export function localeFromEvent(event: H3Event | undefined): Locale {
   return localeFromCookieHeader(getRequestHeader(event, 'cookie'))
 }
 
-export function localeFromRequest(request: Request | undefined): Locale {
-  if (!request) return DEFAULT_LOCALE
-  return localeFromCookieHeader(request.headers.get('cookie'))
-}
-
-/**
- * Better Auth passes a context object — not a raw Request — to its plugin
- * callbacks. The shape is unstable across BA versions, so we probe for the
- * cookie header in a few likely spots and fall back to the default locale.
- */
-export function localeFromBetterAuthContext(ctx: unknown): Locale {
-  if (!ctx || typeof ctx !== 'object') return DEFAULT_LOCALE
-  const c = ctx as { request?: Request; headers?: Headers }
-  const cookie = c.request?.headers.get('cookie') ?? c.headers?.get?.('cookie') ?? null
-  return localeFromCookieHeader(cookie)
-}
-
 // HTML escape for any value that ends up inside an email body's html field.
 // text bodies don't need escaping. Anything user-controlled — org names,
 // project names, inviter names — flows through here before interpolation.
@@ -84,15 +67,15 @@ export function magicLinkEmail(
   return locale === 'da'
     ? linkEmail(
         'Log ind på Grundtone Studio',
-        'Klik på linket nedenfor for at logge ind:',
+        'Åbn linket for at logge ind:',
         url,
-        'Linket virker én gang og udløber om 10 minutter. Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.',
+        'Linket virker én gang og udløber om 10 minutter. Var det ikke dig, kan du ignorere e-mailen.',
       )
     : linkEmail(
         'Sign in to Grundtone Studio',
-        'Click the link below to sign in:',
+        'Open the link to sign in:',
         url,
-        "The link works once and expires in 10 minutes. If you didn't request this, ignore this email.",
+        "The link works once and expires in 10 minutes. If it wasn't you, ignore this email.",
       )
 }
 
@@ -225,44 +208,22 @@ export interface OrgInviteArgs {
 }
 
 export function orgInviteEmail(
-  args: OrgInviteArgs,
+  { acceptUrl, orgName, inviterDisplay }: OrgInviteArgs,
   locale: Locale = DEFAULT_LOCALE,
 ): RenderedEmail {
-  const { acceptUrl, orgName, inviterDisplay } = args
-  if (locale === 'da') {
-    return {
-      subject: `Invitation til ${orgName} på Grundtone Studio`,
-      text: [
-        `${inviterDisplay} har inviteret dig til ${orgName} på Grundtone Studio.`,
-        '',
-        'Accepter invitationen:',
+  return locale === 'da'
+    ? linkEmail(
+        `Du er inviteret til ${orgName} i Grundtone Studio`,
+        `${inviterDisplay} har inviteret dig til teamet ${orgName} i Grundtone Studio. Åbn linket for at svare:`,
         acceptUrl,
-        '',
-        'Hvis du ikke forventede dette, kan du ignorere e-mailen.',
-      ].join('\n'),
-      html: `
-        <p>${esc(inviterDisplay)} har inviteret dig til <strong>${esc(orgName)}</strong> på Grundtone Studio.</p>
-        <p><a href="${esc(acceptUrl)}">Accepter invitationen</a></p>
-        <p>Hvis du ikke forventede dette, kan du ignorere e-mailen.</p>
-      `,
-    }
-  }
-  return {
-    subject: `Invitation to ${orgName} on Grundtone Studio`,
-    text: [
-      `${inviterDisplay} invited you to ${orgName} on Grundtone Studio.`,
-      '',
-      'Accept the invitation:',
-      acceptUrl,
-      '',
-      `If you didn't expect this, ignore this email.`,
-    ].join('\n'),
-    html: `
-      <p>${esc(inviterDisplay)} invited you to <strong>${esc(orgName)}</strong> on Grundtone Studio.</p>
-      <p><a href="${esc(acceptUrl)}">Accept the invitation</a></p>
-      <p>If you didn't expect this, ignore this email.</p>
-    `,
-  }
+        'Kender du ikke teamet, kan du ignorere e-mailen.',
+      )
+    : linkEmail(
+        `You are invited to ${orgName} in Grundtone Studio`,
+        `${inviterDisplay} has invited you to the team ${orgName} in Grundtone Studio. Open the link to answer:`,
+        acceptUrl,
+        'If you do not know the team, ignore this email.',
+      )
 }
 
 export interface ProjectInviteArgs {
@@ -273,61 +234,49 @@ export interface ProjectInviteArgs {
   expiresInDays: number
 }
 
+// The same names as on the page of the invitation (projectMembers.roles).
 const PROJECT_ROLE_LABEL: Record<Locale, Record<ProjectInviteArgs['role'], string>> = {
   da: { viewer: 'Læser', editor: 'Redigerer', admin: 'Administrator' },
   en: { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' },
 }
 
-export interface ResetPasswordArgs {
-  url: string
-  name?: string
+export function projectInviteEmail(
+  { acceptUrl, projectName, orgName, role, expiresInDays }: ProjectInviteArgs,
+  locale: Locale = DEFAULT_LOCALE,
+): RenderedEmail {
+  const roleLabel = PROJECT_ROLE_LABEL[locale][role]
+  return locale === 'da'
+    ? linkEmail(
+        `Du er inviteret til ${projectName} i Grundtone Studio`,
+        `${orgName} har inviteret dig til brandet ${projectName} i Grundtone Studio. Din rolle bliver ${roleLabel}. Åbn linket for at svare:`,
+        acceptUrl,
+        `Linket udløber om ${expiresInDays} dage. Kender du ikke teamet, kan du ignorere e-mailen.`,
+      )
+    : linkEmail(
+        `You are invited to ${projectName} in Grundtone Studio`,
+        `${orgName} has invited you to the brand ${projectName} in Grundtone Studio. Your role will be ${roleLabel}. Open the link to answer:`,
+        acceptUrl,
+        `The link expires in ${expiresInDays} days. If you do not know the team, ignore this email.`,
+      )
 }
 
 export function resetPasswordEmail(
-  args: ResetPasswordArgs,
+  { url }: MagicLinkArgs,
   locale: Locale = DEFAULT_LOCALE,
 ): RenderedEmail {
-  const { url, name } = args
-  const greetingDa = name ? `Hej ${name},` : 'Hej,'
-  const greetingEn = name ? `Hi ${name},` : 'Hi,'
-  if (locale === 'da') {
-    return {
-      subject: 'Nulstil din adgangskode til Grundtone Studio',
-      text: [
-        greetingDa,
-        '',
-        'Du har anmodet om at nulstille din adgangskode. Klik på linket nedenfor:',
-        '',
+  return locale === 'da'
+    ? linkEmail(
+        'Vælg en ny adgangskode til Grundtone Studio',
+        'Du har bedt om at vælge en ny adgangskode. Åbn linket for at gøre det:',
         url,
-        '',
-        'Linket udløber om 1 time. Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.',
-      ].join('\n'),
-      html: `
-        <p>${esc(greetingDa)}</p>
-        <p>Du har anmodet om at nulstille din adgangskode. Klik på linket nedenfor:</p>
-        <p><a href="${esc(url)}">Nulstil adgangskode</a></p>
-        <p>Linket udløber om 1 time. Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.</p>
-      `,
-    }
-  }
-  return {
-    subject: 'Reset your Grundtone Studio password',
-    text: [
-      greetingEn,
-      '',
-      'You requested a password reset. Click the link below:',
-      '',
-      url,
-      '',
-      `The link expires in 1 hour. If you didn't request this, ignore this email.`,
-    ].join('\n'),
-    html: `
-      <p>${esc(greetingEn)}</p>
-      <p>You requested a password reset. Click the link below:</p>
-      <p><a href="${esc(url)}">Reset password</a></p>
-      <p>The link expires in 1 hour. If you didn't request this, ignore this email.</p>
-    `,
-  }
+        'Linket virker én gang og udløber om 1 time. Var det ikke dig, kan du ignorere e-mailen. Din adgangskode er ikke ændret.',
+      )
+    : linkEmail(
+        'Choose a new password for Grundtone Studio',
+        'You asked to choose a new password. Open the link to do it:',
+        url,
+        "The link works once and expires in 1 hour. If it wasn't you, ignore this email. Your password has not changed.",
+      )
 }
 
 export interface ChangeEmailConfirmationArgs {
@@ -335,143 +284,22 @@ export interface ChangeEmailConfirmationArgs {
   newEmail: string
 }
 
+/** To the current address. Unlike the others, ignoring it is not enough when it was someone else. */
 export function changeEmailConfirmationEmail(
-  args: ChangeEmailConfirmationArgs,
+  { url, newEmail }: ChangeEmailConfirmationArgs,
   locale: Locale = DEFAULT_LOCALE,
 ): RenderedEmail {
-  const { url, newEmail } = args
-  if (locale === 'da') {
-    return {
-      subject: 'Bekræft skift af e-mail på Grundtone Studio',
-      text: [
-        'Du har anmodet om at ændre din e-mailadresse til:',
-        newEmail,
-        '',
-        'Bekræft ændringen ved at klikke på linket nedenfor:',
-        '',
+  return locale === 'da'
+    ? linkEmail(
+        'Bekræft din nye e-mailadresse i Grundtone Studio',
+        `Din konto skal bruge adressen ${newEmail} i stedet for denne. Åbn linket for at bekræfte:`,
         url,
-        '',
-        'Var det ikke dig, så klik ikke på linket. Nogen kan være logget ind som dig: vælg en ny adgangskode.',
-      ].join('\n'),
-      html: `
-        <p>Du har anmodet om at ændre din e-mailadresse til <strong>${esc(newEmail)}</strong>.</p>
-        <p>Bekræft ændringen ved at klikke på linket nedenfor:</p>
-        <p><a href="${esc(url)}">Bekræft e-mailskift</a></p>
-        <p>Var det ikke dig, så klik ikke på linket. Nogen kan være logget ind som dig: vælg en ny adgangskode.</p>
-      `,
-    }
-  }
-  return {
-    subject: 'Confirm your Grundtone Studio email change',
-    text: [
-      'You requested to change your email address to:',
-      newEmail,
-      '',
-      'Confirm the change by clicking the link below:',
-      '',
-      url,
-      '',
-      `If it was not you, do not use the link. Someone may be signed in as you: choose a new password.`,
-    ].join('\n'),
-    html: `
-      <p>You requested to change your email address to <strong>${esc(newEmail)}</strong>.</p>
-      <p>Confirm the change by clicking the link below:</p>
-      <p><a href="${esc(url)}">Confirm email change</a></p>
-      <p>If it was not you, do not use the link. Someone may be signed in as you: choose a new password.</p>
-    `,
-  }
-}
-
-export interface DeleteAccountVerificationArgs {
-  url: string
-  name?: string
-}
-
-export function deleteAccountVerificationEmail(
-  args: DeleteAccountVerificationArgs,
-  locale: Locale = DEFAULT_LOCALE,
-): RenderedEmail {
-  const { url, name } = args
-  const greetingDa = name ? `Hej ${name},` : 'Hej,'
-  const greetingEn = name ? `Hi ${name},` : 'Hi,'
-  if (locale === 'da') {
-    return {
-      subject: 'Bekræft sletning af din Grundtone Studio-konto',
-      text: [
-        greetingDa,
-        '',
-        'Du har anmodet om at slette din konto. Bekræft ved at klikke på linket nedenfor:',
-        '',
+        'Var det ikke dig, så åbn ikke linket. Nogen kan være logget ind som dig: vælg en ny adgangskode.',
+      )
+    : linkEmail(
+        'Confirm your new email address in Grundtone Studio',
+        `Your account is to use the address ${newEmail} instead of this one. Open the link to confirm:`,
         url,
-        '',
-        'Linket udløber om 1 time. Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.',
-      ].join('\n'),
-      html: `
-        <p>${esc(greetingDa)}</p>
-        <p>Du har anmodet om at slette din konto. Bekræft ved at klikke på linket nedenfor:</p>
-        <p><a href="${esc(url)}">Bekræft kontosletning</a></p>
-        <p>Linket udløber om 1 time. Hvis du ikke har anmodet om dette, kan du ignorere e-mailen.</p>
-      `,
-    }
-  }
-  return {
-    subject: 'Confirm deletion of your Grundtone Studio account',
-    text: [
-      greetingEn,
-      '',
-      'You requested to delete your account. Confirm by clicking the link below:',
-      '',
-      url,
-      '',
-      `The link expires in 1 hour. If you didn't request this, ignore this email.`,
-    ].join('\n'),
-    html: `
-      <p>${esc(greetingEn)}</p>
-      <p>You requested to delete your account. Confirm by clicking the link below:</p>
-      <p><a href="${esc(url)}">Confirm account deletion</a></p>
-      <p>The link expires in 1 hour. If you didn't request this, ignore this email.</p>
-    `,
-  }
-}
-
-export function projectInviteEmail(
-  args: ProjectInviteArgs,
-  locale: Locale = DEFAULT_LOCALE,
-): RenderedEmail {
-  const { acceptUrl, projectName, orgName, role, expiresInDays } = args
-  const roleLabel = PROJECT_ROLE_LABEL[locale][role]
-  if (locale === 'da') {
-    return {
-      subject: `Invitation til projektet ${projectName} (${orgName})`,
-      text: [
-        `Du er inviteret til projektet "${projectName}" i ${orgName} som ${roleLabel}.`,
-        '',
-        'Accepter invitationen:',
-        acceptUrl,
-        '',
-        `Linket udløber om ${expiresInDays} dage. Hvis du ikke forventede dette, kan du ignorere e-mailen.`,
-      ].join('\n'),
-      html: `
-        <p>Du er inviteret til projektet <strong>${esc(projectName)}</strong> i ${esc(orgName)} som <code>${esc(roleLabel)}</code>.</p>
-        <p><a href="${esc(acceptUrl)}">Accepter invitationen</a></p>
-        <p>Linket udløber om ${expiresInDays} dage. Hvis du ikke forventede dette, kan du ignorere e-mailen.</p>
-      `,
-    }
-  }
-  return {
-    subject: `Invitation to ${projectName} (${orgName}) on Grundtone Studio`,
-    text: [
-      `You've been invited to the project "${projectName}" in ${orgName} as ${roleLabel}.`,
-      '',
-      'Accept the invitation:',
-      acceptUrl,
-      '',
-      `Link expires in ${expiresInDays} days. If you didn't expect this, ignore this email.`,
-    ].join('\n'),
-    html: `
-      <p>You've been invited to the project <strong>${esc(projectName)}</strong> in ${esc(orgName)} as <code>${esc(roleLabel)}</code>.</p>
-      <p><a href="${esc(acceptUrl)}">Accept the invitation</a></p>
-      <p>Link expires in ${expiresInDays} days. If you didn't expect this, ignore this email.</p>
-    `,
-  }
+        'If it was not you, do not open the link. Someone may be signed in as you: choose a new password.',
+      )
 }

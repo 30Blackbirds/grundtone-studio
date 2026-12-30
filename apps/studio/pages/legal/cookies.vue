@@ -5,34 +5,34 @@
   // ÉN leverance (notatets §3-spec).
   definePageMeta({ layout: 'auth' })
   const { t } = useI18n()
+
+  const rows = computed(() => [
+    {
+      cookie: t('legalCookies.sessionName'),
+      purpose: t('legalCookies.sessionPurpose'),
+      lifetime: t('legalCookies.sessionLifetime'),
+    },
+    {
+      cookie: 'i18n_locale',
+      purpose: t('legalCookies.localePurpose'),
+      lifetime: t('legalCookies.localeLifetime'),
+    },
+  ])
 </script>
 
 <template>
-  <section class="auth-card p-6">
-    <h1>{{ t('legalCookies.title') }}</h1>
-    <p>{{ t('legalCookies.intro') }}</p>
-    <table class="legal-table">
-      <thead>
-        <tr>
-          <th>{{ t('legalCookies.colCookie') }}</th>
-          <th>{{ t('legalCookies.colPurpose') }}</th>
-          <th>{{ t('legalCookies.colLifetime') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>{{ t('legalCookies.sessionName') }}</td>
-          <td>{{ t('legalCookies.sessionPurpose') }}</td>
-          <td>{{ t('legalCookies.sessionLifetime') }}</td>
-        </tr>
-        <tr>
-          <td><code>i18n_locale</code></td>
-          <td>{{ t('legalCookies.localePurpose') }}</td>
-          <td>{{ t('legalCookies.localeLifetime') }}</td>
-        </tr>
-      </tbody>
-    </table>
+  <TextPage :title="t('legalCookies.title')" :lead="t('legalCookies.intro')">
+    <GTTable
+      :caption="t('legalCookies.title')"
+      :columns="[
+        { key: 'cookie', label: t('legalCookies.colCookie') },
+        { key: 'purpose', label: t('legalCookies.colPurpose') },
+        { key: 'lifetime', label: t('legalCookies.colLifetime') },
+      ]"
+      :rows="rows"
+      responsive
+    />
     <p>{{ t('legalCookies.noConsentNote') }}</p>
     <p class="text-tertiary text-sm">{{ t('legalCookies.altchaNote') }}</p>
-  </section>
+  </TextPage>
 </template>

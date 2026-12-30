@@ -1,3 +1,4 @@
+import { MAX_ASSET_BYTES } from '~~/lib/limits'
 import { looksLikeSvg, sanitizeSvg } from './svg-sanitize'
 import type { Tokens } from './tokens'
 
@@ -6,8 +7,6 @@ import type { Tokens } from './tokens'
 // klient-kontrolleret og beviser intet. SVG saniteres FØR lagring, så der
 // aldrig ligger et usaniteret dokument i storage (defence-in-depth ift.
 // /k-delivery-CSP'en).
-
-export const MAX_ASSET_BYTES = 512 * 1024
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const WOFF2_MAGIC = Buffer.from('wOF2', 'ascii')

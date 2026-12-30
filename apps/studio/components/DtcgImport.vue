@@ -14,7 +14,7 @@
   const props = defineProps<{ projectId: string; canEdit: boolean }>()
   const emit = defineEmits<{ saved: [version: number] }>()
 
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   interface ImportResponse {
     report: ImportReport
@@ -103,12 +103,20 @@
         :label="t('dtcgImport.baseLabel')"
         :help-text="t('dtcgImport.baseHelp')"
         accept="application/json,.json"
+        :drop-text="t('upload.drop')"
+        :browse-text="t('upload.browse')"
+        :remove-file-label="(file) => t('upload.remove', { file })"
+        :locale="locale"
         @change="take('base', $event)"
       />
       <GTFileUpload
         :label="t('dtcgImport.darkLabel')"
         :help-text="t('dtcgImport.darkHelp')"
         accept="application/json,.json"
+        :drop-text="t('upload.drop')"
+        :browse-text="t('upload.browse')"
+        :remove-file-label="(file) => t('upload.remove', { file })"
+        :locale="locale"
         @change="take('dark', $event)"
       />
       <div>

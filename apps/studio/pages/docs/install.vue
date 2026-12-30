@@ -25,22 +25,17 @@
 </script>
 
 <template>
-  <article class="container-prose mx-auto p-6 flex flex-col gap-6">
-    <header>
-      <h1 class="font-heading text-3xl mt-0 mb-2">{{ t('integrationGuide.title') }}</h1>
-      <p class="text-tertiary m-0">{{ t('integrationGuide.intro') }}</p>
-    </header>
+  <TextPage :title="t('integrationGuide.title')" :lead="t('integrationGuide.intro')">
+    <div class="flex flex-col gap-4 mb-6">
+      <GTAlert variant="info" :heading="t('integrationGuide.keyNoticeHeading')">
+        {{ t('integrationGuide.keyNoticeBody') }}
+        <NuxtLink to="/dashboard">{{ t('integrationGuide.keyNoticeLink') }}</NuxtLink>
+      </GTAlert>
 
-    <GTAlert variant="info" :heading="t('integrationGuide.keyNoticeHeading')">
-      {{ t('integrationGuide.keyNoticeBody') }}
-      <NuxtLink to="/dashboard" class="text-primary">{{
-        t('integrationGuide.keyNoticeLink')
-      }}</NuxtLink>
-    </GTAlert>
-
-    <GTAlert variant="info" :heading="t('integrationGuide.ssrHeading')">
-      {{ t('integrationGuide.ssrBody') }}
-    </GTAlert>
+      <GTAlert variant="info" :heading="t('integrationGuide.ssrHeading')">
+        {{ t('integrationGuide.ssrBody') }}
+      </GTAlert>
+    </div>
 
     <GTTabs :tabs="tabs.map((tab) => ({ id: tab.id, label: tab.label }))">
       <GTTabPanel v-for="tab in tabs" :id="tab.id" :key="tab.id">
@@ -48,16 +43,16 @@
       </GTTabPanel>
     </GTTabs>
 
-    <section class="flex flex-col gap-3">
-      <h2 class="font-heading text-2xl mt-6 mb-1">{{ t('integrationGuide.sriHeading') }}</h2>
+    <section>
+      <h2>{{ t('integrationGuide.sriHeading') }}</h2>
       <p>{{ t('integrationGuide.sriBody') }}</p>
       <CodeBlock :code="snippets.sri" language="html" />
     </section>
 
-    <section class="flex flex-col gap-3">
-      <h2 class="font-heading text-2xl mt-6 mb-1">{{ t('integrationGuide.modeHeading') }}</h2>
+    <section>
+      <h2>{{ t('integrationGuide.modeHeading') }}</h2>
       <p>{{ t('integrationGuide.modeBody') }}</p>
       <CodeBlock :code="snippets.mode" language="ts" />
     </section>
-  </article>
+  </TextPage>
 </template>

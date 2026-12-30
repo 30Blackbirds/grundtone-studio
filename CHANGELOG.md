@@ -8,6 +8,12 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Public pages, logo and fonts in the new look.** The guide, the changelog and the legal pages
+  share one layout that is made for reading, and the link at the top leads to Studio for everybody.
+  On a phone their tables become cards. Logo and fonts are chosen with the same fields as the rest
+  of the editor. The licence of a font is confirmed on each visit before a file is taken, and a file
+  that could not be stored is no longer called a wrong file. The emails are shorter, and the
+  invitation to a brand says "brand".
 - **Sign-in, account, invitations and the first steps in the new look.** Every page before sign-in
   shares one layout with a wall of brand colours, also on a phone. An invitation says which account
   you are signed in with, tells you when it is not the invited one, and lets you change account. The
