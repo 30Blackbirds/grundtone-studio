@@ -57,19 +57,34 @@ vi.mock('~~/server/lib/key-usage', () => ({
     recordedUses.push(hash)
   },
 }))
+// The CDN in front: what it would do when it is told to forget.
+let onPurge: (projectId: string, opts?: unknown) => void = () => {}
+vi.mock('~~/server/lib/bunny', () => ({
+  purgeProjectCdn: async (projectId: string, opts?: unknown) => onPurge(projectId, opts),
+}))
+// Lets a test change the world while a read is on its way.
+let duringRead: (() => void) | null = null
 vi.mock('~~/server/lib/storage', () => ({
   paths: (projectId: string) => ({
     currentJson: `p/${projectId}/current.json`,
     currentCss: `p/${projectId}/current.css`,
     currentAsset: (name: string) => `p/${projectId}/current/${name}`,
   }),
-  getObjectAsString: (key: string) => Promise.resolve(storage.get(key) ?? null),
+  getObjectAsString: async (key: string) => {
+    const found = storage.get(key) ?? null
+    const then = duringRead
+    duringRead = null
+    then?.()
+    return found
+  },
   getObjectAsBuffer: (key: string) => {
     const v = storage.get(key)
     return Promise.resolve(v === undefined ? null : Buffer.from(v))
   },
 }))
 
+const { clearBrand, clearKey } = await import('~~/server/lib/served')
+const { hashApiKey } = await import('~~/server/lib/api-keys')
 const handler = (await import('./[...file].get')).default as unknown as (
   event: FakeEvent,
 ) => Promise<unknown>
@@ -94,6 +109,8 @@ beforeEach(() => {
   nextDbRows = []
   nextSuspensionRows = []
   storage.clear()
+  onPurge = () => {}
+  duringRead = null
 })
 
 describe('GET /k/[key]/[file]', () => {
@@ -457,5 +474,74 @@ describe('org-scoped keys never reach the CDN path (KH-964)', () => {
     return expect(
       handler(fakeEvent({ params: { key, file: 'tokens.json' } })),
     ).rejects.toMatchObject({ statusCode: 401 })
+  })
+})
+
+describe('clearing', () => {
+  const css = (key: string) => handler(fakeEvent({ params: { key, file: 'tokens.css' } }))
+  function brand() {
+    const { key, projectId, row } = fresh()
+    nextDbRows = [row]
+    const path = `p/${projectId}/current.css`
+    storage.set(path, 'old')
+    return { key, projectId, path }
+  }
+  const stop = (projectId: string, key: string) =>
+    clearKey(projectId, { keyHash: hashApiKey(key), keyPrefix: key.slice(0, 12) })
+
+  it('control: without clearing, the old file is served', async () => {
+    const { key, path } = brand()
+    await css(key)
+    storage.set(path, 'new')
+    expect(await css(key)).toBe('old')
+  })
+
+  it('has forgotten the old file by the time the CDN is told', async () => {
+    const { key, projectId, path } = brand()
+    await css(key)
+    storage.set(path, 'new')
+    let fetchedByCdn: Promise<unknown> | undefined
+    onPurge = () => (fetchedByCdn = css(key))
+    clearBrand(projectId)
+    expect(await fetchedByCdn).toBe('new')
+  })
+
+  it('does not let a read that was on its way bring the old file back', async () => {
+    const { key, projectId, path } = brand()
+    duringRead = () => {
+      storage.set(path, 'new')
+      clearBrand(projectId)
+    }
+    expect(await css(key)).toBe('new')
+    expect(await css(key)).toBe('new')
+  })
+
+  it('leaves other brands alone', async () => {
+    const other = brand()
+    await css(other.key)
+    storage.set(other.path, 'new')
+    clearBrand(fresh().projectId)
+    expect(await css(other.key)).toBe('old')
+  })
+
+  it('does not make a read for another brand start again', async () => {
+    const { key, path } = brand()
+    duringRead = () => {
+      storage.set(path, 'new')
+      clearBrand(fresh().projectId)
+    }
+    expect(await css(key)).toBe('old')
+  })
+
+  it('refuses a stopped key at the next request, and tells the CDN about that key only', async () => {
+    const { key, projectId } = brand()
+    await css(key)
+    nextDbRows = []
+    expect(await css(key)).toBe('old') // control: the key was remembered
+    const told: unknown[] = []
+    onPurge = (...a) => told.push(a)
+    stop(projectId, key)
+    await expect(css(key)).rejects.toMatchObject({ statusCode: 401 })
+    expect(told).toEqual([[projectId, { keyPrefixes: [key.slice(0, 12)] }]])
   })
 })

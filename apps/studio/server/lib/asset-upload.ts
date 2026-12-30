@@ -92,6 +92,9 @@ export function hashedName(name: string, body: string | Buffer): string {
   return name.replace(/\.[a-z0-9]+$/, (extension) => `-${hash}${extension}`)
 }
 
+/** False for uploads from before names had a hash: their name can be reused. */
+export const hasHash = (name: string): boolean => /-[0-9a-f]{16}\.[a-z0-9]+$/.test(name)
+
 /** Uploads have the hash; themes from before it, and the fixed address, have not. */
 export const LOGO_FILE = /^logo(?:-[0-9a-f]{16})?\.(?:svg|png)$/
 export const FONT_FILE = /^fonts\/[a-z0-9-]+\.woff2$/

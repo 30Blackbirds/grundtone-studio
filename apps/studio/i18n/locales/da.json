@@ -1319,7 +1319,8 @@
     "last_owner": "Et team skal have en ejer. Gør først en anden til ejer.",
     "org_not_empty": "Slet først teamets brands.",
     "org_role_rule": "Din rolle tillader det ikke.",
-    "version_files_missing": "Logoet eller en skrifttype fra den version findes ikke længere. Intet er ændret."
+    "version_files_missing": "Logoet eller en skrifttype fra den version findes ikke længere. Intet er ændret.",
+    "draft_files_missing": "Kladden bruger et logo eller en skrifttype, som brandet ikke har. Upload filen igen, og publicér."
   },
   "upload": {
     "max": "Højst {size}",

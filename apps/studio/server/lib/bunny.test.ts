@@ -25,12 +25,16 @@ vi.mock('drizzle-orm', () => ({
   isNull: () => null,
 }))
 
+const failed = vi.fn()
+vi.mock('./metrics', () => ({ recordCdnPurgeFailed: () => failed() }))
+
 const { purgeProjectCdn } = await import('./bunny')
 
 const fetchMock = vi.fn<typeof globalThis.fetch>()
 beforeEach(() => {
   apiKeyRows = []
   fetchMock.mockReset()
+  failed.mockReset()
   globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch
   process.env.BUNNY_PURGE_API_KEY = 'test-bunny-key'
   process.env.NUXT_PUBLIC_CDN_BASE = 'https://cdn.grundtone.com'
@@ -74,6 +78,7 @@ describe('purgeProjectCdn', () => {
     const count = await purgeProjectCdn('p1')
     expect(count).toBe(2)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(failed).not.toHaveBeenCalled()
     const urls = fetchMock.mock.calls.map(([url]) => url as string)
     expect(urls[0]).toContain(encodeURIComponent('https://cdn.grundtone.com/k/pk_live_aaaaaaaa*'))
     expect(urls[1]).toContain(encodeURIComponent('https://cdn.grundtone.com/k/pk_test_bbbbbbbb*'))
@@ -101,6 +106,7 @@ describe('purgeProjectCdn', () => {
     fetchMock.mockResolvedValue(new Response('Forbidden', { status: 403 }))
     await expect(purgeProjectCdn('p1', { keyPrefixes: ['pk_live_x'] })).resolves.toBe(1)
     expect(errSpy).toHaveBeenCalled()
+    expect(failed).toHaveBeenCalledOnce()
     errSpy.mockRestore()
   })
 
@@ -109,6 +115,7 @@ describe('purgeProjectCdn', () => {
     fetchMock.mockRejectedValue(new Error('network down'))
     await expect(purgeProjectCdn('p1', { keyPrefixes: ['pk_live_x'] })).resolves.toBe(1)
     expect(errSpy).toHaveBeenCalled()
+    expect(failed).toHaveBeenCalledOnce()
     errSpy.mockRestore()
   })
 
@@ -135,6 +142,7 @@ describe('purgeProjectCdn', () => {
     try {
       await expect(purgeProjectCdn('p1')).resolves.toBe(0)
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('purge crashed'))
+      expect(failed).toHaveBeenCalledOnce()
     } finally {
       ;(db as { select: typeof original }).select = original
       warnSpy.mockRestore()

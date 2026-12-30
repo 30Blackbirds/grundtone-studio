@@ -46,6 +46,17 @@ describe('TTLCache', () => {
     expect(c.size).toBe(2)
   })
 
+  it('deleteWhere takes the matching keys and leaves the rest', () => {
+    const c = new TTLCache<string, number>(10, 60_000)
+    c.set('a/1', 1)
+    c.set('a/2', 2)
+    c.set('b/1', 3)
+    c.deleteWhere((key) => key.startsWith('a/'))
+    expect(c.get('a/1')).toBeUndefined()
+    expect(c.get('a/2')).toBeUndefined()
+    expect(c.get('b/1')).toBe(3)
+  })
+
   it('delete and clear behave as expected', () => {
     const c = new TTLCache<string, number>(10, 60_000)
     c.set('a', 1)

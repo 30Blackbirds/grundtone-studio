@@ -8,6 +8,14 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A change and a stopped key take effect sooner.** Publishing, going back and stopping a key now
+  clear the copy in Studio first and the CDN after, so an old file cannot come back. A stopped
+  public key is refused at the next request that reaches Studio, and within a minute through a CDN.
+  A CDN that does not answer never stops a publish; it is counted as
+  `grundtone.studio.cdn.purge_failed` for the operator.
+- **Two people can publish or go back at the same time.** The changes now wait for each other, so
+  one no longer removes the logo and fonts of the other. A draft that names a file the brand does
+  not have is refused before anything changes, and the draft is kept.
 - **Going back to an older version brings back all of it.** Until now only colours, corners and
   spacing changed; the logo and the fonts stayed those of the newest version. If a file of the old
   version is gone, nothing changes and the page says so. Each logo and font now has a mark of its

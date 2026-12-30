@@ -53,6 +53,11 @@ const dbMock = {
   }),
 }
 vi.mock('~~/server/db', () => ({ db: dbMock }))
+// The lock itself needs a real database: brand-lock.pg.test.ts.
+vi.mock('~~/server/lib/brand-lock', async () => {
+  const { db } = await import('~~/server/db')
+  return { withBrandLock: (_id: string, work: (tx: unknown) => unknown) => work(db) }
+})
 vi.mock('~~/server/db/schema', () => ({
   configVersion: { _: { name: 'config_version' } },
   activeVersion: { _: { name: 'active_version' } },
