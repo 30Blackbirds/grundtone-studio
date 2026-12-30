@@ -14,6 +14,9 @@ export default defineConfig({
     env: {
       AUTHORIZER: 'pdp',
     },
+    // Some cells start a server or fill a real Postgres. They take about 5 seconds on
+    // a free machine, which is the standard limit, so a busy one failed them.
+    testTimeout: 15_000,
     setupFiles: ['./tests/setup-vue.ts'],
     server: {
       deps: {
