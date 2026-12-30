@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { eq, getTableColumns } from 'drizzle-orm'
 import { db } from '~~/server/db'
-import { project } from '~~/server/db/schema'
+import { client, project } from '~~/server/db/schema'
+import { batchCheckProjects } from '~~/server/lib/authorizer'
 import { lookupOrgBySlug } from '~~/server/lib/org-lookup'
 
 defineRouteMeta({
@@ -27,5 +28,22 @@ export default defineEventHandler(async (event) => {
   const org = await lookupOrgBySlug(event, organizationSlug)
   if (!org) throw createError({ statusCode: 404, statusMessage: 'Organization not found' })
 
-  return db.select().from(project).where(eq(project.organizationId, org.id))
+  const projects = await db
+    .select({ ...getTableColumns(project), client: { id: client.id, name: client.name } })
+    .from(project)
+    .leftJoin(client, eq(project.clientId, client.id))
+    .where(eq(project.organizationId, org.id))
+
+  // The rule of GET /api/brands: billing gets the name of a client only with a brand
+  // they may see.
+  const role = org.members?.find((m) => m.userId === actor.sub)?.role
+  if (role && role !== 'billing') return projects
+  const view = await batchCheckProjects(
+    event,
+    projects.filter((p) => p.client).map((p) => p.id),
+    'can_view',
+  )
+  return projects.map((p) =>
+    view[p.id] === 'allowed' ? p : { ...p, clientId: null, client: null },
+  )
 })

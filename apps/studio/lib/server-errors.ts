@@ -12,6 +12,9 @@ const KNOWN = [
   'no_draft',
   'wrong_name',
   'copy_failed',
+  'client_name_taken',
+  'client_gone',
+  'client_not_empty',
 ] as const
 
 /** The text for a failed call: a thrown `$fetch` error, or the `error` of lib/org-writes.ts. */

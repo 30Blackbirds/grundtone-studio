@@ -4,17 +4,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Suspense, defineComponent, h, ref } from 'vue'
 import BrandLimit from '~~/components/BrandLimit.vue'
+import ClientPicker from '~~/components/ClientPicker.vue'
 import NewBrand from '../pages/orgs/[slug]/new-brand.vue'
 import { uiStubs } from './helpers/ui-stubs'
 
 // What is sent, and where each answer leaves the person. The colours have their
 // own test (components/BrandColors.test.ts); here they are a stand-in.
 
-const { GTInput } = uiStubs
+const { GTInput, GTSelect } = uiStubs
 const post = vi.fn()
 const navigateTo = vi.fn()
 const success = vi.fn()
 let brands: object | null
+let query: { client?: string }
+const clients = [{ id: 'c1', name: 'Perron Nord' }]
 
 const BrandColors = defineComponent({
   name: 'BrandColors',
@@ -24,12 +27,13 @@ const BrandColors = defineComponent({
 })
 
 beforeEach(() => {
-  brands = { canCreate: true, brands: [], activity: [] }
+  brands = { canCreate: true, clients, brands: [], activity: [] }
+  query = {}
   for (const f of [post, navigateTo, success]) f.mockReset()
   post.mockResolvedValue({ slug: 'sort-sol-shop' })
   vi.stubGlobal('definePageMeta', vi.fn())
   vi.stubGlobal('useHead', vi.fn())
-  vi.stubGlobal('useRoute', () => ({ params: { slug: 'acme' } }))
+  vi.stubGlobal('useRoute', () => ({ params: { slug: 'acme' }, query }))
   vi.stubGlobal('useToast', () => ({ success }))
   vi.stubGlobal('useAppConfig', () => ({ studio: {} }))
   vi.stubGlobal('navigateTo', navigateTo)
@@ -37,11 +41,15 @@ beforeEach(() => {
   vi.stubGlobal('useI18n', () => ({
     t: (k: string, p?: { count?: number }) => (p ? `${k}(${p.count})` : k),
   }))
-  vi.stubGlobal('useAsyncData', async () => ({
-    data: ref(brands),
-    error: ref(brands ? null : new Error('down')),
-    refresh: vi.fn(),
-  }))
+  vi.stubGlobal('useAsyncData', async () => {
+    const data = ref(brands)
+    const error = ref(brands ? null : new Error('down'))
+    const refresh = () => {
+      data.value = brands
+      error.value = null
+    }
+    return { data, error, refresh }
+  })
 })
 
 async function open() {
@@ -49,7 +57,7 @@ async function open() {
     defineComponent({ setup: () => () => h(Suspense, null, { default: () => h(NewBrand) }) }),
     {
       global: {
-        components: { ...uiStubs, BrandColors, BrandLimit },
+        components: { ...uiStubs, BrandColors, BrandLimit, ClientPicker },
         stubs: { ToneBars: true, ThemeSample: true, PageBackLink: true },
       },
     },
@@ -125,9 +133,57 @@ describe('a new brand', () => {
   })
 })
 
+describe('the client of a new brand', () => {
+  const sent = () => post.mock.calls[0]![1].body.client
+  const choose = async (page: Page, value: string) => {
+    page.findComponent(GTSelect).vm.$emit('update:modelValue', value)
+    await flushPromises()
+  }
+
+  it('is one the team has', async () => {
+    const page = await open()
+    await choose(page, 'c1')
+    await create(page)
+    expect(sent()).toEqual({ id: 'c1' })
+  })
+
+  it('is the one the list was showing', async () => {
+    query.client = 'c1'
+    const page = await open()
+    await create(page)
+    expect(sent()).toEqual({ id: 'c1' })
+  })
+
+  it('is that one also when the clients came on the second try', async () => {
+    query.client = 'c1'
+    const team = brands
+    brands = null
+    const page = await open()
+    brands = team
+    await page.find('[data-gt=GTAlert] button').trigger('click')
+    await flushPromises()
+    await create(page)
+    expect(sent()).toEqual({ id: 'c1' })
+  })
+
+  it('is new, and then needs a name', async () => {
+    const page = await open()
+    await choose(page, 'new')
+    const field = () => page.findAllComponents(GTInput)[1]!
+    await create(page)
+    expect(post).not.toHaveBeenCalled()
+    expect(field().props('errorText')).toBe('clients.nameMissing')
+    field().vm.$emit('update:modelValue', ' Havnekompagniet ')
+    await flushPromises()
+    expect(field().props('errorText')).toBe('')
+    await create(page)
+    expect(sent()).toEqual({ name: 'Havnekompagniet' })
+  })
+})
+
 describe('someone who may not create brands', () => {
   it('is told so, and gets no form', async () => {
-    brands = { canCreate: false, brands: [], activity: [] }
+    brands = { canCreate: false, clients: [], brands: [], activity: [] }
     const page = await open()
     expect(page.text()).toContain('newBrand.notAllowed')
     expect(page.find('form').exists()).toBe(false)

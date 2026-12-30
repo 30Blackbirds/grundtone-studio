@@ -23,6 +23,14 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Brands can be grouped by client.** Choose or make a client on "New brand", or "Change client" in
+  the menu of a brand. The brands page then shows each client with its brands, and with two or more
+  clients a filter that is kept in the address. Moving a brand changes no key, address or version. A
+  team without clients sees the list as before. Editors in the team make and move, managers rename,
+  and an owner deletes a client that has no brands. `client` on `POST /api/projects`,
+  `PUT /api/projects/{id}/client`, and `PATCH` and `DELETE /api/orgs/{orgId}/clients/{clientId}`.
+  `GET /api/brands` and `GET /api/projects` say which client a brand has. Adds the table `client`
+  and the column `project.client_id`; brands from before have no client.
 - **A brand can have a favicon, an app icon and a logo for dark pages** beside its logo, each shown
   where people will meet it and in the preview before it is saved. An icon is square; a PNG has at
   least 48 pixels on each side for a favicon and 512 for an app icon, and a picture that is refused

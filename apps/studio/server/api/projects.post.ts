@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { BRAND_NAME_MAX } from '~~/lib/limits'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { requireAuthedRequest, requireOrg } from '~~/server/lib/org-request'
+import { clientChoice, recordClientCreated } from '~~/server/lib/clients'
 import { createBrand } from '~~/server/lib/create-brand'
 import { assertRoomForBrand, openToTeam } from '~~/server/lib/new-brand'
 import { recordDraftSaved } from '~~/server/lib/save-draft'
@@ -21,6 +22,7 @@ const bodySchema = z.object({
     .optional(),
   // With brand colours the brand starts with a whole theme, saved as a draft.
   seeds: seedsSchema.optional(),
+  client: clientChoice.optional(),
   organizationSlug: z.string().min(1),
 })
 
@@ -29,7 +31,7 @@ defineRouteMeta({
     summary:
       'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin (rollback ved PDP-fejl).',
     description:
-      'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin. Ruller DB-indsættelsen tilbage ved PDP-fejl. Med `seeds` (1-3 brandfarver) gemmes et helt tema som første kladde i samme skridt. Uden `slug` laves adressen af navnet, med et tal hvis den er taget. Et navn teamet allerede bruger giver 409 `name_taken`, en optaget adresse 409 `slug_taken`.',
+      'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin. Ruller DB-indsættelsen tilbage ved PDP-fejl. Med `seeds` (1-3 brandfarver) gemmes et helt tema som første kladde i samme skridt. Med `client` (`id` eller `name`) hører brandet til en kunde; et navn, teamet ikke har, laver kunden. Uden `slug` laves adressen af navnet, med et tal hvis den er taget. Et navn teamet allerede bruger giver 409 `name_taken`, en optaget adresse 409 `slug_taken`.',
     tags: ['Projects'],
   },
 })
@@ -47,14 +49,21 @@ export default defineEventHandler(async (event) => {
 
   await assertRoomForBrand(org.id)
 
-  const { project: inserted, draft } = await createBrand({
+  const {
+    project: inserted,
+    client,
+    draft,
+  } = await createBrand({
     organizationId: org.id,
     name: data.name,
     slug: data.slug,
+    client: data.client,
     theme: data.seeds && finishTheme({ seeds: data.seeds, overrides: { light: {}, dark: {} } }),
     userId: actor.sub,
   })
 
+  // First: the client stays, also when the brand is taken away again below.
+  await recordClientCreated(event, org.id, client)
   await openToTeam(event, inserted, actor.sub)
 
   await recordAuditEvent(event, {
@@ -63,7 +72,11 @@ export default defineEventHandler(async (event) => {
     targetType: 'project',
     targetId: inserted.id,
     targetLabel: inserted.name,
-    after: { slug: inserted.slug, name: inserted.name },
+    after: {
+      slug: inserted.slug,
+      name: inserted.name,
+      ...(client && { client: client.name }),
+    },
   })
   if (draft) {
     await recordDraftSaved(

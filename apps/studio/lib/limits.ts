@@ -15,6 +15,9 @@ export const MAX_ASSET_BYTES = 512 * 1024
 /** Longest name of a brand. */
 export const BRAND_NAME_MAX = 120
 
+/** Longest name of a client. */
+export const CLIENT_NAME_MAX = 120
+
 /** The note on a published version. */
 export const NOTE_MAX = 500
 

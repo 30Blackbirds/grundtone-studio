@@ -395,8 +395,10 @@ describe.skipIf(!DATABASE_URL)('local organisations (real Postgres)', () => {
           createdBy: o.owner.id,
         })
         .returning({ id: schema.apiKey.id })
+      await db.insert(schema.client).values({ organizationId: o.org.id, name: 'Perron Nord' })
       await deleteOrganization(db, o.owner, o.org.id)
       expect(await getOrganization(db, o.owner.id, { id: o.org.id })).toBeNull()
+      expect(await db.$count(schema.client, eq(schema.client.organizationId, o.org.id))).toBe(0)
       // Its keys end with it: nobody is left who could revoke them.
       const [after] = await db.select().from(schema.apiKey).where(eq(schema.apiKey.id, key!.id))
       expect(after!.revokedAt).not.toBeNull()

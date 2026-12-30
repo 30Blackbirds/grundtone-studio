@@ -10,7 +10,7 @@ import { loadTokenSource } from '~~/server/lib/token-source'
 import type { Tokens } from '~~/server/lib/tokens'
 
 export interface BrandCopy {
-  from: { id: string; organizationId: string }
+  from: { id: string; organizationId: string; clientId?: string | null }
   name: string
   user: { id: string; email: string | null }
   /** The confirmation for the brand's own font files. */
@@ -51,6 +51,7 @@ export async function copyBrand(event: H3Event, { from, name, user, fontLicence 
   const { project: copy } = await createBrand({
     organizationId: from.organizationId,
     name,
+    client: from.clientId ? { id: from.clientId } : null,
     theme: theme && { tokens: theme.tokens, source: theme.source },
     userId: user.id,
   })

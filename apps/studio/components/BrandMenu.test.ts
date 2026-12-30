@@ -6,9 +6,11 @@ import { defineComponent } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import BrandMenu from './BrandMenu.vue'
 import BrandLimit from './BrandLimit.vue'
+import ClientPicker from './ClientPicker.vue'
 import CopyBrand from './CopyBrand.vue'
 import DeleteBrand from './DeleteBrand.vue'
 import FontLicence from './FontLicence.vue'
+import MoveBrand from './MoveBrand.vue'
 import RenameBrand from './RenameBrand.vue'
 
 const GTOverflowMenu = defineComponent({
@@ -17,7 +19,7 @@ const GTOverflowMenu = defineComponent({
   emits: ['select'],
   template: `<div><button v-for="i in items" :data-item="i.value" @click="$emit('select', i)">{{ i.label }}</button></div>`,
 })
-const { GTInput } = uiStubs
+const { GTInput, GTSelect } = uiStubs
 const send = vi.fn()
 const success = vi.fn()
 
@@ -25,20 +27,26 @@ beforeEach(() => {
   send.mockReset().mockResolvedValue({})
   success.mockReset()
   vi.stubGlobal('useI18n', () => ({
-    t: (k: string, p?: { name: string }) => (p ? `${k}(${p.name})` : k),
+    t: (k: string, p?: { name: string; client?: string }) =>
+      p ? `${k}(${p.name}${p.client ? `, ${p.client}` : ''})` : k,
   }))
   vi.stubGlobal('useToast', () => ({ success }))
   vi.stubGlobal('$fetch', send)
   vi.stubGlobal('useAppConfig', () => ({ studio: {} }))
 })
 
-const open = (more: { canDelete?: boolean; canCopy?: boolean; unsaved?: boolean } = {}) =>
+const north = { id: 'c1', name: 'Perron Nord' }
+const harbour = { id: 'c2', name: 'Havnekompagniet' }
+const open = (
+  more: { canDelete?: boolean; canCopy?: boolean; canMove?: boolean; unsaved?: boolean } = {},
+) =>
   mount(BrandMenu, {
     props: {
-      brand: { id: 'p1', name: 'Volbeat' },
+      brand: { id: 'p1', name: 'Volbeat', client: north },
       team: 'blackhearts',
       unsaved: false,
       canCopy: true,
+      canMove: true,
       canDelete: true,
       ...more,
     },
@@ -47,6 +55,8 @@ const open = (more: { canDelete?: boolean; canCopy?: boolean; unsaved?: boolean 
         ...uiStubs,
         GTOverflowMenu,
         RenameBrand,
+        MoveBrand,
+        ClientPicker,
         CopyBrand,
         DeleteBrand,
         FontLicence,
@@ -104,6 +114,83 @@ describe('rename in the menu of a brand', () => {
     expect(menu.find('[role=dialog]').text()).toContain(text)
     expect(field(menu).props('modelValue')).toBe('Sort Sol')
     expect(menu.emitted('renamed')).toBeUndefined()
+  })
+})
+
+describe('change client in the menu of a brand', () => {
+  const select = (menu: Menu) => menu.findComponent(GTSelect)
+  async function ask() {
+    send.mockResolvedValueOnce({ clients: [harbour, north] })
+    const menu = open()
+    await menu.find('[data-item=client]').trigger('click')
+    await flushPromises()
+    return menu
+  }
+  async function choose(menu: Menu, value: string) {
+    select(menu).vm.$emit('update:modelValue', value)
+    await save(menu)
+  }
+  const put = () => send.mock.calls.filter(([, options]) => options?.method === 'PUT')
+
+  it('is only there for people in the team', () => {
+    expect(open({ canMove: false }).find('[data-item=client]').exists()).toBe(false)
+  })
+
+  it('starts with the client now, moves the brand, and says where it is', async () => {
+    const menu = await ask()
+    expect(send).toHaveBeenCalledWith('/api/brands', {
+      query: { organizationSlug: 'blackhearts' },
+    })
+    expect(select(menu).props('modelValue')).toBe('c1')
+    expect(menu.find('[role=dialog]').text()).toContain('brandMenu.client.body')
+    send.mockResolvedValueOnce({ client: harbour })
+    await choose(menu, 'c2')
+    expect(put()).toEqual([
+      ['/api/projects/p1/client', { method: 'PUT', body: { client: { id: 'c2' } } }],
+    ])
+    expect(success).toHaveBeenCalledWith('brandMenu.client.done(Volbeat, Havnekompagniet)')
+    expect(menu.emitted('moved')).toHaveLength(1)
+    expect(menu.find('[role=dialog]').exists()).toBe(false)
+  })
+
+  it('can take the brand away from its client', async () => {
+    const menu = await ask()
+    send.mockResolvedValueOnce({ client: null })
+    await choose(menu, 'none')
+    expect(put()[0]![1].body).toEqual({ client: null })
+    expect(success).toHaveBeenCalledWith('brandMenu.client.doneNone(Volbeat)')
+  })
+
+  it('makes a new client, which needs a name', async () => {
+    const menu = await ask()
+    await choose(menu, 'new')
+    expect(field(menu).props('errorText')).toBe('clients.nameMissing')
+    expect(put()).toEqual([])
+    send.mockResolvedValueOnce({ client: { name: 'Lygten' } })
+    await save(menu, 'Lygten')
+    expect(put()[0]![1].body).toEqual({ client: { name: 'Lygten' } })
+  })
+
+  it('stays open and says why it was not moved', async () => {
+    const menu = await ask()
+    send.mockRejectedValueOnce({ data: { data: { code: 'client_gone' } } })
+    await choose(menu, 'c2')
+    expect(menu.find('[role=dialog]').text()).toContain('errors.client_gone')
+    expect(menu.emitted('moved')).toBeUndefined()
+  })
+
+  it('says that the clients did not come, and can try again', async () => {
+    send.mockRejectedValueOnce(new Error('down'))
+    const menu = open()
+    await menu.find('[data-item=client]').trigger('click')
+    await flushPromises()
+    expect(menu.find('[role=dialog]').text()).toContain('clients.loadFailed')
+    expect(select(menu).exists()).toBe(false)
+    expect(menu.find('button[type=submit]').attributes('disabled')).toBeDefined()
+    send.mockResolvedValueOnce({ clients: [north] })
+    await menu.find('[data-gt=GTAlert] button').trigger('click')
+    await flushPromises()
+    expect(select(menu).props('modelValue')).toBe('c1')
   })
 })
 

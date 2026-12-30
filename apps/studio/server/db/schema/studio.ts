@@ -24,6 +24,19 @@ import type { ThemeSource } from '../../../utils/theme-source'
 // is written and are intentionally nullable for legacy rows written before this
 // refactor.
 
+// Whom a team makes brands for. Only a way to sort them: a client has no keys, files
+// or address, so moving a brand changes nothing for the apps that use it.
+export const client = pgTable(
+  'client',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organizationId: text().notNull(),
+    name: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('client_org_name_idx').on(t.organizationId, sql`lower(${t.name})`)],
+)
+
 export const project = pgTable(
   'project',
   {
@@ -31,6 +44,8 @@ export const project = pgTable(
     organizationId: text().notNull(),
     slug: text().notNull(),
     name: text().notNull(),
+    // Empty for a brand of the team's own, and for all brands from before clients.
+    clientId: uuid().references(() => client.id, { onDelete: 'restrict' }),
     // The caller's OWN id for this project, supplied when it is created through
     // a provisioning key (KH-964 AC-B). It is what makes creation idempotent:
     // a beachhead builder that retries after a timeout must get the same
@@ -42,6 +57,7 @@ export const project = pgTable(
   },
   (t) => [
     uniqueIndex('project_org_slug_idx').on(t.organizationId, t.slug),
+    index('project_client_idx').on(t.clientId),
     // 🔴 THE IDEMPOTENCY IS THE DATABASE'S, NOT THE HANDLER'S (AC-B3). Two
     // concurrent calls with the same externalRef must leave exactly one
     // project. A read-then-write in the handler cannot promise that — both

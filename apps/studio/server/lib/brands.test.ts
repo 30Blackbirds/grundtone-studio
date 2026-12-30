@@ -12,7 +12,10 @@ const live = (tokensJson: Record<string, unknown>) => ({
 const assemble = (over: Partial<Input> = {}) =>
   assembleBrands({
     canCreate: false,
-    projects: [{ id: 'p1', slug: 'shop', name: 'Sort Sol Shop' }],
+    canRenameClients: false,
+    canDeleteClients: false,
+    clients: [],
+    projects: [{ id: 'p1', slug: 'shop', name: 'Sort Sol Shop', clientId: null }],
     live: [],
     drafts: [],
     editable: new Set(),
@@ -66,12 +69,19 @@ describe('the state of a brand', () => {
   })
 })
 
-it('sorts brands by name', () => {
+it('sorts brands and clients by name', () => {
   const projects = ['Tv-2', 'Ærø', 'Gasolin', 'Ally'].map((name) => ({
     id: name,
     slug: name,
     name,
+    clientId: null,
   }))
+  expect(assemble({ projects, clients: projects }).clients.map((c) => c.name)).toEqual([
+    'Ally',
+    'Gasolin',
+    'Tv-2',
+    'Ærø',
+  ])
   expect(assemble({ projects }).brands.map((b) => b.name)).toEqual([
     'Ally',
     'Gasolin',

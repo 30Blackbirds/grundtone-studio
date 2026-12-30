@@ -429,6 +429,25 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       expect(await roleOf(otherOrg, 'u-1')).toBe('owner')
     })
 
+    it('delete takes the clients of that org with it, but not one with a brand left', async () => {
+      const make = async (organizationId: string, name: string) =>
+        (await db.insert(schema.client).values({ organizationId, name }).returning())[0]!
+      const used = await make(org, 'Used')
+      await make(org, 'Empty')
+      await make(otherOrg, 'Theirs')
+      const brand = { organizationId: org, slug: 'left', name: 'Left', clientId: used.id }
+      await db.insert(schema.project).values(brand)
+      auth.mockResolvedValue({})
+      await lib.deleteOrganization(deps(), event, org)
+      const left = await db
+        .select({ name: schema.client.name })
+        .from(schema.client)
+        .where(inArray(schema.client.organizationId, [org, otherOrg]))
+      expect(left.map((c) => c.name).toSorted()).toEqual(['Theirs', 'Used'])
+      await db.delete(schema.project).where(eq(schema.project.organizationId, org))
+      await db.delete(schema.client).where(inArray(schema.client.organizationId, [org, otherOrg]))
+    })
+
     it('delete refused by auth: every row stays', async () => {
       await put(org, 'u-1', 'owner')
       auth.mockRejectedValue(refused())

@@ -2,7 +2,7 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Suspense, defineComponent, h, ref } from 'vue'
+import { Suspense, defineComponent, h, reactive, ref } from 'vue'
 import type { BrandSummary, BrandsPayload } from '~~/server/lib/brands'
 import Brands from '../pages/orgs/[slug]/index.vue'
 
@@ -11,10 +11,13 @@ import Brands from '../pages/orgs/[slug]/index.vue'
 
 let answer: BrandsPayload | Error
 const navigateTo = vi.fn()
+const replace = vi.fn()
+const query: { client?: string } = reactive({})
 const brand = (over: Partial<BrandSummary>): BrandSummary => ({
   id: over.slug ?? 'b',
   slug: 'shop',
   name: 'Sort Sol Shop',
+  clientId: null,
   color: '#3b5bdb',
   live: { version: 3, publishedAt: null },
   hasDraft: false,
@@ -24,6 +27,9 @@ const brand = (over: Partial<BrandSummary>): BrandSummary => ({
 })
 const team = (over: Partial<BrandsPayload> = {}): BrandsPayload => ({
   canCreate: true,
+  canRenameClients: true,
+  canDeleteClients: true,
+  clients: [],
   brands: [],
   activity: [],
   ...over,
@@ -31,8 +37,11 @@ const team = (over: Partial<BrandsPayload> = {}): BrandsPayload => ({
 
 beforeEach(() => {
   vi.stubGlobal('definePageMeta', vi.fn())
-  vi.stubGlobal('useRoute', () => ({ params: { slug: 'acme' }, query: {} }))
-  vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }))
+  query.client = undefined
+  replace.mockReset()
+  vi.stubGlobal('useRoute', () => ({ params: { slug: 'acme' }, query }))
+  vi.stubGlobal('useRouter', () => ({ replace }))
+  vi.stubGlobal('useOrgContext', () => ({ activeOrg: ref({ id: 'org-1' }) }))
   vi.stubGlobal('useToast', () => ({ success: vi.fn() }))
   vi.stubGlobal('useRequestHeaders', () => ({}))
   vi.stubGlobal('useI18n', () => ({
@@ -62,6 +71,19 @@ beforeEach(() => {
   )
 })
 
+const GTSelect = defineComponent({
+  name: 'GTSelect',
+  props: ['modelValue', 'options'],
+  emits: ['update:modelValue'],
+  template: '<i />',
+})
+const ClientMenu = defineComponent({
+  name: 'ClientMenu',
+  props: ['client', 'orgId', 'canDelete'],
+  emits: ['changed'],
+  template: '<i />',
+})
+
 async function open(payload: BrandsPayload | Error) {
   answer = payload
   const page = mount(
@@ -79,6 +101,8 @@ async function open(payload: BrandsPayload | Error) {
           GTButton: { template: '<button><slot /></button>' },
           GTAlert: { props: ['heading'], template: '<p role="alert">{{ heading }}<slot /></p>' },
           ToneBars: true,
+          GTSelect,
+          ClientMenu,
         },
       },
     },
@@ -167,5 +191,102 @@ describe('the list', () => {
     expect(lines[0]!.find('a').attributes('href')).toBe('/orgs/acme/projects/shop/theme')
     expect(lines[1]!.find('a').exists()).toBe(false)
     expect(lines[1]!.text()).toContain('a@example.com')
+  })
+})
+
+describe('clients', () => {
+  const north = { id: 'c1', name: 'Perron Nord' }
+  const harbour = { id: 'c2', name: 'Havnekompagniet' }
+  const brands = [
+    brand({ slug: 'a', name: 'Volbeat', clientId: 'c1' }),
+    brand({ slug: 'b', name: 'Gasolin', clientId: 'c2' }),
+    brand({ slug: 'c', name: 'Ally' }),
+  ]
+  const shown = (page: Awaited<ReturnType<typeof open>>) =>
+    page
+      .findAll('.client-group')
+      .map((g) => [g.find('h2').text(), ...g.findAll('h3').map((x) => x.text())])
+
+  it('are not mentioned to a team that has none', async () => {
+    const page = await open(team({ brands: [brand({})] }))
+    expect(page.find('.client-group__head').exists()).toBe(false)
+    expect(page.findComponent(GTSelect).exists()).toBe(false)
+    expect(page.find('.brand-card h2').text()).toBe('Sort Sol Shop')
+    expect((await open(team({ brands: [] }))).find('.client-group').exists()).toBe(false)
+  })
+
+  it('have their brands under them, and brands without one come last', async () => {
+    const page = await open(team({ clients: [harbour, north], brands }))
+    expect(shown(page)).toEqual([
+      ['Havnekompagniet', 'Gasolin'],
+      ['Perron Nord', 'Volbeat'],
+      ['clients.none', 'Ally'],
+    ])
+    expect(page.findAllComponents(ClientMenu)).toHaveLength(2)
+  })
+
+  it('can be chosen one at a time, which is kept in the address', async () => {
+    const page = await open(team({ clients: [harbour, north], brands }))
+    const filter = page.findComponent(GTSelect)
+    expect(filter.props('options').map((o: { value: string }) => o.value)).toEqual([
+      'all',
+      'c2',
+      'c1',
+      'none',
+    ])
+    filter.vm.$emit('update:modelValue', 'c1')
+    expect(replace).toHaveBeenLastCalledWith({ query: { client: 'c1' } })
+    query.client = 'c1'
+    await flushPromises()
+    expect(shown(page)).toEqual([['Perron Nord', 'Volbeat']])
+    await page.find('header button').trigger('click')
+    expect(navigateTo).toHaveBeenLastCalledWith('/orgs/acme/new-brand?client=c1')
+    filter.vm.$emit('update:modelValue', 'all')
+    expect(replace).toHaveBeenLastCalledWith({ query: { client: undefined } })
+    query.client = 'none'
+    await flushPromises()
+    expect(shown(page)).toEqual([['clients.none', 'Ally']])
+    await page.find('header button').trigger('click')
+    expect(navigateTo).toHaveBeenLastCalledWith('/orgs/acme/new-brand')
+  })
+
+  it('shows all when the address names one that is gone', async () => {
+    query.client = 'deleted'
+    expect(shown(await open(team({ clients: [harbour, north], brands })))).toHaveLength(3)
+  })
+
+  it('have no filter when there is only one', async () => {
+    const page = await open(team({ clients: [north], brands: [brands[0]!, brands[2]!] }))
+    expect(shown(page)).toHaveLength(2)
+    expect(page.findComponent(GTSelect).exists()).toBe(false)
+  })
+
+  it('without brands are shown only to people who can do something about it', async () => {
+    const some = { clients: [harbour, north], brands: [brands[0]!] }
+    const owner = await open(team(some))
+    expect(owner.text()).toContain('clients.empty')
+    expect(owner.findAllComponents(ClientMenu).map((m) => m.props('canDelete'))).toEqual([
+      true,
+      false,
+    ])
+    const editor = await open(team({ ...some, canRenameClients: false, canDeleteClients: false }))
+    expect(shown(editor)).toEqual([['Perron Nord', 'Volbeat']])
+    expect(editor.findComponent(ClientMenu).exists()).toBe(false)
+  })
+
+  it('are read again after a change', async () => {
+    const page = await open(team({ clients: [north], brands: [brands[0]!] }))
+    answer = team({ clients: [{ ...north, name: 'Perron Syd' }], brands: [brands[0]!] })
+    page.findComponent(ClientMenu).vm.$emit('changed')
+    await flushPromises()
+    expect(shown(page)[0]![0]).toBe('Perron Syd')
+  })
+
+  it('can still be renamed and deleted when the last brand is gone', async () => {
+    const page = await open(team({ clients: [north], brands: [] }))
+    expect(page.find('.brand-first').exists()).toBe(true)
+    expect(page.findComponent(ClientMenu).props('canDelete')).toBe(true)
+    const editor = await open(team({ clients: [north], brands: [], canRenameClients: false }))
+    expect(editor.find('.client-group').exists()).toBe(false)
   })
 })

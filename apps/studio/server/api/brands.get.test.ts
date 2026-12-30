@@ -22,6 +22,7 @@ vi.mock('drizzle-orm', () => ({
 
 const tables = {
   project: { _name: 'project', id: 'project.id', organizationId: 'project.organization_id' },
+  client: { _name: 'client', organizationId: 'client.organization_id' },
   activeVersion: {
     _name: 'active_version',
     projectId: 'av.project_id',
@@ -38,8 +39,13 @@ const tables = {
 vi.mock('~~/server/db/schema', () => tables)
 
 const projectRows = [
-  { id: 'p1', slug: 'shop', name: 'Shop' },
-  { id: 'p2', slug: 'secret', name: 'Secret' },
+  { id: 'p1', slug: 'shop', name: 'Shop', clientId: 'c1' },
+  { id: 'p2', slug: 'secret', name: 'Secret', clientId: 'c2' },
+]
+const clientRows = [
+  { id: 'c1', name: 'Perron Nord' },
+  { id: 'c2', name: 'Havnekompagniet' },
+  { id: 'c3', name: 'Empty' },
 ]
 
 const queries: Array<{ table: string; where: unknown; limit?: number }> = []
@@ -51,7 +57,8 @@ vi.mock('~~/server/db', () => {
         where: null,
       }
       queries.push(q)
-      const rows: unknown[] = table._name === 'project' ? projectRows : []
+      const rows: unknown[] =
+        table._name === 'project' ? projectRows : table._name === 'client' ? clientRows : []
       const builder = {
         innerJoin: () => builder,
         where: (pred: unknown) => {
@@ -186,5 +193,35 @@ describe('GET /api/brands: which brands', () => {
       orgRole.value = role
       expect((await handler(event())).canCreate, role).toBe(may)
     }
+  })
+})
+
+describe('GET /api/brands: clients', () => {
+  const answer = async (role: string) => {
+    orgRole.value = role
+    const { clients, canRenameClients, canDeleteClients } = await handler(event())
+    return [clients.map((c) => c.name), canRenameClients, canDeleteClients]
+  }
+
+  it('gives everybody who makes brands all clients of the team, and says what they may do', async () => {
+    const all = ['Empty', 'Havnekompagniet', 'Perron Nord']
+    expect(await answer('owner')).toEqual([all, true, true])
+    expect(await answer('manager')).toEqual([all, true, false])
+    expect(await answer('member')).toEqual([all, false, false])
+    const read = queries.find((q) => q.table === 'client')
+    expect(read!.where).toMatchObject({ col: tables.client.organizationId, val: 'org-1' })
+  })
+
+  it('gives nobody else the name of a client whose brands they cannot see', async () => {
+    verdicts.can_view = { p1: 'allowed' }
+    expect(await answer('billing')).toEqual([['Perron Nord'], false, false])
+  })
+
+  it('says which client a brand is under', async () => {
+    const { brands } = await handler(event())
+    expect(brands.map((b) => [b.name, b.clientId])).toEqual([
+      ['Secret', 'c2'],
+      ['Shop', 'c1'],
+    ])
   })
 })
