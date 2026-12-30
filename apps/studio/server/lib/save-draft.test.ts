@@ -63,6 +63,15 @@ vi.mock('~~/server/db/schema', () => ({
   },
 }))
 
+const active = vi.fn()
+vi.mock('~~/server/lib/token-source', () => ({
+  loadTokenSource: () => active(),
+  asTheme: (row: Record<string, unknown>) => ({
+    tokens: row.tokensJson,
+    source: row.themeSource ?? null,
+  }),
+}))
+
 const auditEvents: Array<Record<string, unknown>> = []
 vi.mock('~~/server/lib/audit', () => ({
   recordAuditEvent: (_e: unknown, payload: Record<string, unknown>) => {
@@ -85,6 +94,8 @@ beforeEach(() => {
   maxVersion = null
   ops.length = 0
   auditEvents.length = 0
+  active.mockReset()
+  active.mockResolvedValue(null)
 })
 
 describe('saving a draft writes the audit event', () => {
@@ -175,5 +186,37 @@ describe('the source is recorded only when the caller names one', () => {
     // would read the second as "source was recorded as nothing".
     await save({ colors: { primary: '#000000' } })
     expect(Object.keys(auditEvents[0]!.after as object)).not.toContain('source')
+  })
+})
+
+describe('a draft made from brand colours', () => {
+  const none = { light: {}, dark: {} }
+  const row = (saved: unknown) =>
+    saved as { tokensJson: { colors: Record<string, string> }; themeSource: unknown }
+
+  it('stores the choices next to the finished colours', async () => {
+    const saved = row(await save({ seeds: { primary: '#0059b3' }, overrides: none }))
+    expect(saved.themeSource).toEqual({ seeds: { primary: '#0059b3' }, overrides: none })
+    expect(Object.keys(saved.tokensJson.colors)).toHaveLength(42)
+  })
+
+  it('logs what was chosen, not the 84 colours made from it, and no value', async () => {
+    await save({
+      seeds: { primary: '#0059b3' },
+      overrides: { light: { text: '#333333' }, dark: {} },
+    })
+    expect(auditEvents[0]!.after).toMatchObject({
+      changedPathCount: 2,
+      changedPaths: ['colors.text', 'seeds.primary'],
+    })
+    expect(JSON.stringify(auditEvents[0])).not.toMatch(/0059b3|333333/)
+  })
+
+  it('keeps the brand colours of the live version when the first draft has only tokens', async () => {
+    const { finishTheme } = await import('~~/utils/theme-source')
+    const live = finishTheme({ seeds: { primary: '#0059b3' }, overrides: none })
+    active.mockResolvedValue({ version: 1, ...live })
+    const saved = row(await save({ ...live.tokens, radius: { md: '1rem' } }))
+    expect(saved.themeSource).toEqual(live.source)
   })
 })
