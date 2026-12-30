@@ -31,7 +31,9 @@
   const allGroups = computed(() => {
     const clients = data.value?.clients ?? []
     const under = (id: string | null) => brands.value.filter((b) => b.clientId === id)
-    if (!clients.length) return [{ id: '', name: '', client: null, brands: brands.value }]
+    if (!clients.length) {
+      return brands.value.length ? [{ id: '', name: '', client: null, brands: brands.value }] : []
+    }
     return [
       ...clients.map((c) => ({ ...c, client: c, brands: under(c.id) })),
       { id: NO_CLIENT, name: t('clients.none'), client: null, brands: under(null) },
@@ -104,21 +106,21 @@
       <GTButton size="sm" variant="secondary" @click="refresh()">{{ t('brands.retry') }}</GTButton>
     </GTAlert>
 
-    <div v-else-if="!brands.length" class="brand-first">
-      <template v-if="data.canCreate">
-        <h2 class="mt-0">{{ t('brands.firstTitle') }}</h2>
-        <p>{{ t('brands.firstBody') }}</p>
-        <ol class="mb-6">
-          <li v-for="step in ['colours', 'try', 'publish']" :key="step">
-            {{ t(`brands.steps.${step}`) }}
-          </li>
-        </ol>
-        <GTButton @click="navigateTo(newBrandPath)">{{ t('brands.firstCta') }}</GTButton>
-      </template>
-      <p v-else class="m-0">{{ t('brands.firstViewer') }}</p>
-    </div>
-
     <template v-else>
+      <div v-if="!brands.length" class="brand-first">
+        <template v-if="data.canCreate">
+          <h2 class="mt-0">{{ t('brands.firstTitle') }}</h2>
+          <p>{{ t('brands.firstBody') }}</p>
+          <ol class="mb-6">
+            <li v-for="step in ['colours', 'try', 'publish']" :key="step">
+              {{ t(`brands.steps.${step}`) }}
+            </li>
+          </ol>
+          <GTButton @click="navigateTo(newBrandPath)">{{ t('brands.firstCta') }}</GTButton>
+        </template>
+        <p v-else class="m-0">{{ t('brands.firstViewer') }}</p>
+      </div>
+
       <div v-if="canFilter" class="client-filter">
         <GTSelect
           :model-value="only || 'all'"
@@ -168,7 +170,7 @@
         <p v-else class="m-0">{{ t('clients.empty') }}</p>
       </section>
 
-      <div v-if="canEditAny || data.activity.length" class="brand-below">
+      <div v-if="brands.length && (canEditAny || data.activity.length)" class="brand-below">
         <section v-if="canEditAny">
           <h2>{{ t('brands.waiting') }}</h2>
           <ul v-if="waiting.length" class="brand-lines list-reset">

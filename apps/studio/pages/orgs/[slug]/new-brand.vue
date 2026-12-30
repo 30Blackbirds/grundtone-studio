@@ -32,8 +32,16 @@
   )
 
   const name = ref('')
-  // Coming from the list of one client, the brand is for that client.
-  const client = ref(pickOf(brands.value?.clients.find((c) => c.id === route.query.client)?.id))
+  const client = ref(pickOf(null))
+  // Coming from the list of one client, the brand is for that client. The clients may
+  // come late, after a "Try again".
+  watch(
+    brands,
+    (now, before) => {
+      if (!before) client.value = pickOf(now?.clients.find((c) => c.id === route.query.client)?.id)
+    },
+    { immediate: true },
+  )
   const clientError = ref('')
   watch(client, () => (clientError.value = ''))
   // A place to start. The person picks their own.

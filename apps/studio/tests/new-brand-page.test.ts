@@ -41,11 +41,15 @@ beforeEach(() => {
   vi.stubGlobal('useI18n', () => ({
     t: (k: string, p?: { count?: number }) => (p ? `${k}(${p.count})` : k),
   }))
-  vi.stubGlobal('useAsyncData', async () => ({
-    data: ref(brands),
-    error: ref(brands ? null : new Error('down')),
-    refresh: vi.fn(),
-  }))
+  vi.stubGlobal('useAsyncData', async () => {
+    const data = ref(brands)
+    const error = ref(brands ? null : new Error('down'))
+    const refresh = () => {
+      data.value = brands
+      error.value = null
+    }
+    return { data, error, refresh }
+  })
 })
 
 async function open() {
@@ -146,6 +150,18 @@ describe('the client of a new brand', () => {
   it('is the one the list was showing', async () => {
     query.client = 'c1'
     const page = await open()
+    await create(page)
+    expect(sent()).toEqual({ id: 'c1' })
+  })
+
+  it('is that one also when the clients came on the second try', async () => {
+    query.client = 'c1'
+    const team = brands
+    brands = null
+    const page = await open()
+    brands = team
+    await page.find('[data-gt=GTAlert] button').trigger('click')
+    await flushPromises()
     await create(page)
     expect(sent()).toEqual({ id: 'c1' })
   })

@@ -370,7 +370,7 @@ main {
 /* ── The brands of a team ──────────────────────────────────────────────── */
 
 /* A client's brands under its name. Without clients there is one group and no line. */
-.client-group + .client-group {
+:is(.client-group, .brand-first) + .client-group {
   margin-top: 2.5rem;
 }
 

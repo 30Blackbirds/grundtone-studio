@@ -212,6 +212,7 @@ describe('clients', () => {
     expect(page.find('.client-group__head').exists()).toBe(false)
     expect(page.findComponent(GTSelect).exists()).toBe(false)
     expect(page.find('.brand-card h2').text()).toBe('Sort Sol Shop')
+    expect((await open(team({ brands: [] }))).find('.client-group').exists()).toBe(false)
   })
 
   it('have their brands under them, and brands without one come last', async () => {
@@ -279,5 +280,13 @@ describe('clients', () => {
     page.findComponent(ClientMenu).vm.$emit('changed')
     await flushPromises()
     expect(shown(page)[0]![0]).toBe('Perron Syd')
+  })
+
+  it('can still be renamed and deleted when the last brand is gone', async () => {
+    const page = await open(team({ clients: [north], brands: [] }))
+    expect(page.find('.brand-first').exists()).toBe(true)
+    expect(page.findComponent(ClientMenu).props('canDelete')).toBe(true)
+    const editor = await open(team({ clients: [north], brands: [], canRenameClients: false }))
+    expect(editor.find('.client-group').exists()).toBe(false)
   })
 })
