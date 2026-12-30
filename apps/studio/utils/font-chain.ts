@@ -15,6 +15,10 @@ export const FALLBACK_STACKS = {
 
 export type FallbackKey = keyof typeof FALLBACK_STACKS
 
+/** What a font falls back to until someone chooses. */
+export const usualFallback = (slot: string): FallbackKey =>
+  slot === 'mono' ? 'monospace' : 'system-grotesk'
+
 /**
  * A family name as it may stand in a CSS string. 🔴 A list of what is REMOVED,
  * not of what is allowed: an allowlist would refuse real names in other scripts.

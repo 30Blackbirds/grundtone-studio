@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { FONT_LIBRARY, FONT_SLOTS, isLibraryFamily, type FontSlotKey } from '~~/utils/fonts'
 import { fontFileName } from './asset-upload'
-import type { CURATED_FONTS, Tokens } from './tokens'
+import type { Tokens } from './tokens'
 
 // Kuraterede fonte (OFL, self-hostede via @fontsource-pakker — aldrig Google
 // Fonts CDN, jf. selfhost-først-doktrinen). Publish kopierer de VALGTE vægte
@@ -12,19 +13,6 @@ import type { CURATED_FONTS, Tokens } from './tokens'
 
 const _require = createRequire(import.meta.url)
 
-const FONT_PACKAGES: Record<(typeof CURATED_FONTS)[number], string> = {
-  'IBM Plex Sans': 'ibm-plex-sans',
-  Inter: 'inter',
-  'Source Sans 3': 'source-sans-3',
-  'Work Sans': 'work-sans',
-  Manrope: 'manrope',
-  'Public Sans': 'public-sans',
-}
-
-export function isCuratedFamily(family: string): family is keyof typeof FONT_PACKAGES {
-  return family in FONT_PACKAGES
-}
-
 /**
  * Læser én kurateret vægt fra @fontsource-pakken på disk. Kaster hvis
  * familien ikke er kurateret eller filen mangler i pakken — begge dele er
@@ -32,10 +20,10 @@ export function isCuratedFamily(family: string): family is keyof typeof FONT_PAC
  * hos kunden.
  */
 export async function readCuratedFont(family: string, weight: number): Promise<Buffer> {
-  if (!isCuratedFamily(family)) {
+  if (!isLibraryFamily(family)) {
     throw new Error(`Not a curated family: ${family}`)
   }
-  const pkg = FONT_PACKAGES[family]
+  const { pkg } = FONT_LIBRARY[family]
   const pkgRoot = _require.resolve(`@fontsource/${pkg}/package.json`)
   const file = pkgRoot.replace(/package\.json$/, `files/${pkg}-latin-${weight}-normal.woff2`)
   return readFile(file)
@@ -45,7 +33,7 @@ export async function readCuratedFont(family: string, weight: number): Promise<B
 export function curatedFontFiles(
   family: string,
   weights: number[],
-  slot: 'heading' | 'body',
+  slot: FontSlotKey,
 ): Array<{ name: string; weight: number }> {
   return weights.map((weight) => ({ name: fontFileName(family, weight, slot), weight }))
 }
@@ -54,7 +42,7 @@ export function curatedFontFiles(
 export function curatedFontsOf(
   tokens: Tokens,
 ): Array<{ name: string; family: string; weight: number }> {
-  return (['heading', 'body'] as const).flatMap((key) => {
+  return FONT_SLOTS.flatMap((key) => {
     const slot = tokens.typography?.slots?.[key]
     if (slot?.source !== 'curated') return []
     return curatedFontFiles(slot.family, slot.weights, key).map((f) => ({

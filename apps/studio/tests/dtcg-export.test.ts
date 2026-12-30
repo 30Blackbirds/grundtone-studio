@@ -4,13 +4,7 @@ import { validateResolverFile, validateTokensFile } from '@grundtone-studio/dtcg
 
 // Imported from the app, not copied: the fixtures below use the real slot
 // list, curated fonts, defaults and schema.
-import {
-  COLOR_SLOTS,
-  CURATED_FONTS,
-  DEFAULT_TOKENS,
-  tokensSchema,
-  type Tokens,
-} from '~~/server/lib/tokens'
+import { COLOR_SLOTS, DEFAULT_TOKENS, tokensSchema, type Tokens } from '~~/server/lib/tokens'
 
 // Type-level guards (checked by `pnpm typecheck`, not at runtime).
 // 1. Studio's token shape must stay assignable to the export package's type.
@@ -41,7 +35,7 @@ describe('DTCG export of real Studio token sets (T1, export half)', () => {
     expect(out.files.dark).toBeNull()
   })
 
-  it('all 42 color slots + dark + both font slots + logo validate (base, dark, resolver)', () => {
+  it('all 42 color slots + dark + all font slots + logo validate (base, dark, resolver)', () => {
     const full: Tokens = {
       colors: Object.fromEntries(
         COLOR_SLOTS.map((slot, i) => [slot, `#${(i * 6).toString(16).padStart(2, '0')}3355`]),
@@ -55,7 +49,7 @@ describe('DTCG export of real Studio token sets (T1, export half)', () => {
         slots: {
           heading: {
             source: 'curated',
-            family: CURATED_FONTS[1],
+            family: 'Inter',
             weights: [400, 800],
             fallbacks: ['system-grotesk', 'humanist'],
           },
@@ -65,6 +59,12 @@ describe('DTCG export of real Studio token sets (T1, export half)', () => {
             weights: [400],
             files: { '400': 'fonts/brand-text-400.woff2' },
             fallbacks: ['serif-classic'],
+          },
+          mono: {
+            source: 'curated',
+            family: 'JetBrains Mono',
+            weights: [400],
+            fallbacks: ['monospace'],
           },
         },
       },
@@ -79,8 +79,8 @@ describe('DTCG export of real Studio token sets (T1, export half)', () => {
     expectValid(validateTokensFile(out.files.base.document))
     expectValid(validateTokensFile(out.files.dark!.document))
     expectValid(validateResolverFile(out.files.resolver!.document))
-    // 42 + 42 colors, 3 families, 2 slot families + 3 weights, 4 radius, 3 spacing.
-    expect(out.report).toMatchObject({ total: 99, exported: 99, omitted: [] })
+    // 42 + 42 colors, 3 families, 3 slot families + 4 weights, 4 radius, 3 spacing.
+    expect(out.report).toMatchObject({ total: 101, exported: 101, omitted: [] })
     expect(out.report.converted.map((e) => e.code).sort()).toEqual([
       'unit_converted',
       'unitless_zero',

@@ -194,6 +194,17 @@ describe('font slots are curated-only (I8)', () => {
     })
   })
 
+  it('takes the font for code as well, and counts that it replaces one', () => {
+    const doc = { font: { mono: slotDoc('Inter', [400]).font.heading } }
+    const slot = { source: 'curated' as const, family: 'Inter', weights: [700], fallbacks: [] }
+    const { tokens, report } = importTokens(doc, null, {
+      curatedFonts: CURATED,
+      current: { typography: { slots: { mono: slot } } },
+    })
+    expect(tokens.typography?.slots?.mono).toMatchObject({ family: 'Inter', weights: [400] })
+    expect(report.overwritten).toBe(1)
+  })
+
   it('does not map a family Studio does not curate', () => {
     const { tokens, report } = importTokens(slotDoc('Comic Sans MS', [400]), null, {
       curatedFonts: CURATED,

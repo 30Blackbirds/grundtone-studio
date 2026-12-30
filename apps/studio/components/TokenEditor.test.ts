@@ -188,7 +188,7 @@ describe('someone who may only look', () => {
       expect(w.findComponent({ name: 'BrandAssetsSection' }).exists()).toBe(false)
     }
     await press('tokens.part.fonts')
-    expect(w.findAll('.item').map((i) => i.text())[0]).toBe('tokens.font.heading: Rock')
+    expect(w.findAll('.item').map((i) => i.text())[0]).toBe('brandAssets.slot.heading.title: Rock')
   })
 })
 

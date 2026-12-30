@@ -1,46 +1,31 @@
 <script setup lang="ts">
-  // Brand-assets-sektionen i Tokens-fanen (forlæg redesign-brand-assets.html,
-  // to-slot-revisionen 2026-08-04). Bevidst en SEKTION og ikke egen fane:
-  // assets publiceres MED farve-tokens i samme kladde/publicér-cyklus (sidens
-  // header er den fælles linje). Font-delen er TO slots (Font 1/overskrift +
-  // Font 2/brødtekst) med Allan-loftet "4 fontfiler i alt" på tværs af begge.
+  // The pictures and fonts of the theme. They are part of the same draft as the
+  // colours, so they are saved and published with them.
   import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
   import type { FontSlot, Tokens } from '~~/server/lib/tokens'
   import { PICTURES } from '~~/utils/brand-files'
+  import { FONT_SLOTS, type FontSlotKey } from '~~/utils/fonts'
 
   defineProps<{ projectId: string; brandName: string; part: 'logo' | 'fonts' }>()
   const tokens = defineModel<Tokens>({ required: true })
 
   const { t } = useI18n()
 
-  // ── Font-slots ──────────────────────────────────────────────────────────
-  function slotModel(key: 'heading' | 'body') {
-    return computed<FontSlot | null>({
-      get: () => tokens.value.typography?.slots?.[key] ?? null,
-      set: (slot) => {
-        const prev = tokens.value.typography?.slots ?? {}
-        const slots = Object.fromEntries(
-          Object.entries({ ...prev, [key]: slot }).filter(([, v]) => v != null),
-        ) as NonNullable<NonNullable<Tokens['typography']>['slots']>
-        const { slots: _drop, ...restTypography } = tokens.value.typography ?? {}
-        const typography =
-          Object.keys(slots).length > 0 ? { ...restTypography, slots } : restTypography
-        tokens.value = { ...tokens.value, typography }
-      },
-    })
+  const slots = computed(() => tokens.value.typography?.slots ?? {})
+  function setSlot(key: FontSlotKey, slot: FontSlot | null) {
+    const { [key]: _old, ...others } = slots.value
+    const next = slot ? { ...others, [key]: slot } : others
+    const { slots: _all, ...rest } = tokens.value.typography ?? {}
+    tokens.value = {
+      ...tokens.value,
+      typography: Object.keys(next).length > 0 ? { ...rest, slots: next } : rest,
+    }
   }
-  const headingSlot = slotModel('heading')
-  const bodySlot = slotModel('body')
 
-  // Allan-loftet: 4 fontfiler I ALT på tværs af begge slots (kuraterede
-  // vægte tæller som filer — de lastes fra CDN'et). Samme resterende budget
-  // gives til begge editors; schemaet håndhæver hårdt ved draft-save.
-  function slotFiles(slot: FontSlot | null): number {
-    if (!slot) return 0
-    return slot.source === 'custom' ? Object.keys(slot.files).length : slot.weights.length
-  }
-  const usedFiles = computed(() => slotFiles(headingSlot.value) + slotFiles(bodySlot.value))
-  const remainingBudget = computed(() => MAX_FONT_FILES_TOTAL - usedFiles.value)
+  /** Each weight is a file that apps load, also when it comes from the library. */
+  const usedFiles = computed(() =>
+    Object.values(slots.value).reduce((sum, slot) => sum + (slot?.weights.length ?? 0), 0),
+  )
 </script>
 
 <template>
@@ -61,16 +46,13 @@
         {{ t('brandAssets.budgetCounter', { used: usedFiles, max: MAX_FONT_FILES_TOTAL }) }}
       </p>
       <FontSlotEditor
-        v-model="headingSlot"
-        slot-key="heading"
+        v-for="key in FONT_SLOTS"
+        :key="key"
+        :model-value="slots[key] ?? null"
+        :slot-key="key"
         :project-id="projectId"
-        :remaining-budget="remainingBudget"
-      />
-      <FontSlotEditor
-        v-model="bodySlot"
-        slot-key="body"
-        :project-id="projectId"
-        :remaining-budget="remainingBudget"
+        :remaining-budget="MAX_FONT_FILES_TOTAL - usedFiles"
+        @update:model-value="setSlot(key, $event)"
       />
     </div>
   </div>

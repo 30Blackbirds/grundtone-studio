@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tokensSchema, DEFAULT_TOKENS, resolveMode } from './tokens'
+import { tokensSchema, DEFAULT_TOKENS, resolveMode, type FontSlot } from './tokens'
 
 describe('tokensSchema', () => {
   it('accepts DEFAULT_TOKENS', () => {
@@ -166,20 +166,31 @@ describe('brand-assets (two-slot revision 2026-08-04)', () => {
     ).toBe(true)
   })
 
-  it("enforces Allan's total cap: at most 4 font FILES across both slots", () => {
-    const twoAndTwo = tokensSchema.safeParse({
-      typography: { slots: { heading: curatedSlot, body: customSlot } },
-    })
-    expect(twoAndTwo.success).toBe(true)
-    const threeAndTwo = tokensSchema.safeParse({
-      typography: {
-        slots: {
-          heading: { ...curatedSlot, weights: [400, 600, 700] },
-          body: customSlot,
+  it('takes 12 font files over the three slots, and not one more', () => {
+    const files = (heading: number[]) =>
+      tokensSchema.safeParse({
+        typography: {
+          slots: {
+            heading: { ...curatedSlot, family: 'Inter', weights: heading },
+            body: { ...curatedSlot, family: 'Inter', weights: [400, 500, 600, 700, 800] },
+            mono: {
+              source: 'custom',
+              family: 'Asp Mono',
+              weights: [400, 700],
+              files: { 400: 'fonts/mono-asp-400.woff2', 700: 'fonts/mono-asp-700.woff2' },
+              fallbacks: ['monospace'],
+            },
+          },
         },
-      },
-    })
-    expect(threeAndTwo.success).toBe(false)
+      })
+    expect(files([400, 500, 600, 700, 800]).success).toBe(true)
+    // Five weights is all a slot can have, so the 13th file is one more for code.
+    const thirteen = files([400, 500, 600, 700, 800]).data!
+    const mono = thirteen.typography!.slots!.mono as Extract<FontSlot, { source: 'custom' }>
+    mono.weights.push(800)
+    mono.files[800] = 'fonts/mono-asp-800.woff2'
+    const over = tokensSchema.safeParse(thirteen)
+    expect(over.error?.issues.map((i) => i.message)).toEqual(['at most 12 font files in total'])
   })
 
   it('rejects custom slots where files and weights diverge', () => {

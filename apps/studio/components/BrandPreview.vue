@@ -3,12 +3,8 @@
   import type { Tokens } from '~~/server/lib/tokens'
   import { brandFileUrl, pictureOf, type Picture } from '~~/utils/brand-files'
   import { loadCuratedFont } from '~~/utils/curated-font-css'
-  import {
-    previewFamily,
-    previewFontFamily,
-    previewTheme,
-    type FontRole,
-  } from '~~/utils/preview-theme'
+  import { FONT_SLOTS, SLOT_FAMILY } from '~~/utils/fonts'
+  import { previewFamily, previewFontFamily, previewTheme } from '~~/utils/preview-theme'
   import { fieldStyle } from '~~/utils/tones'
 
   // A brand's theme on real components: as a page, as a set of components, and
@@ -45,11 +41,14 @@
     if (!root.value) return
     try {
       applyThemeToDOM(previewTheme(props.tokens, props.mode), root.value)
-      const { heading, body } = slots.value
-      if (heading) {
-        root.value.style.setProperty('--font-family-heading', previewFontFamily(heading, 'heading'))
+      for (const key of FONT_SLOTS) {
+        const slot = slots.value[key]
+        if (!slot) continue
+        root.value.style.setProperty(
+          `--font-family-${SLOT_FAMILY[key]}`,
+          previewFontFamily(slot, key),
+        )
       }
-      if (body) root.value.style.setProperty('--font-family-base', previewFontFamily(body, 'body'))
       failed.value = false
     } catch {
       // The person is told, or the old look would pass for the new one.
@@ -81,7 +80,7 @@
     const mine = ++run
     const loaded: FontFace[] = []
     const missing: string[] = []
-    for (const role of ['heading', 'body'] as FontRole[]) {
+    for (const role of FONT_SLOTS) {
       const slot = slots.value[role]
       if (!slot) continue
       try {
@@ -186,6 +185,7 @@
             {{ t('preview.sample.paragraph') }}
             <span class="brand-preview__link">{{ t('preview.sample.link') }}</span>
           </p>
+          <p>{{ t('preview.sample.code') }} <code class="brand-preview__code">SOL-1994</code></p>
           <div class="brand-preview__row">
             <GTButton>{{ t('preview.sample.buy') }}</GTButton>
             <GTButton variant="secondary">{{ t('preview.sample.save') }}</GTButton>
@@ -238,6 +238,7 @@
               <span class="brand-preview__link">{{ t('preview.sample.link') }}</span>
             </p>
             <p class="brand-preview__second">{{ t('preview.sample.seats') }}</p>
+            <p>{{ t('preview.sample.code') }} <code class="brand-preview__code">SOL-1994</code></p>
             <div class="brand-preview__row">
               <GTButton size="sm">{{ t('preview.sample.buy') }}</GTButton>
               <GTButton size="sm" variant="secondary">{{ t('preview.sample.save') }}</GTButton>
@@ -428,6 +429,10 @@
   .brand-preview__link {
     color: var(--color-primary);
     text-decoration: underline;
+  }
+
+  .brand-preview__code {
+    font-family: var(--font-family-mono);
   }
 
   .brand-preview__second {

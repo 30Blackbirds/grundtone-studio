@@ -293,6 +293,34 @@ describe('font-familienavn kan ikke bryde ud af CSS-strengen', () => {
   })
 })
 
+describe('the three fonts of a theme', () => {
+  const own = (slot: string) => ({
+    source: 'custom' as const,
+    family: `Asp ${slot}`,
+    weights: [400 as const],
+    files: { 400: `fonts/${slot}-asp-400.woff2` },
+    fallbacks: ['monospace' as const],
+  })
+
+  it('sets the token of each, and a chosen font wins over a written one', () => {
+    const css = renderTokensCss({
+      typography: {
+        fontFamily: { heading: 'Old', base: 'Old', mono: 'Old' },
+        slots: { heading: own('heading'), body: own('body'), mono: own('mono') },
+      },
+    })
+    for (const [token, slot] of [
+      ['heading', 'heading'],
+      ['base', 'body'],
+      ['mono', 'mono'],
+    ]) {
+      const values = [...css.matchAll(new RegExp(`--font-family-${token}: (.*);`, 'g'))]
+      expect(values.at(-1)![1], token).toBe(`'Asp ${slot}', 'SF Mono', Consolas, monospace`)
+      expect(css).toContain(`url('fonts/${slot}-asp-400.woff2')`)
+    }
+  })
+})
+
 // 🔴 SKEMA-LAGET, ikke kun rendereren ([copilot]-fund). PR'en aendrer BEGGE
 // lag, men testene ovenfor maalte kun det ene. Loesnes `family`-regexen i
 // tokens.ts ved en oprydning, ville rendereren blive ved at vaere sikker —

@@ -10,6 +10,7 @@
     type Mode,
   } from '~~/utils/contrast-pairs'
   import { isCssLength } from '~~/utils/css-values'
+  import { FONT_SLOTS, SLOT_FAMILY, type FontSlotKey } from '~~/utils/fonts'
   import { describeTheme, setHandSet, type StoredTheme } from '~~/utils/theme-source'
 
   // Everything that can be changed in a theme, one part at a time. A person who
@@ -135,8 +136,7 @@
   const lengthError = (value: string | undefined) =>
     value && !isCssLength(value) ? t('validation.cssLength') : undefined
 
-  const FONT_ROLES = ['heading', 'base'] as const
-  type FontRole = (typeof FONT_ROLES)[number]
+  type FontRole = (typeof SLOT_FAMILY)[FontSlotKey]
   const families = computed(() => tokens.value.typography?.fontFamily ?? {})
   function setFamily(role: FontRole, value: string) {
     const { [role]: _old, ...rest } = families.value
@@ -149,9 +149,9 @@
     }
   }
   /** A font chosen from the library or uploaded wins over a family that is written. */
-  const fontOf = (role: FontRole) =>
-    tokens.value.typography?.slots?.[role === 'base' ? 'body' : 'heading']?.family ??
-    families.value[role] ??
+  const fontOf = (slot: FontSlotKey) =>
+    tokens.value.typography?.slots?.[slot]?.family ??
+    families.value[SLOT_FAMILY[slot]] ??
     t('tokens.source.default')
 </script>
 
@@ -275,7 +275,7 @@
           <p class="text-secondary text-sm m-0">{{ t('tokens.familiesHint') }}</p>
         </div>
         <GTInput
-          v-for="role in FONT_ROLES"
+          v-for="role in SLOT_FAMILY"
           :key="role"
           block
           :model-value="families[role]"
@@ -316,8 +316,12 @@
         </GTSummaryItem>
       </template>
       <template v-else-if="part === 'fonts'">
-        <GTSummaryItem v-for="role in FONT_ROLES" :key="role" :label="t(`tokens.font.${role}`)">
-          {{ fontOf(role) }}
+        <GTSummaryItem
+          v-for="slot in FONT_SLOTS"
+          :key="slot"
+          :label="t(`brandAssets.slot.${slot}.title`)"
+        >
+          {{ fontOf(slot) }}
         </GTSummaryItem>
       </template>
       <template v-for="kind in ['radius', 'spacing'] as const" v-else :key="kind">

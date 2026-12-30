@@ -1,5 +1,5 @@
 import { parseDocument, type ParseError, type ParsedToken } from './parse'
-import { EXTENSION_KEY, type StudioFontSlot, type StudioTokens } from './export'
+import { EXTENSION_KEY, FONT_SLOTS, type StudioFontSlot, type StudioTokens } from './export'
 
 // DTCG 2025.10 → Studio tokens (riff KH-1044, part B). The inverse of export.ts,
 // and deliberately NOT a validator: the result is handed to Studio's own
@@ -78,6 +78,11 @@ export interface ImportReport {
 export interface ImportOptions {
   /** family → the weights Studio curates for it. */
   curatedFonts: Record<string, readonly number[]>
+  /**
+   * The fallbacks a font can have, by their keys. Those in the file are used when
+   * Studio knows them, and the one for the slot when the file has none.
+   */
+  fallbacks?: { known: readonly string[]; default: (slot: string) => string }
   /** The draft as it is today, to count overwrites and to merge onto (I4). */
   current?: StudioTokens
 }
@@ -190,7 +195,10 @@ class Importer {
   }
   readonly tokens: StudioTokens = {}
   /** family/weights collected per slot before they can be checked together. */
-  readonly slots = new Map<string, { family?: string; weights: number[]; source?: string }>()
+  readonly slots = new Map<
+    string,
+    { family?: string; weights: number[]; source?: string; fallbacks?: unknown }
+  >()
 
   constructor(readonly options: ImportOptions) {}
 
@@ -324,9 +332,9 @@ function mapTokens(imp: Importer, tokens: ParsedToken[], dark: boolean): void {
       continue
     }
 
-    // font slots: `font.<heading|body>.family` and `font.<…>.weight.<n>`.
-    if (head === 'font' && (rest[0] === 'heading' || rest[0] === 'body')) {
-      const name = rest[0]
+    // font slots: `font.<heading|body|mono>.family` and `font.<…>.weight.<n>`.
+    if (head === 'font' && FONT_SLOTS.some((slot) => slot === rest[0])) {
+      const name = rest[0]!
       const slot = imp.slots.get(name) ?? { weights: [] }
       imp.slots.set(name, slot)
       if (rest[1] === 'family' && rest.length === 2) {
@@ -341,9 +349,10 @@ function mapTokens(imp: Importer, tokens: ParsedToken[], dark: boolean): void {
           continue
         }
         slot.family = family
-        const source = (token.extensions?.[EXTENSION_KEY] as { source?: string } | undefined)
-          ?.source
-        slot.source = source
+        const own = token.extensions?.[EXTENSION_KEY] as
+          { source?: string; fallbacks?: unknown } | undefined
+        slot.source = own?.source
+        slot.fallbacks = own?.fallbacks
         imp.mapped(token, `typography.slots.${name}.family`)
         continue
       }
@@ -409,10 +418,20 @@ function finishSlots(imp: Importer): void {
       source: 'curated',
       family: slot.family,
       weights: [...new Set(slot.weights)].sort((a, b) => a - b),
-      fallbacks: [],
+      fallbacks: fallbacksOf(imp.options, name, slot.fallbacks),
     }
     ;(imp.tokens.typography.slots as Record<string, StudioFontSlot>)[name] = value
   }
+}
+
+/** At most two, as Studio stores. The file is not trusted to hold a list, or known keys. */
+function fallbacksOf(options: ImportOptions, slot: string, stored: unknown): string[] {
+  if (!options.fallbacks) return []
+  const { known, default: usual } = options.fallbacks
+  const kept = Array.isArray(stored)
+    ? [...new Set<unknown>(stored)].filter((key): key is string => known.includes(key as string))
+    : []
+  return kept.length > 0 ? kept.slice(0, 2) : [usual(slot)]
 }
 
 /** Count the values in `current` that this import would replace (I4). */
@@ -437,7 +456,7 @@ function countOverwrites(next: StudioTokens, current: StudioTokens | undefined):
       if (b && b[key] !== undefined && b[key] !== (a as Record<string, string>)[key]) n++
     }
   }
-  for (const name of ['heading', 'body'] as const) {
+  for (const name of FONT_SLOTS) {
     if (next.typography?.slots?.[name] && current.typography?.slots?.[name]) n++
   }
   return n

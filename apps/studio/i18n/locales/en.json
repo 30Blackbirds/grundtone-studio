@@ -533,7 +533,8 @@
     },
     "font": {
       "base": "Body text",
-      "heading": "Headings"
+      "heading": "Headings",
+      "mono": "Code"
     },
     "modeLabel": "Theme",
     "modeBase": "Light",
@@ -653,16 +654,17 @@
     },
     "logoRules": "SVG or PNG. Scripts and links to other places are removed from an SVG.",
     "iconRules": "A square SVG or PNG. A PNG must be at least {min} pixels on each side.",
-    "fontRules": "A .woff2 file. Each file is one thickness, so upload one at a time.",
+    "fontRules": "One or more .woff2 files, one for each thickness. Studio reads the thickness from the file name, and you can change it afterwards.",
     "remove": "Remove",
     "uploading": "Uploading…",
+    "modeNone": "Not chosen. Your app uses its own",
     "modeCurated": "The library",
-    "modeCustom": "Your own file",
+    "modeCustom": "Your own files",
     "familyLabel": "Font",
     "customFamilyLabel": "Name of the font",
     "weightsLabel": "Thicknesses",
     "weightsHint": "Your visitors load only the ones you choose.",
-    "weightForFile": "Which thickness is the file?",
+    "weightOf": "Thickness of {file}",
     "license": "I warrant that I have the right to use this typeface and to let Grundtone distribute it to the users who visit my brands.",
     "licenseHelp": "Web distribution usually requires a different licence from the one that comes with a typeface bought for your own computer. Check your licence for webfont, web embedding or web use.",
     "licenseMore": "Read more about font licences",
@@ -671,8 +673,11 @@
     "errNotSquare": "The picture must be square. This one is {width} by {height}.",
     "errTooSmall": "The picture must be at least {min} pixels on each side. This one is {width}.",
     "errFontFormat": "Studio could not use the file. It must be a .woff2 file.",
+    "errItalic": "Studio does not use italic font files yet.",
     "errLicenceRequired": "Confirm the licence before you upload the file.",
     "errFamilyFirst": "Write the name of the font first.",
+    "errSameWeight": "It looks like the same thickness as {other}, {weight}. Change the thickness of that file, then choose this one again.",
+    "errTooMany": "The brand has no room for more font files. | The brand has room for one more font file. Choose fewer files. | The brand has room for {count} more font files. Choose fewer files.",
     "slot": {
       "heading": {
         "title": "Headings",
@@ -682,6 +687,11 @@
       "body": {
         "title": "Body text",
         "role": "The font in ordinary text.",
+        "fallbackExpl": "Used while the font loads, and if it cannot be fetched."
+      },
+      "mono": {
+        "title": "Code",
+        "role": "The font in code, and wherever all characters have the same width.",
         "fallbackExpl": "Used while the font loads, and if it cannot be fetched."
       }
     },
@@ -700,7 +710,7 @@
     "budgetFull": "The brand has all the font files it can have. Remove one to add another.",
     "budgetCounter": "The brand uses {used} of {max} font files.",
     "modeLabel": "Where does the font come from?",
-    "fontFile": "Font file",
+    "fontFile": "Font files",
     "removeWeight": "Remove {weight}",
     "weight": {
       "400": "Regular (400)",
@@ -1403,7 +1413,8 @@
       "doors": "Doors open at 7 pm",
       "seats": "Seats are not numbered.",
       "moved": "The entrance has moved",
-      "movedBody": "Use the door on the north side."
+      "movedBody": "Use the door on the north side.",
+      "code": "Your ticket code is"
     }
   },
   "errors": {
@@ -1426,6 +1437,8 @@
     "max": "At most {size}",
     "drop": "Drop the file here, or",
     "browse": "choose it on your device",
+    "dropMany": "Drop the files here, or",
+    "browseMany": "choose them on your device",
     "remove": "Remove {file}"
   },
   "newBrand": {

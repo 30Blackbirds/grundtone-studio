@@ -8,6 +8,7 @@ import {
   type Icon,
   type PictureFile,
 } from '~~/utils/brand-files'
+import { FONT_SLOTS, type FontSlotKey } from '~~/utils/fonts'
 import { looksLikeSvg, sanitizeSvg } from './svg-sanitize'
 import type { Tokens } from './tokens'
 
@@ -114,7 +115,7 @@ export function referencedAssets(tokens: Tokens): Array<{ name: string; contentT
     if (picture) out.push({ name: picture.file, contentType: pictureType(picture) })
   }
   const slots = tokens.typography?.slots
-  for (const key of ['heading', 'body'] as const) {
+  for (const key of FONT_SLOTS) {
     const slot = slots?.[key]
     if (slot?.source === 'custom') {
       for (const name of Object.values(slot.files)) {
@@ -143,7 +144,7 @@ export function fixedAddresses(
   })
 }
 
-export function fontFileName(family: string, weight: number, slot?: 'heading' | 'body'): string {
+export function fontFileName(family: string, weight: number, slot?: FontSlotKey): string {
   const slug =
     family
       .toLowerCase()

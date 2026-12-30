@@ -1,5 +1,6 @@
 import { fontFileName } from './asset-upload'
 import { cssFamilyName, fontChain } from '~~/utils/font-chain'
+import { FONT_SLOTS, SLOT_FAMILY, type FontSlotKey } from '~~/utils/fonts'
 import type { FontSlot, Tokens } from './tokens'
 
 function camelToKebab(s: string): string {
@@ -13,7 +14,7 @@ function camelToKebab(s: string): string {
  * uanset origin/nøgle. Kæden følger forlægget: primær, fallback-stakkene i
  * valgt rækkefølge, og det generiske nøgleord udledt af SIDSTE fallback.
  */
-function fontFaceBlocks(slot: FontSlot, slotKey: 'heading' | 'body'): string[] {
+function fontFaceBlocks(slot: FontSlot, slotKey: FontSlotKey): string[] {
   const out: string[] = []
   for (const weight of [...slot.weights].sort((a, b) => a - b)) {
     const file =
@@ -69,17 +70,13 @@ export function renderTokensCss(tokens: Tokens): string {
     }
   }
 
-  // Font-slots (Font 1/overskrift + Font 2/brødtekst) sætter kæde-vars —
-  // heading-slottet vinder over et manuelt fontFamily.heading (og body over
-  // .base): slots ER den kuraterede måde at styre familierne på; de rå
-  // strenge består kun som avanceret/legacy-håndtag.
+  // After the written families: a font that was chosen wins over one of them.
   const slots = tokens.typography?.slots
-  if (slots?.heading)
-    lines.push(
-      `  --font-family-heading: ${fontChain(slots.heading.family, slots.heading.fallbacks)};`,
-    )
-  if (slots?.body)
-    lines.push(`  --font-family-base: ${fontChain(slots.body.family, slots.body.fallbacks)};`)
+  for (const key of FONT_SLOTS) {
+    const slot = slots?.[key]
+    if (!slot) continue
+    lines.push(`  --font-family-${SLOT_FAMILY[key]}: ${fontChain(slot.family, slot.fallbacks)};`)
+  }
 
   if (tokens.radius) {
     for (const [key, value] of Object.entries(tokens.radius)) {
@@ -108,8 +105,10 @@ export function renderTokensCss(tokens: Tokens): string {
     lines.push('}')
   }
 
-  if (slots?.heading) lines.push(...fontFaceBlocks(slots.heading, 'heading'))
-  if (slots?.body) lines.push(...fontFaceBlocks(slots.body, 'body'))
+  for (const key of FONT_SLOTS) {
+    const slot = slots?.[key]
+    if (slot) lines.push(...fontFaceBlocks(slot, key))
+  }
 
   return lines.join('\n') + '\n'
 }

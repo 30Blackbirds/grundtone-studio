@@ -42,6 +42,10 @@ export interface StudioPicture {
   type: string
 }
 
+/** The kinds of text a theme has a font for. */
+export const FONT_SLOTS = ['heading', 'body', 'mono'] as const
+export type FontSlotName = (typeof FONT_SLOTS)[number]
+
 export interface StudioTokens {
   colors?: StringMap
   assets?: {
@@ -52,7 +56,7 @@ export interface StudioTokens {
   }
   typography?: {
     fontFamily?: { base?: string; heading?: string; mono?: string }
-    slots?: { heading?: StudioFontSlot; body?: StudioFontSlot }
+    slots?: Partial<Record<FontSlotName, StudioFontSlot>>
   }
   radius?: StringMap
   spacing?: StringMap
@@ -174,7 +178,7 @@ function addDimensions(c: Collector, doc: DtcgGroup, group: 'radius' | 'spacing'
   }
 }
 
-function addFontSlot(c: Collector, doc: DtcgGroup, name: 'heading' | 'body', slot: StudioFontSlot) {
+function addFontSlot(c: Collector, doc: DtcgGroup, name: FontSlotName, slot: StudioFontSlot) {
   const path = `typography.slots.${name}`
   c.add(doc, ['font', name, 'family'], `${path}.family`, slot.family, 'fontFamily', {
     ok: true,
@@ -237,7 +241,7 @@ export function exportTokens(tokens: StudioTokens, { name }: { name: string }): 
       validName(key) ? cssFontFamilyToDtcg(value) : INVALID_NAME,
     )
   }
-  for (const slotName of ['heading', 'body'] as const) {
+  for (const slotName of FONT_SLOTS) {
     const slot = tokens.typography?.slots?.[slotName]
     if (slot) addFontSlot(c, base, slotName, slot)
   }
