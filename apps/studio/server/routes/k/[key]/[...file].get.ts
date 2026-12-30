@@ -13,7 +13,7 @@ import { db } from '~~/server/db'
 import { apiKey, orgSuspension, project } from '~~/server/db/schema'
 import { hashApiKey } from '~~/server/lib/api-keys'
 import { draftFile } from '~~/server/lib/draft-files'
-import { recordKeyUse } from '~~/server/lib/key-usage'
+import { callingDomain, recordKeyUse, recordTestKeyUse } from '~~/server/lib/key-usage'
 import { recordCdnGraceCut } from '~~/server/lib/metrics'
 import { servedFile, servedKey } from '~~/server/lib/served'
 import { paths, getObjectAsBuffer, getObjectAsString } from '~~/server/lib/storage'
@@ -131,15 +131,23 @@ export default defineEventHandler(async (event) => {
   // recorded here rather than after the rate limit: a key being hammered past
   // its limit is a key in USE, and that is exactly the question a leaked-key
   // investigation asks (KH-987). Throttled and fire-and-forget; never awaited.
-  recordKeyUse(hash)
+  const origin = getRequestHeader(event, 'origin')
+  const refused =
+    meta.allowedOrigins.length > 0 &&
+    Boolean(origin) &&
+    !meta.allowedOrigins.some((pattern) => matchOrigin(pattern, origin!))
+  if (meta.showsDraft) {
+    const domain = callingDomain(origin, getRequestHeader(event, 'referer'))
+    recordTestKeyUse(hash, { domain, refused })
+  } else {
+    recordKeyUse(hash)
+  }
 
   const limit = rateLimiter.check(hash, meta.rateLimit)
   if (!limit.ok) {
     setHeader(event, 'Retry-After', Math.ceil((limit.resetAt - Date.now()) / 1000))
     throw createError({ statusCode: 429, statusMessage: 'Rate limit exceeded' })
   }
-
-  const origin = getRequestHeader(event, 'origin')
 
   // ─── SIK-011: fontfiler leveres kun til browser-kald ([jura] 2026-08-05) ──
   //
@@ -189,10 +197,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (meta.allowedOrigins.length > 0 && origin) {
-    const allowed = meta.allowedOrigins.some((pattern) => matchOrigin(pattern, origin))
-    if (!allowed) throw createError({ statusCode: 403, statusMessage: 'Origin not allowed' })
-  }
+  if (refused) throw createError({ statusCode: 403, statusMessage: 'Origin not allowed' })
 
   // ToS §10.2: suspended orgs keep serving through the account-set grace
   // window, then the CDN goes dark. 410 (not 403) — the resource is gone

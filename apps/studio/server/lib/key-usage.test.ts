@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('drizzle-orm', () => ({
   eq: (col: unknown, val: unknown) => ({ op: 'eq', col, val }),
@@ -14,7 +14,11 @@ vi.mock('~~/server/db', () => ({
         where: (where: unknown) => {
           updates.push({ values, where })
           return updateRejects
-            ? Promise.reject(new Error('connection terminated'))
+            ? Promise.reject(
+                new Error('Failed query, with its values', {
+                  cause: new Error('connection terminated'),
+                }),
+              )
             : Promise.resolve()
         },
       }),
@@ -24,7 +28,14 @@ vi.mock('~~/server/db', () => ({
 
 vi.mock('~~/server/db/schema', () => ({ apiKey: { keyHash: 'keyHash' } }))
 
-const { recordKeyUse, shouldRecordUse, THROTTLE_MS } = await import('./key-usage')
+const {
+  callingDomain,
+  recordKeyUse,
+  recordTestKeyUse,
+  shouldRecordUse,
+  TEST_KEY_DELAY_MS,
+  THROTTLE_MS,
+} = await import('./key-usage')
 
 beforeEach(() => {
   updates.length = 0
@@ -98,5 +109,63 @@ describe('recordKeyUse', () => {
   it('targets the key by its hash, never by plaintext', () => {
     recordKeyUse('hash-i', 0)
     expect(updates[0]!.where).toEqual({ op: 'eq', col: 'keyHash', val: 'hash-i' })
+  })
+})
+
+describe('recordTestKeyUse', () => {
+  beforeEach(() => vi.useFakeTimers({ now: 50_000 }))
+  afterEach(() => vi.useRealTimers())
+  const last = () => updates.at(-1)!.values
+
+  it('writes the latest of many calls, once, a second later', () => {
+    for (let i = 0; i < 100; i++) recordTestKeyUse('hash-t', { domain: 'acme.com', refused: false })
+    vi.setSystemTime(50_400)
+    recordTestKeyUse('hash-t', { domain: 'acme.dk', refused: true })
+    expect(updates).toHaveLength(0)
+    expect(vi.getTimerCount()).toBe(1)
+
+    vi.advanceTimersByTime(TEST_KEY_DELAY_MS)
+    expect(updates).toHaveLength(1)
+    expect(last()).toEqual({
+      lastUsedAt: new Date(50_400),
+      lastDomain: 'acme.dk',
+      lastRefused: true,
+    })
+  })
+
+  it('writes again for the next call, and each key for itself', () => {
+    recordTestKeyUse('hash-u', { domain: null, refused: false })
+    recordTestKeyUse('hash-v', { domain: null, refused: false })
+    vi.advanceTimersByTime(TEST_KEY_DELAY_MS)
+    expect(updates).toHaveLength(2)
+    recordTestKeyUse('hash-u', { domain: 'acme.com', refused: false })
+    vi.advanceTimersByTime(TEST_KEY_DELAY_MS)
+    expect(updates).toHaveLength(3)
+  })
+
+  it('a failed write is in the log, without the key, and is not thrown', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    updateRejects = true
+    recordTestKeyUse('hash-w', { domain: null, refused: false })
+    await vi.advanceTimersByTimeAsync(TEST_KEY_DELAY_MS)
+    expect(warn).toHaveBeenCalledWith('[key-usage] last use not saved: connection terminated')
+    warn.mockRestore()
+  })
+})
+
+describe('callingDomain', () => {
+  it.each([
+    ['https://shop.acme.com', undefined, 'shop.acme.com'],
+    ['http://localhost:5173', 'https://acme.dk/x', 'localhost:5173'],
+    [undefined, 'https://acme.com/basket?email=a@b.dk', 'acme.com'],
+    // A page in a sandbox, or one opened from a file.
+    ['null', undefined, null],
+    ['null', 'https://acme.com/', 'acme.com'],
+    ['file://', undefined, null],
+    [undefined, 'not an address', null],
+    [`https://${'a'.repeat(300)}.com`, undefined, null],
+    [undefined, undefined, null],
+  ])('origin %s and referer %s give %s', (origin, referer, domain) => {
+    expect(callingDomain(origin, referer)).toBe(domain)
   })
 })
