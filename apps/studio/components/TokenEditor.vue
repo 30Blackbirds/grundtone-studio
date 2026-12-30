@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
+  import { PICTURES } from '~~/utils/brand-files'
   import { COLOR_SLOT_GROUPS, MAIN_COLORS } from '~~/utils/color-slot-groups'
   import {
     MODES,
@@ -14,7 +15,12 @@
   // Everything that can be changed in a theme, one part at a time. A person who
   // may only look gets the same values without fields.
   // `showColor`: a colour to go to at once, for example one that is hard to read.
-  const props = defineProps<{ projectId: string; canEdit: boolean; showColor?: ColorSlot }>()
+  const props = defineProps<{
+    projectId: string
+    brandName: string
+    canEdit: boolean
+    showColor?: ColorSlot
+  }>()
   const theme = defineModel<StoredTheme>({ required: true })
   // Everything but the colours: they follow the brand colours, so they are changed
   // through setLayer.
@@ -260,6 +266,7 @@
         v-show="part === 'logo' || part === 'fonts'"
         v-model="tokens"
         :project-id="projectId"
+        :brand-name="brandName"
         :part="part === 'logo' ? 'logo' : 'fonts'"
       />
       <section v-if="part === 'fonts'" class="flex flex-col gap-4">
@@ -299,9 +306,15 @@
     </template>
 
     <GTSummaryList v-else-if="part !== 'colors'" :title="t(`tokens.part.${part}`)">
-      <GTSummaryItem v-if="part === 'logo'" :label="t('brandAssets.logoTitle')">
-        {{ tokens.assets?.logo?.file ?? t('tokens.noLogo') }}
-      </GTSummaryItem>
+      <template v-if="part === 'logo'">
+        <GTSummaryItem
+          v-for="kind in PICTURES"
+          :key="kind"
+          :label="t(`brandAssets.picture.${kind}.title`)"
+        >
+          {{ tokens.assets?.[kind]?.file ?? t('tokens.noPicture') }}
+        </GTSummaryItem>
+      </template>
       <template v-else-if="part === 'fonts'">
         <GTSummaryItem v-for="role in FONT_ROLES" :key="role" :label="t(`tokens.font.${role}`)">
           {{ fontOf(role) }}

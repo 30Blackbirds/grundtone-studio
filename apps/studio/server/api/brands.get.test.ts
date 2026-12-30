@@ -130,7 +130,13 @@ describe('GET /api/brands: latest changes', () => {
     expect(find(activity!.where, 'eq')).toMatchObject({ col: tables.auditLog.organizationId })
     expect(find(activity!.where, 'notInArray')).toEqual({
       col: tables.auditLog.action,
-      vals: ['config.draft_saved', 'asset.font_uploaded', 'asset.logo_uploaded', 'audit.exported'],
+      vals: [
+        'config.draft_saved',
+        'asset.font_uploaded',
+        'asset.logo_uploaded',
+        'asset.icon_uploaded',
+        'audit.exported',
+      ],
     })
   })
 

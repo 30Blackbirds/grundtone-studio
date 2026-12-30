@@ -1,4 +1,4 @@
-import { referencedAssets } from './asset-upload'
+import { fixedAddresses, referencedAssets } from './asset-upload'
 import { curatedFontsOf, readCuratedFont } from './curated-fonts'
 import { renderTheme } from './render-theme'
 import { getObjectAsBuffer, paths } from './storage'
@@ -23,9 +23,7 @@ export async function draftFile(
   const curated = curatedFontsOf(tokens).find((f) => f.name === file)
   if (curated) return readCuratedFont(curated.family, curated.weight)
 
-  // `logo.svg` is the address that stays the same when the logo changes.
-  const logo = tokens.assets?.logo
-  const name = logo && file === `logo.${logo.type}` ? logo.file : file
+  const name = fixedAddresses(tokens).find((a) => a.address === file)?.file ?? file
   const uploaded = referencedAssets(tokens).some((f) => f.name === name)
   return uploaded ? getObjectAsBuffer(paths(projectId).draftAsset(name)) : null
 }

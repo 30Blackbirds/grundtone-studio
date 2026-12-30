@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { applyThemeToDOM } from '@grundtone/vue'
   import type { Tokens } from '~~/server/lib/tokens'
-  import { brandFileUrl } from '~~/utils/brand-files'
+  import { brandFileUrl, pictureOf, type Picture } from '~~/utils/brand-files'
   import { loadCuratedFont } from '~~/utils/curated-font-css'
   import {
     previewFamily,
@@ -31,12 +31,15 @@
 
   const slots = computed(() => props.tokens.typography?.slots ?? {})
   const primary = computed(() => previewTheme(props.tokens, props.mode).colors.primary)
-  const logoFailed = ref(false)
-  const logoUrl = computed(() => {
-    const logo = props.tokens.assets?.logo
-    return logo ? brandFileUrl(props.projectId, logo.file) : null
-  })
-  watch(logoUrl, () => (logoFailed.value = false))
+  // A new file has a new address, so one that failed never hides the next.
+  const broken = ref<string[]>([])
+  function urlOf(kind: Picture): string | null {
+    const picture = pictureOf(props.tokens.assets, kind)
+    const url = picture ? brandFileUrl(props.projectId, picture.file) : null
+    return url && !broken.value.includes(url) ? url : null
+  }
+  const logoUrl = computed(() => urlOf(props.mode === 'dark' ? 'logoDark' : 'logo'))
+  const iconUrl = computed(() => urlOf(view.value === 'phone' ? 'appIcon' : 'favicon'))
 
   function apply() {
     if (!root.value) return
@@ -145,12 +148,28 @@
       <!-- The brand's own colour is DATA, so it is bound, not themed. -->
       <div v-if="view === 'page'" class="brand-preview__tab">
         <span>
-          <b class="brand-preview__icon" :style="fieldStyle(primary)">{{ name.charAt(0) }}</b>
+          <img
+            v-if="iconUrl"
+            class="brand-preview__icon"
+            :src="iconUrl"
+            alt=""
+            @error="broken.push(iconUrl)"
+          />
+          <b v-else class="brand-preview__icon" :style="fieldStyle(primary)">
+            {{ name.charAt(0) }}
+          </b>
           {{ name }}
         </span>
       </div>
       <div v-else-if="view === 'phone'" class="brand-preview__home" :style="fieldStyle(primary)">
-        <b class="brand-preview__icon">{{ name.charAt(0) }}</b>
+        <img
+          v-if="iconUrl"
+          class="brand-preview__icon"
+          :src="iconUrl"
+          alt=""
+          @error="broken.push(iconUrl)"
+        />
+        <b v-else class="brand-preview__icon">{{ name.charAt(0) }}</b>
         {{ name }}
       </div>
 
@@ -205,7 +224,7 @@
 
         <template v-else>
           <div class="brand-preview__bar">
-            <img v-if="logoUrl && !logoFailed" :src="logoUrl" alt="" @error="logoFailed = true" />
+            <img v-if="logoUrl" :src="logoUrl" alt="" @error="broken.push(logoUrl)" />
             <strong>{{ name }}</strong>
             <span class="brand-preview__link">{{ t('preview.sample.tickets') }}</span>
           </div>
@@ -321,6 +340,15 @@
     line-height: 1;
   }
 
+  img.brand-preview__icon {
+    background: none;
+    object-fit: contain;
+  }
+
+  .brand-preview__home img.brand-preview__icon {
+    background: var(--color-surface);
+  }
+
   .brand-preview__home {
     display: flex;
     flex-direction: column;
@@ -354,6 +382,7 @@
 
   .brand-preview__bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     padding: 0.75rem var(--space-lg);
@@ -366,7 +395,7 @@
   }
 
   .brand-preview__bar strong {
-    flex: 1;
+    flex: 1 1 4rem;
     min-width: 0;
     overflow-wrap: anywhere;
   }

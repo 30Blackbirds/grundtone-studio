@@ -178,7 +178,10 @@ vi.mock('~~/server/lib/bunny', () => ({
 
 vi.mock('~~/server/lib/css-renderer', () => ({ renderTokensCss: () => ':root{}' }))
 let referenced: Array<{ name: string; contentType: string }> = []
-vi.mock('~~/server/lib/asset-upload', () => ({ referencedAssets: () => referenced }))
+vi.mock('~~/server/lib/asset-upload', () => ({
+  referencedAssets: () => referenced,
+  fixedAddresses: () => [],
+}))
 vi.mock('~~/server/lib/curated-fonts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   readCuratedFont: () => Promise.resolve(Buffer.from('')),

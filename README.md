@@ -18,8 +18,8 @@ Multi-tenant, self-hostable, open source.
 
 Grundtone Studio is the management layer for [Grundtone](https://github.com/30Blackbirds/grundtone)
 design systems. Organisations create projects (design-system instances), edit design tokens,
-colours, fonts and logos in a web UI, publish a version, and every consuming app picks it up through
-a small runtime SDK and an API key.
+colours, fonts, logos and icons in a web UI, publish a version, and every consuming app picks it up
+through a small runtime SDK and an API key.
 
 A hosted version of Studio is offered separately at [grundtone.dev](https://grundtone.dev). This
 repository is the code you can run yourself.
@@ -31,7 +31,8 @@ repository is the code you can run yourself.
 - **Roles owned by Studio**: organisation roles (owner, manager, admin, member, billing) and project
   roles (admin, editor, viewer) are stored and assigned in Studio, with invitations. The identity
   provider proves who someone is; it decides nothing about access unless you opt in.
-- **Token editor** for colours, typography, spacing and logos, with draft, publish and activate.
+- **Token editor** for colours, typography, spacing, logos and icons, with draft, publish and
+  activate.
 - **CDN-style delivery**: published tokens are served at `/k/<key>/tokens.json` and
   `/k/<key>/tokens.css`, and the runtime SDK at `/client/v1.js`. Put any CDN in front.
 - **[`@grundtone/saas-client`](./packages/saas-client)**: the runtime SDK that applies tokens as CSS

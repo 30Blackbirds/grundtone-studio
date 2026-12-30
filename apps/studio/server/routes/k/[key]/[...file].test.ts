@@ -338,6 +338,9 @@ describe('GET /k/[key]/[file]', () => {
   it.each([
     ['logo.svg', 'image/svg+xml'],
     ['logo.png', 'image/png'],
+    ['logo-dark.svg', 'image/svg+xml'],
+    ['favicon.png', 'image/png'],
+    ['app-icon.png', 'image/png'],
     ['fonts/heading-inter-400.woff2', 'font/woff2'],
     ['fonts/body-asp-grotesk-700.woff2', 'font/woff2'],
   ])('every asset response path carries CSP + nosniff: %s', async (file, contentType) => {

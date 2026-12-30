@@ -16,6 +16,8 @@ function flatten(tree: TokenTree, prefix = '', out: Map<string, string> = new Ma
   for (const [key, value] of Object.entries(tree)) {
     if (value === undefined || value === null) continue
     const path = prefix ? `${prefix}.${key}` : key
+    // The name of the file says it too.
+    if (/^assets\.\w+\.type$/.test(path)) continue
     if (typeof value === 'object') {
       flatten(value as TokenTree, path, out)
     } else {

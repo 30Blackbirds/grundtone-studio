@@ -549,8 +549,12 @@ describe('POST /api/projects/[projectId]/publish', () => {
     expect(v1Logo?.contentType).toBe('image/svg+xml')
     const currentLogo = spies.storage.find((o) => o.key === `p/${PROJECT.id}/current/logo.svg`)
     expect(currentLogo?.bodyPreview).toBe(`copy:p/${PROJECT.id}/v1/logo.svg`)
-    // 4 token-writes + 3 arkiv-copies + 3 current-copies
-    expect(spies.storage).toHaveLength(10)
+    // Without icons of its own the brand's logo is served at their addresses too.
+    for (const name of ['logo-dark.svg', 'favicon.svg', 'app-icon.svg']) {
+      expect(keys).toContain(`p/${PROJECT.id}/current/${name}`)
+    }
+    // 4 token-writes + 3 arkiv-copies + 3 current-copies + 3 faste adresser
+    expect(spies.storage).toHaveLength(13)
   })
 
   it('writes selected curated font weights from disk into v{n} and current', async () => {

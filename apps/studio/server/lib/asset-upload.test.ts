@@ -2,12 +2,15 @@ import { MAX_ASSET_BYTES } from '~~/lib/limits'
 import { describe, expect, it } from 'vitest'
 import {
   assetContentType,
+  fixedAddresses,
   fontFileName,
   hashedName,
   referencedAssets,
   validateFontUpload,
+  validateIconUpload,
   validateLogoUpload,
 } from './asset-upload'
+import { PICTURE_NAME, PICTURES } from '~~/utils/brand-files'
 import { tokensSchema } from './tokens'
 
 const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])
@@ -93,12 +96,16 @@ describe('hashedName', () => {
   it.each([
     ['logo.svg', 'image/svg+xml'],
     ['logo.png', 'image/png'],
+    ['logo-dark.svg', 'image/svg+xml'],
+    ['favicon.png', 'image/png'],
+    ['app-icon.svg', 'image/svg+xml'],
     [fontFileName('x'.repeat(200), 700, 'heading'), 'font/woff2'],
   ])('is a name the theme accepts and Studio serves: %s', (name, type) => {
     const file = hashedName(name, 'content')
     expect(assetContentType(file)).toBe(type)
-    const tokens = file.startsWith('logo')
-      ? { assets: { logo: { file, type: file.slice(-3) } } }
+    const kind = PICTURES.find((k) => name.startsWith(`${PICTURE_NAME[k]}.`))
+    const tokens = kind
+      ? { assets: { [kind]: { file, type: file.slice(-3) } } }
       : {
           typography: {
             slots: {
@@ -115,8 +122,16 @@ describe('hashedName', () => {
     expect(tokensSchema.safeParse(tokens).success).toBe(true)
   })
 
-  it('takes no other name for a logo', () => {
-    for (const file of ['logo-abc.svg', 'logo-.svg', 'logo-0123456789ABCDEF.svg', 'logo.gif']) {
+  it('takes no other name for a picture', () => {
+    for (const file of [
+      'icon.svg',
+      'favicon.ico',
+      'logo-dark-1.svg',
+      'logo-abc.svg',
+      'logo-.svg',
+      'logo-0123456789ABCDEF.svg',
+      'logo.gif',
+    ]) {
       expect(assetContentType(file)).toBeNull()
     }
   })
@@ -165,9 +180,126 @@ describe('referencedAssets (publish-promoveringen, to-slot)', () => {
     ).toEqual([])
   })
 
+  it('collects all four pictures', () => {
+    const assets = {
+      logo: { file: 'logo.svg', type: 'svg' },
+      logoDark: { file: 'logo-dark.png', type: 'png' },
+      favicon: { file: 'favicon.svg', type: 'svg' },
+      appIcon: { file: 'app-icon.png', type: 'png' },
+    } as const
+    expect(referencedAssets({ assets }).map((a) => a.name)).toEqual(
+      Object.values(assets).map((a) => a.file),
+    )
+  })
+
   it('maps png logo content type', () => {
     expect(referencedAssets({ assets: { logo: { file: 'logo.png', type: 'png' } } })).toEqual([
       { name: 'logo.png', contentType: 'image/png' },
     ])
+  })
+})
+
+describe('validateIconUpload', () => {
+  const png = (width: number, height = width) => {
+    const data = Buffer.alloc(33)
+    PNG_HEADER.copy(data)
+    data.write('IHDR', 12, 'latin1')
+    data.writeUInt32BE(width, 16)
+    data.writeUInt32BE(height, 20)
+    return data
+  }
+  const svg = (attributes: string) =>
+    Buffer.from(`<?xml version="1.0"?><svg ${attributes}><g/></svg>`)
+
+  it('takes a square PNG from the smallest size and up', () => {
+    expect(validateIconUpload(png(48), 'favicon')).toMatchObject({ ok: true, type: 'png' })
+    expect(validateIconUpload(png(512), 'appIcon')).toMatchObject({ ok: true })
+    expect(validateIconUpload(png(47), 'favicon')).toEqual({
+      ok: false,
+      error: 'too_small',
+      min: 48,
+      width: 47,
+      height: 47,
+    })
+    expect(validateIconUpload(png(511), 'appIcon')).toMatchObject({ error: 'too_small', min: 512 })
+  })
+
+  it('says the real size of a picture that is not square', () => {
+    expect(validateIconUpload(png(90, 60), 'favicon')).toEqual({
+      ok: false,
+      error: 'not_square',
+      width: 90,
+      height: 60,
+    })
+    expect(validateIconUpload(png(512, 511), 'appIcon')).toMatchObject({ error: 'not_square' })
+    expect(validateIconUpload(svg('viewBox="0 0 24 12"'), 'favicon')).toMatchObject({
+      error: 'not_square',
+      width: 24,
+      height: 12,
+    })
+  })
+
+  it('takes a square SVG of any size, also one a drawing program rounded', () => {
+    for (const attributes of [
+      'viewBox="0 0 24 24"',
+      "viewBox='0,0,23.99,24'",
+      'width="16px" height="16px"',
+      'width="100%" height="40" viewBox="-5 -5 10 10"',
+      'stroke-width="3" width="8" height="8"',
+    ]) {
+      expect(validateIconUpload(svg(attributes), 'appIcon'), attributes).toMatchObject({ ok: true })
+    }
+  })
+
+  it('refuses what it cannot measure, and what is not a picture', () => {
+    const refused = { ok: false, error: 'unsupported_format' }
+    expect(validateIconUpload(svg('fill="red"'), 'favicon')).toEqual(refused)
+    expect(validateIconUpload(svg('width="50%" height="50%"'), 'favicon')).toEqual(refused)
+    expect(validateIconUpload(PNG_HEADER, 'favicon')).toEqual(refused)
+    const other = png(64)
+    other.write('IDAT', 12, 'latin1')
+    expect(validateIconUpload(other, 'favicon')).toEqual(refused)
+    expect(validateIconUpload(Buffer.from('GIF89a'), 'favicon')).toEqual(refused)
+  })
+
+  it('cleans an SVG as it does for a logo', () => {
+    const picture = validateIconUpload(
+      Buffer.from('<svg viewBox="0 0 9 9" onload="x()"><script>x()</script></svg>'),
+      'favicon',
+    )
+    expect(picture.ok && String(picture.body)).toBe('<svg viewBox="0 0 9 9"></svg>')
+  })
+
+  it('is quick with a file made to be slow', () => {
+    const start = performance.now()
+    validateIconUpload(Buffer.from('<svg '.repeat(100_000)), 'favicon')
+    validateIconUpload(Buffer.from(`<svg ${'viewBox '.repeat(60_000)}>`), 'favicon')
+    expect(performance.now() - start).toBeLessThan(2000)
+  })
+})
+
+describe('fixedAddresses', () => {
+  const logo = { file: 'logo-0123456789abcdef.svg', type: 'svg' } as const
+  const favicon = { file: 'favicon-0123456789abcdef.png', type: 'png' } as const
+  const map = (assets: object) =>
+    Object.fromEntries(fixedAddresses({ assets }).map((a) => [a.address, a.file]))
+
+  it('gives the logo for every picture the brand has not got', () => {
+    expect(map({ logo })).toEqual({
+      'logo.svg': logo.file,
+      'logo-dark.svg': logo.file,
+      'favicon.svg': logo.file,
+      'app-icon.svg': logo.file,
+    })
+  })
+
+  it('gives the favicon before the logo as app icon, and never an icon as logo', () => {
+    expect(map({ logo, favicon })).toMatchObject({
+      'favicon.png': favicon.file,
+      'app-icon.png': favicon.file,
+      'logo-dark.svg': logo.file,
+    })
+    expect(map({ favicon })).toEqual({ 'favicon.png': favicon.file, 'app-icon.png': favicon.file })
+    expect(map({})).toEqual({})
   })
 })

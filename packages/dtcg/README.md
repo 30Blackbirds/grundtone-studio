@@ -18,19 +18,19 @@ The resolver has one set, `base` (the tokens file), and one modifier, `theme`, w
 
 ## Path convention
 
-| Studio                              | DTCG path                                                             | `$type`      |
-| ----------------------------------- | --------------------------------------------------------------------- | ------------ |
-| `colors.<slot>`                     | `color.<slot>`                                                        | `color`      |
-| `dark.colors.<slot>`                | `color.<slot>` in the dark file                                       | `color`      |
-| `radius.<size>`, `spacing.<size>`   | `radius.<size>`, `spacing.<size>`                                     | `dimension`  |
-| `typography.fontFamily.<role>`      | `font.family.<role>`                                                  | `fontFamily` |
-| `typography.slots.<slot>.family`    | `font.<slot>.family`                                                  | `fontFamily` |
-| `typography.slots.<slot>.weights[]` | `font.<slot>.weight.<weight>`                                         | `fontWeight` |
-| `assets.logo`                       | `$extensions["dk.klanghaus.grundtone-studio"].logo` on the root group | none         |
+| Studio                              | DTCG path                                                                  | `$type`      |
+| ----------------------------------- | -------------------------------------------------------------------------- | ------------ |
+| `colors.<slot>`                     | `color.<slot>`                                                             | `color`      |
+| `dark.colors.<slot>`                | `color.<slot>` in the dark file                                            | `color`      |
+| `radius.<size>`, `spacing.<size>`   | `radius.<size>`, `spacing.<size>`                                          | `dimension`  |
+| `typography.fontFamily.<role>`      | `font.family.<role>`                                                       | `fontFamily` |
+| `typography.slots.<slot>.family`    | `font.<slot>.family`                                                       | `fontFamily` |
+| `typography.slots.<slot>.weights[]` | `font.<slot>.weight.<weight>`                                              | `fontWeight` |
+| `assets.<picture>`                  | `$extensions["dk.klanghaus.grundtone-studio"].<picture>` on the root group | none         |
 
 Every token carries its own `$type`. A font slot's source (`curated`/`custom`), fallback keys and
 font file names are kept in `$extensions["dk.klanghaus.grundtone-studio"]` on its family token. File
-names only: the export contains no font or logo bytes and no URLs.
+names only: the export contains no font or picture bytes and no URLs.
 
 ## Values
 

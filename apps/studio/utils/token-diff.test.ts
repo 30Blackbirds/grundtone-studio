@@ -27,6 +27,13 @@ describe('diffTokens', () => {
     ])
   })
 
+  it('says a new picture once: the type is in its name', () => {
+    const picture = (file: string, type: string) => ({ assets: { favicon: { file, type } } })
+    expect(diffTokens(picture('a.svg', 'svg'), picture('b.png', 'png'))).toEqual([
+      { path: 'assets.favicon.file', kind: 'changed', from: 'a.svg', to: 'b.png' },
+    ])
+  })
+
   it('sorts changes by path for stable rendering', () => {
     const changes = diffTokens({}, { spacing: { md: '1rem' }, colors: { primary: '#111' } })
     expect(changes.map((c) => c.path)).toEqual(['colors.primary', 'spacing.md'])

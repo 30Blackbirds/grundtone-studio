@@ -559,7 +559,7 @@
     "partsLabel": "Parts of the theme",
     "part": {
       "colors": "Colours",
-      "logo": "Logo",
+      "logo": "Logo and icons",
       "fonts": "Fonts",
       "shape": "Corners and spacing"
     },
@@ -572,7 +572,7 @@
     },
     "viewOnly": "View only",
     "viewOnlyBody": "Editors and admins of the brand can change the theme.",
-    "noLogo": "No logo",
+    "noPicture": "Not chosen",
     "families": "Write a font yourself",
     "familiesHint": "For a font your app already has. A font chosen above is used first.",
     "radiusHint": "How round the corners are. Write a length, such as 8px or 0.5rem.",
@@ -621,10 +621,39 @@
     "group": "Compare the old and the new theme"
   },
   "brandAssets": {
-    "logoTitle": "Logo",
+    "picture": {
+      "logo": {
+        "title": "Logo",
+        "help": "Shown at the top of your apps.",
+        "choose": "Choose a logo",
+        "replace": "Choose another logo",
+        "remove": "Remove logo"
+      },
+      "logoDark": {
+        "title": "Logo for dark pages",
+        "help": "Only if the logo is hard to see on a dark page. Otherwise the logo above is used.",
+        "choose": "Choose a logo for dark pages",
+        "replace": "Choose another logo for dark pages",
+        "remove": "Remove logo for dark pages"
+      },
+      "favicon": {
+        "title": "Favicon",
+        "help": "The small picture in the browser tab. Without it, the logo is used.",
+        "choose": "Choose a favicon",
+        "replace": "Choose another favicon",
+        "remove": "Remove favicon"
+      },
+      "appIcon": {
+        "title": "App icon",
+        "help": "Shown when someone saves your app on a phone. Without it, the favicon or the logo is used.",
+        "choose": "Choose an app icon",
+        "replace": "Choose another app icon",
+        "remove": "Remove app icon"
+      }
+    },
     "logoRules": "SVG or PNG. Scripts and links to other places are removed from an SVG.",
+    "iconRules": "A square SVG or PNG. A PNG must be at least {min} pixels on each side.",
     "fontRules": "A .woff2 file. Each file is one thickness, so upload one at a time.",
-    "removeLogo": "Remove logo",
     "remove": "Remove",
     "uploading": "Uploading…",
     "modeCurated": "The library",
@@ -638,7 +667,9 @@
     "licenseHelp": "Web distribution usually requires a different licence from the one that comes with a typeface bought for your own computer. Check your licence for webfont, web embedding or web use.",
     "licenseMore": "Read more about font licences",
     "errTooLarge": "The file is larger than 512 KB. Make it smaller and try again.",
-    "errLogoFormat": "Studio could not use the file. It must be an SVG or a PNG.",
+    "errPictureFormat": "Studio could not use the file. It must be an SVG or a PNG.",
+    "errNotSquare": "The picture must be square. This one is {width} by {height}.",
+    "errTooSmall": "The picture must be at least {min} pixels on each side. This one is {width}.",
     "errFontFormat": "Studio could not use the file. It must be a .woff2 file.",
     "errLicenceRequired": "Confirm the licence before you upload the file.",
     "errFamilyFirst": "Write the name of the font first.",
@@ -669,9 +700,6 @@
     "budgetFull": "The brand has all the font files it can have. Remove one to add another.",
     "budgetCounter": "The brand uses {used} of {max} font files.",
     "modeLabel": "Where does the font come from?",
-    "logoNow": "The logo of the brand",
-    "logoChoose": "Choose a logo",
-    "logoReplace": "Choose another logo",
     "fontFile": "Font file",
     "removeWeight": "Remove {weight}",
     "weight": {
@@ -900,6 +928,7 @@
       "project.member.invite_declined": "Declined project invitation",
       "asset.font_uploaded": "Uploaded font",
       "asset.logo_uploaded": "Uploaded logo",
+      "asset.icon_uploaded": "Uploaded icon",
       "audit.exported": "Exported audit log",
       "organization.updated": "Changed the team",
       "organization.created": "Created the team",

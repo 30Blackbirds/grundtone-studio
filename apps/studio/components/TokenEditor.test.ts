@@ -27,7 +27,7 @@ const GTInput = leaf('GTInput', ['modelValue', 'label', 'errorText'], ['update:m
 function editor(given: Tokens | StoredTheme, props = {}) {
   const modelValue = 'tokens' in given ? given : { tokens: given, source: null }
   const w = mount(TokenEditor, {
-    props: { modelValue, projectId: 'p1', canEdit: true, ...props },
+    props: { modelValue, projectId: 'p1', brandName: 'Volbeat', canEdit: true, ...props },
     global: {
       components: {
         TokenColorRow,

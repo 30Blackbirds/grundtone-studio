@@ -6,48 +6,12 @@
   // Font 2/brødtekst) med Allan-loftet "4 fontfiler i alt" på tværs af begge.
   import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
   import type { FontSlot, Tokens } from '~~/server/lib/tokens'
-  import { brandFileUrl } from '~~/utils/brand-files'
+  import { PICTURES } from '~~/utils/brand-files'
 
-  const props = defineProps<{ projectId: string; part: 'logo' | 'fonts' }>()
+  defineProps<{ projectId: string; brandName: string; part: 'logo' | 'fonts' }>()
   const tokens = defineModel<Tokens>({ required: true })
 
   const { t } = useI18n()
-
-  // ── Logo ────────────────────────────────────────────────────────────────
-  const logo = computed(() => tokens.value.assets?.logo ?? null)
-  const logoError = ref<string | null>(null)
-  const logoUploading = ref(false)
-  const logoUrl = computed(() =>
-    logo.value ? brandFileUrl(props.projectId, logo.value.file) : null,
-  )
-
-  async function uploadLogo(file: File) {
-    logoError.value = null
-    logoUploading.value = true
-    try {
-      const res = await $fetch<{ file: string; type: 'svg' | 'png' }>(
-        `/api/projects/${props.projectId}/assets/logo`,
-        { method: 'POST', body: file },
-      )
-      tokens.value = { ...tokens.value, assets: { logo: res } }
-    } catch (err) {
-      const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
-      logoError.value =
-        code === 'too_large'
-          ? t('brandAssets.errTooLarge')
-          : code
-            ? t('brandAssets.errLogoFormat')
-            : t('brandAssets.errNotStored')
-    } finally {
-      logoUploading.value = false
-    }
-  }
-
-  function removeLogo() {
-    const next = { ...tokens.value }
-    delete next.assets
-    tokens.value = next
-  }
 
   // ── Font-slots ──────────────────────────────────────────────────────────
   function slotModel(key: 'heading' | 'body') {
@@ -81,27 +45,16 @@
 
 <template>
   <div>
-    <section v-show="part === 'logo'" class="flex flex-col gap-4">
-      <h2 class="text-lg m-0">{{ t('brandAssets.logoTitle') }}</h2>
-      <div v-if="logoUrl" class="flex flex-wrap items-center gap-4">
-        <div class="logo-now">
-          <img :src="logoUrl" :alt="t('brandAssets.logoNow')" />
-        </div>
-        <GTButton variant="secondary" size="sm" @click="removeLogo">
-          {{ t('brandAssets.removeLogo') }}
-        </GTButton>
-      </div>
-      <p v-if="logoUploading" class="m-0" role="status">{{ t('brandAssets.uploading') }}</p>
-      <AssetUpload
-        v-else
-        :label="logo ? t('brandAssets.logoReplace') : t('brandAssets.logoChoose')"
-        accept=".svg,.png,image/svg+xml,image/png"
-        :help="t('brandAssets.logoRules')"
-        :error="logoError"
-        @file="uploadLogo"
-        @too-large="logoError = t('brandAssets.errTooLarge')"
+    <div v-show="part === 'logo'" class="flex flex-col gap-8">
+      <PictureField
+        v-for="kind in PICTURES"
+        :key="kind"
+        v-model="tokens"
+        :kind="kind"
+        :project-id="projectId"
+        :brand-name="brandName"
       />
-    </section>
+    </div>
 
     <div v-show="part === 'fonts'" class="flex flex-col gap-8">
       <p class="m-0 text-secondary">

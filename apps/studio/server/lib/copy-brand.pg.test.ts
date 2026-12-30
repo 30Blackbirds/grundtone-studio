@@ -41,6 +41,7 @@ const team = `copy-brand-${randomUUID()}`
 const user = { id: 'copier', email: 'copier@example.com' }
 const fontLicence = { version: 'v1', acceptedAt: '2026-12-30T10:00:00.000Z' }
 const LOGO = 'logo-0123456789abcdef.svg'
+const ICON = 'favicon-0123456789abcdef.png'
 const FONT = 'fonts/asp-400-0123456789abcdef.woff2'
 let proofs: (projectId: string) => Promise<number>
 
@@ -49,7 +50,7 @@ const themeOf = (primary: string, own = true) => {
     seeds: { primary },
     overrides: { light: { text: '#111111' }, dark: {} },
     ...(own && {
-      assets: { logo: { file: LOGO, type: 'svg' } },
+      assets: { logo: { file: LOGO, type: 'svg' }, favicon: { file: ICON, type: 'png' } },
       typography: {
         slots: {
           heading: {
@@ -152,8 +153,8 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
     expect(rows[0]).toMatchObject({ status: 'draft', publishedAt: null, publishedBy: 'copier' })
     expect(rows[0]!.tokensJson).toEqual(live.tokensJson)
     expect(rows[0]!.themeSource).toEqual(live.themeSource)
-    expect(copied).toHaveLength(2)
-    for (const file of [LOGO, FONT]) {
+    expect(copied).toHaveLength(3)
+    for (const file of [LOGO, ICON, FONT]) {
       expect(copied).toContainEqual({
         from: `p/${from.id}/v3/${file}`,
         to: `p/${made.id}/draft/${file}`,

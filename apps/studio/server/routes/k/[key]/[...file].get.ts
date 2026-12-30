@@ -80,9 +80,9 @@ function buildEtag(body: string | Buffer): string {
 defineRouteMeta({
   openAPI: {
     summary:
-      'Offentligt CDN-endpoint: API-nøgle → projekt, rate-limit + origin-allowlist + ETag, serverer tokens, logo og fonte.',
+      'Offentligt CDN-endpoint: API-nøgle → projekt, rate-limit + origin-allowlist + ETag, serverer tokens, billeder og fonte.',
     description:
-      'Offentligt CDN-endpoint. Oversætter plaintext-API-nøgle til projekt, håndhæver rate-limit, origin-allowlist og ETag, og serverer tokens.json/tokens.css, logo.svg/logo.png og fonts/*.woff2. En testnøgle får kladden (eller den publicerede version, når der ingen kladde er) med no-store. Fontfiler kræver en Origin-header (licens-omfang, SIK-011); tokens og logo serveres også til server-til-server-kald.',
+      'Offentligt CDN-endpoint. Oversætter plaintext-API-nøgle til projekt, håndhæver rate-limit, origin-allowlist og ETag, og serverer tokens.json/tokens.css, billeder (logo, logo-dark, favicon og app-icon som .svg eller .png) og fonts/*.woff2. En testnøgle får kladden (eller den publicerede version, når der ingen kladde er) med no-store. Fontfiler kræver en Origin-header (licens-omfang, SIK-011); tokens og logo serveres også til server-til-server-kald.',
     tags: ['CDN'],
   },
 })

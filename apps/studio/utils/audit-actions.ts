@@ -25,6 +25,7 @@ export const AUDIT_ACTIONS = [
   'project.member.invite_declined',
   'asset.font_uploaded',
   'asset.logo_uploaded',
+  'asset.icon_uploaded',
   'audit.exported',
   'organization.created',
   'organization.deleted',

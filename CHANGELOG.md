@@ -23,6 +23,15 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A brand can have a favicon, an app icon and a logo for dark pages** beside its logo, each shown
+  where people will meet it and in the preview before it is saved. An icon is square; a PNG has at
+  least 48 pixels on each side for a favicon and 512 for an app icon, and a picture that is refused
+  is answered with its real size. They are published, compared and copied like the logo.
+  `POST /api/projects/{id}/assets/icon` with `kind=favicon` or `appIcon`, and `kind=logoDark` on
+  `assets/logo`.
+- **Three more addresses that stay the same** beside `/k/{key}/logo.svg`: `logo-dark`, `favicon` and
+  `app-icon`, as `.svg` or `.png`. A brand without one of them gives the picture that is used
+  instead, in most cases the logo. A brand that is already live has them from its next publish.
 - **A brand can be copied.** "Copy brand" in the same menu, for editors in the team. The new brand
   starts with what the editor shows (the draft, or what is live), as a draft with files of its own,
   so the two never change each other. Keys, people and versions are not copied. A brand with its own
