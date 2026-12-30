@@ -11,6 +11,8 @@ export interface ServedKey {
   organizationId: string
   allowedOrigins: string[]
   rateLimit: number
+  /** A test key: answered from the draft, and never remembered. */
+  showsDraft: boolean
 }
 
 export interface ServedFile {
@@ -78,7 +80,7 @@ export function clearBrand(projectId: string): void {
   purge(projectId)
 }
 
-/** After a key is stopped: it is refused at the next request that reaches Studio. */
+/** After a key is stopped or changed: it counts from the next request that reaches Studio. */
 export function clearKey(projectId: string, key: { keyHash: string; keyPrefix: string }): void {
   forget(keys, (id) => id === key.keyHash)
   purge(projectId, [key.keyPrefix])

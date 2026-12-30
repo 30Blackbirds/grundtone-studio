@@ -8,6 +8,7 @@ import { apiKey, project } from '~~/server/db/schema'
 // "System": an action that names nobody, which is exactly what AC-G1 forbids.
 
 export interface MachineActorKey {
+  name: string | null
   keyPrefix: string
   keyType: string
 }
@@ -49,12 +50,15 @@ export async function resolveMachineActors(
 
   const { db } = await import('~~/server/db')
   const rows = await db
-    .select({ id: apiKey.id, keyPrefix: apiKey.keyPrefix, keyType: apiKey.keyType })
+    .select({
+      id: apiKey.id,
+      name: apiKey.name,
+      keyPrefix: apiKey.keyPrefix,
+      keyType: apiKey.keyType,
+    })
     .from(apiKey)
     .leftJoin(project, eq(apiKey.projectId, project.id))
     .where(machineActorScope(orgId, keyIds))
 
-  return new Map(
-    rows.map((r) => [`${MACHINE_PREFIX}${r.id}`, { keyPrefix: r.keyPrefix, keyType: r.keyType }]),
-  )
+  return new Map(rows.map(({ id, ...key }) => [`${MACHINE_PREFIX}${id}`, key]))
 }

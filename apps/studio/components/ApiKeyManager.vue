@@ -1,12 +1,17 @@
 <script setup lang="ts">
+  import { KEY_NAME_MAX } from '~~/lib/limits'
+  import { keyLabel } from '~~/utils/app-key'
   import { MAX_KEY_DOMAINS, parseKeyDomains } from '~~/utils/key-domains'
   import { absoluteDate, dayOnly, relativeTime } from '~~/utils/relative-time'
 
+  // Everyone who gets here can edit the brand. Without `canManage` they have the
+  // test keys only: the server sends no others and makes no others for them.
   const props = defineProps<{ projectId: string; canManage: boolean }>()
   const { t, locale } = useI18n()
 
   interface ApiKeyRow {
     id: string
+    name: string | null
     keyPrefix: string
     keyType: 'publishable' | 'secret'
     environment: 'live' | 'test'
@@ -42,7 +47,9 @@
   }
 
   const showCreate = ref(false)
-  const newEnv = ref<'live' | 'test'>('live')
+  const newName = ref('')
+  const firstEnv = () => (props.canManage ? 'live' : 'test')
+  const newEnv = ref<'live' | 'test'>(firstEnv())
   const newKeyType = ref<'publishable' | 'secret'>('publishable')
   const newOrigins = ref('')
   // GTInput's model is string-typed even for type="number". Store as string,
@@ -70,8 +77,16 @@
       : ''
   })
 
+  const nameError = computed(() => {
+    const length = newName.value.trim().length
+    return tried.value && (length === 0 || length > KEY_NAME_MAX)
+      ? t('apiKeys.nameNeeded', { max: KEY_NAME_MAX })
+      : ''
+  })
+
   async function createKey() {
     tried.value = true
+    if (nameError.value) return
     if (newKeyType.value === 'publishable' && domainError.value) return
     creating.value = true
     createError.value = null
@@ -81,6 +96,7 @@
         {
           method: 'POST',
           body: {
+            name: newName.value.trim(),
             environment: newEnv.value,
             keyType: newKeyType.value,
             allowedOrigins: newKeyType.value === 'publishable' ? domains.value.domains : [],
@@ -98,7 +114,8 @@
       // modal, which a reflexive Escape would close with the key still unseen.
       showCreate.value = false
       newOrigins.value = ''
-      newEnv.value = 'live'
+      newName.value = ''
+      newEnv.value = firstEnv()
       newKeyType.value = 'publishable'
       newRateLimit.value = DEFAULT_RATE_LIMIT
       await refresh()
@@ -164,12 +181,11 @@
   const kindOf = (k: ApiKeyRow) =>
     k.keyType === 'secret' ? t('apiKeys.kindServer') : t('apiKeys.kindApp')
 
-  // No name column: a key has no name in the database yet. The start of the
-  // key is what tells them apart until it does.
   const keyRows = computed(() =>
     activeKeys.value.map((k) => ({
       id: k.id,
-      key: k.keyPrefix,
+      key: keyLabel(k),
+      start: k.name ? `${k.keyPrefix}…` : '',
       kind: kindOf(k),
       env: t(k.environment === 'live' ? 'apiKeys.envLive' : 'apiKeys.envTest'),
       domains:
@@ -194,11 +210,11 @@
     <section class="flex flex-col gap-4">
       <header class="flex flex-wrap gap-3 justify-between items-center">
         <h2 class="m-0">{{ t('apiKeys.title') }}</h2>
-        <GTButton v-if="canManage && activeKeys.length" @click="openCreate">
+        <GTButton v-if="activeKeys.length" @click="openCreate">
           {{ t('apiKeys.create') }}
         </GTButton>
       </header>
-      <p class="m-0">{{ t('apiKeys.intro') }}</p>
+      <p class="m-0">{{ t(canManage ? 'apiKeys.intro' : 'apiKeys.testOnly') }}</p>
 
       <!-- The new key stands on the page and not in the dialog, which a
            reflexive Escape would close with the key still unseen. -->
@@ -232,19 +248,20 @@
           { key: 'domains', label: t('apiKeys.colDomains') },
           { key: 'lastUsed', label: t('apiKeys.colLastUsed') },
           { key: 'created', label: t('apiKeys.colCreated') },
-          ...(canManage
-            ? [{ key: 'actions', label: t('apiKeys.colActions'), labelHidden: true }]
-            : []),
+          { key: 'actions', label: t('apiKeys.colActions'), labelHidden: true },
         ]"
         :rows="keyRows"
         responsive
         stack-below="lg"
       >
         <template #cell-key="{ row }">
-          <code class="api-key">{{ row.key }}…</code>
+          <span class="api-key__lines">
+            <strong v-if="row.start">{{ row.key }}</strong>
+            <code class="api-key">{{ row.start || row.key }}</code>
+          </span>
         </template>
         <template #cell-domains="{ row }">
-          <span class="api-key__domains">
+          <span class="api-key__lines">
             {{ row.domains }}
             <span v-if="row.limit" class="text-secondary text-sm">{{ row.limit }}</span>
           </span>
@@ -270,13 +287,14 @@
         :text="t('apiKeys.emptyBody')"
         :heading-level="3"
       >
-        <GTButton v-if="canManage" @click="openCreate">{{ t('apiKeys.create') }}</GTButton>
+        <GTButton @click="openCreate">{{ t('apiKeys.create') }}</GTButton>
       </GTEmptyState>
 
       <GTDetails :summary="t('help.keysHelp.summary')" variant="subtle">
         <ul class="m-0 pl-4 flex flex-col gap-2">
           <li>{{ t('help.keysHelp.pk') }}</li>
-          <li>{{ t('help.keysHelp.sk') }}</li>
+          <li>{{ t('help.keysHelp.test') }}</li>
+          <li v-if="canManage">{{ t('help.keysHelp.sk') }}</li>
         </ul>
       </GTDetails>
     </section>
@@ -286,6 +304,7 @@
       <ul class="brand-lines list-reset">
         <li v-for="k in revokedKeys" :key="k.id">
           <code class="api-key">{{ k.keyPrefix }}…</code>
+          <span v-if="k.name">{{ k.name }}</span>
           <span>{{ t('apiKeys.revokedOn', { date: day(k.revokedAt!) }) }}</span>
         </li>
       </ul>
@@ -313,7 +332,17 @@
       @update:open="showCreate = $event"
     >
       <form class="flex flex-col gap-4" novalidate @submit.prevent="createKey">
+        <GTInput
+          v-model="newName"
+          :label="t('apiKeys.name')"
+          :help-text="t('apiKeys.nameHelp')"
+          :error-text="nameError"
+          :maxlength="KEY_NAME_MAX"
+          autocomplete="off"
+          required
+        />
         <GTRadioGroup
+          v-if="canManage"
           v-model="newKeyType"
           :label="t('apiKeys.keyType')"
           :options="[
@@ -326,9 +355,10 @@
           ]"
         />
         <GTSelect
+          v-if="canManage"
           v-model="newEnv"
           :label="t('apiKeys.environment')"
-          :help-text="t('apiKeys.envTooltip')"
+          :help-text="newKeyType === 'publishable' ? t('apiKeys.envTooltip') : undefined"
           :options="[
             { value: 'live', label: t('apiKeys.envLive') },
             { value: 'test', label: t('apiKeys.envTest') },
@@ -379,7 +409,7 @@
 
     <GTConfirmDialog
       :open="stopping !== null"
-      :title="t('apiKeys.confirmRevokeTitle', { key: stopping?.keyPrefix ?? '' })"
+      :title="t('apiKeys.confirmRevokeTitle', { key: stopping ? keyLabel(stopping) : '' })"
       :confirm-label="t('apiKeys.revoke')"
       :cancel-label="t('app.cancel')"
       :close-label="t('app.close')"
@@ -406,11 +436,11 @@
 <style scoped>
   /* A key is one word with no place to break, so it has to break anywhere. */
   .api-key,
-  .api-key__domains {
+  .api-key__lines {
     overflow-wrap: anywhere;
   }
 
-  .api-key__domains {
+  .api-key__lines {
     display: flex;
     flex-direction: column;
   }

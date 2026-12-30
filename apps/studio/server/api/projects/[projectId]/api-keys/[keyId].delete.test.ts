@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fakeEvent, mockH3, PROJECT, ORG } from '~~/tests/helpers/endpoint-fixtures'
+import { fakeEvent, mockH3, PROJECT, ORG, type FakeEvent } from '~~/tests/helpers/endpoint-fixtures'
 
 // First cells for this endpoint — it had none (869fbuf68). The audit event was
 // therefore unproven: removing the recordAuditEvent call shipped green, which
@@ -10,6 +10,7 @@ vi.stubGlobal('defineEventHandler', h3.defineEventHandler)
 vi.stubGlobal('getRouterParam', h3.getRouterParam)
 vi.stubGlobal('createError', h3.createError)
 vi.stubGlobal('defineRouteMeta', () => {})
+vi.mock('h3', () => mockH3())
 
 const wheres: unknown[] = []
 vi.mock('drizzle-orm', () => ({
@@ -17,14 +18,28 @@ vi.mock('drizzle-orm', () => ({
   eq: (col: unknown, val: unknown) => ({ op: 'eq', col, val }),
 }))
 
-let updatedRow: Record<string, unknown> | null = null
+const KEY_ID = '00000000-0000-4000-8000-0000000000b1'
+let storedKey: Record<string, unknown> | null = null
 vi.mock('~~/server/db', () => ({
   db: {
+    select: () => ({
+      from: () => ({
+        where: (w: unknown) => {
+          wheres.push(w)
+          return Promise.resolve(storedKey ? [storedKey] : [])
+        },
+      }),
+    }),
     update: () => ({
       set: () => ({
         where: (w: unknown) => {
           wheres.push(w)
-          return { returning: () => Promise.resolve(updatedRow ? [updatedRow] : []) }
+          return {
+            returning: () => {
+              const { keyHash: _secret, ...rest } = storedKey!
+              return Promise.resolve([{ ...rest, revokedAt: new Date() }])
+            },
+          }
         },
       }),
     }),
@@ -68,7 +83,16 @@ const handler = (await import('./[keyId].delete')).default as unknown as (
   e: unknown,
 ) => Promise<Record<string, unknown>>
 
-const revoke = () => handler(fakeEvent({ params: { projectId: PROJECT.id, keyId: 'k-1' } }))
+const revoke = (keyId = KEY_ID, context?: FakeEvent['context']) =>
+  handler(fakeEvent({ params: { projectId: PROJECT.id, keyId }, ...(context ? { context } : {}) }))
+
+const as = (role: string) =>
+  requireProjectAccess.mockResolvedValue({
+    project: PROJECT,
+    organization: ORG,
+    role,
+    userId: 'user-1',
+  })
 
 /** Every leaf `eq` the update was narrowed with, flattened. */
 function narrowedOn(): string[] {
@@ -87,32 +111,48 @@ beforeEach(() => {
   wheres.length = 0
   cleared.length = 0
   auditEvents.length = 0
-  updatedRow = {
-    id: 'k-1',
+  storedKey = {
+    id: KEY_ID,
+    name: null,
     keyPrefix: 'pk_live',
     keyHash: 'hash-1',
     keyType: 'publishable',
-    revokedAt: new Date(),
+    environment: 'live',
+    revokedAt: null,
   }
   revokeMachineProjectRole.mockReset()
   revokeMachineProjectRole.mockResolvedValue(undefined)
   requireProjectAccess.mockReset()
-  requireProjectAccess.mockResolvedValue({
-    project: PROJECT,
-    organization: ORG,
-    role: 'admin',
-    userId: 'user-1',
-  })
+  as('admin')
 })
 
 describe('revoking an API key', () => {
-  it('requires project ADMIN, not editor', async () => {
-    // Key administration is one of the two things AC-D2 refuses to a machine,
-    // and the bar is what makes that refusal possible. Asserted on the argument
-    // rather than the outcome: a gate called with the wrong minimum passes its
-    // own happy path.
+  it('an editor stops test keys for apps, and no others', async () => {
+    as('editor')
+    for (const kind of [
+      { environment: 'live', keyType: 'publishable' },
+      { environment: 'test', keyType: 'secret' },
+    ]) {
+      storedKey = { ...storedKey, ...kind }
+      await expect(revoke()).rejects.toMatchObject({ statusCode: 403 })
+    }
+    expect(auditEvents).toEqual([])
+    storedKey = { ...storedKey, environment: 'test', keyType: 'publishable' }
     await revoke()
-    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'admin')
+    expect(auditEvents).toHaveLength(1)
+    // Asserted on the argument too: viewers must be stopped by the gate itself.
+    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'editor')
+  })
+
+  it('🔴 a key cannot stop keys', async () => {
+    const machine = { auth: { sub: 'machine:k-1', tenant: ORG.id } }
+    await expect(revoke(KEY_ID, machine)).rejects.toMatchObject({ statusCode: 403 })
+    expect(auditEvents).toEqual([])
+  })
+
+  it('404s on an id that is not one, without asking the database', async () => {
+    await expect(revoke('k-1')).rejects.toMatchObject({ statusCode: 404 })
+    expect(wheres).toEqual([])
   })
 
   it('🔴 writes the audit event, with the key id and a readable label', async () => {
@@ -121,25 +161,28 @@ describe('revoking an API key', () => {
     expect(auditEvents).toHaveLength(1)
     expect(auditEvents[0]).toMatchObject({
       action: 'api_key.revoked',
-      payload: { targetType: 'api_key', targetId: 'k-1', organizationId: ORG.id },
+      payload: { targetType: 'api_key', targetId: KEY_ID, organizationId: ORG.id },
     })
     expect(auditEvents[0]!.payload.targetLabel).toContain('pk_live')
   })
 
-  it('narrows the update on BOTH the key id and the project id', async () => {
+  it('looks the key up on BOTH the key id and the project id', async () => {
     // The tenant boundary. Without the projectId leg, a project admin could
     // revoke another project's key by id — and the 404 below would never fire.
     await revoke()
-    expect(narrowedOn()).toEqual(expect.arrayContaining([`id=k-1`, `projectId=${PROJECT.id}`]))
+    expect(narrowedOn()).toEqual(
+      expect.arrayContaining([`id=${KEY_ID}`, `projectId=${PROJECT.id}`]),
+    )
   })
 
   it('clears what is remembered for the key, and never answers with its hash', async () => {
     expect(await revoke()).not.toHaveProperty('keyHash')
-    expect(cleared).toEqual([[PROJECT.id, { keyHash: 'hash-1', keyPrefix: 'pk_live' }]])
+    expect(cleared).toHaveLength(1)
+    expect(cleared[0]).toMatchObject([PROJECT.id, { keyHash: 'hash-1', keyPrefix: 'pk_live' }])
   })
 
   it('404s when the key is not in this project, and writes NO audit event', async () => {
-    updatedRow = null
+    storedKey = null
     await expect(revoke()).rejects.toMatchObject({ statusCode: 404 })
     expect(auditEvents).toEqual([])
     expect(cleared).toEqual([])
@@ -152,12 +195,12 @@ describe('🔴 the PDP tuple is deleted only for a SECRET key', () => {
   // calling revoke for one would ask the PDP to delete something that was never
   // granted. The pair is what makes either cell mean anything.
   it('deletes it for sk_', async () => {
-    updatedRow = { id: 'k-1', keyPrefix: 'sk_live', keyType: 'secret', revokedAt: new Date() }
+    storedKey = { ...storedKey, keyPrefix: 'sk_live', keyType: 'secret' }
     await revoke()
     expect(revokeMachineProjectRole).toHaveBeenCalledWith(
       expect.anything(),
       PROJECT.id,
-      'k-1',
+      KEY_ID,
       'editor',
     )
   })
@@ -185,7 +228,7 @@ describe('🔴 RECORDED, not cured: a PDP failure leaves a revoke with no audit 
     // PDP write fails. That is the shape this endpoint does not have. Fixing it
     // changes behaviour on a pre-existing endpoint, so it is written down here
     // rather than changed under a task that asked for test files.
-    updatedRow = { id: 'k-1', keyPrefix: 'sk_live', keyType: 'secret', revokedAt: new Date() }
+    storedKey = { ...storedKey, keyPrefix: 'sk_live', keyType: 'secret' }
     revokeMachineProjectRole.mockRejectedValue(new Error('pdp down'))
     await expect(revoke()).rejects.toThrow('pdp down')
     expect(auditEvents).toEqual([])

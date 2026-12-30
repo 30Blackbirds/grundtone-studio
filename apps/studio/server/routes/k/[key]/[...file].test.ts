@@ -9,6 +9,8 @@ interface KeyRow {
   organizationId: string
   allowedOrigins: string[]
   rateLimit: number
+  keyType: string
+  environment: string
 }
 let nextDbRows: KeyRow[] = []
 // Suspension rows (kontrakt §8a): select().from().where() without innerJoin
@@ -44,6 +46,8 @@ vi.mock('~~/server/db/schema', () => ({
     allowedOrigins: 'allowed_origins',
     rateLimit: 'rate_limit',
     keyHash: 'key_hash',
+    keyType: 'key_type',
+    environment: 'environment',
     revokedAt: 'revoked_at',
   },
   project: { id: 'id', organizationId: 'organization_id' },
@@ -56,6 +60,12 @@ vi.mock('~~/server/lib/key-usage', () => ({
   recordKeyUse: (hash: string) => {
     recordedUses.push(hash)
   },
+}))
+// What the draft holds is draft-files.test.ts; here only when it is asked.
+let draft: Record<string, string> | null = null
+vi.mock('~~/server/lib/draft-files', () => ({
+  draftFile: async (_projectId: string, file: string) =>
+    draft ? (draft[file] ?? null) : undefined,
 }))
 // The CDN in front: what it would do when it is told to forget.
 let onPurge: (projectId: string, opts?: unknown) => void = () => {}
@@ -94,13 +104,15 @@ const handler = (await import('./[...file].get')).default as unknown as (
 let testCounter = 0
 function fresh(opts: Partial<KeyRow> = {}): { key: string; projectId: string; row: KeyRow } {
   testCounter += 1
-  const key = `pk_test_${testCounter.toString().padStart(4, '0')}`
+  const key = `pk_live_${testCounter.toString().padStart(4, '0')}`
   const projectId = `proj-${testCounter}`
   const row: KeyRow = {
     projectId,
     organizationId: `org-${testCounter}`,
     allowedOrigins: opts.allowedOrigins ?? [],
     rateLimit: opts.rateLimit ?? 1000,
+    keyType: opts.keyType ?? 'publishable',
+    environment: opts.environment ?? 'live',
   }
   return { key, projectId, row }
 }
@@ -111,6 +123,7 @@ beforeEach(() => {
   storage.clear()
   onPurge = () => {}
   duringRead = null
+  draft = null
 })
 
 describe('GET /k/[key]/[file]', () => {
@@ -543,5 +556,74 @@ describe('clearing', () => {
     stop(projectId, key)
     await expect(css(key)).rejects.toMatchObject({ statusCode: 401 })
     expect(told).toEqual([[projectId, { keyPrefixes: [key.slice(0, 12)] }]])
+  })
+})
+
+describe('a test key for apps', () => {
+  const css = (key: string, headers = {}) => {
+    const event = fakeEvent({ params: { key, file: 'tokens.css' }, headers })
+    return { event, body: handler(event) }
+  }
+  function brand(over: Partial<KeyRow> = {}) {
+    const { key, projectId, row } = fresh({ environment: 'test', ...over })
+    nextDbRows = [row]
+    const path = `p/${projectId}/current.css`
+    storage.set(path, 'published')
+    return { key, path }
+  }
+
+  it('gets the draft as it is at each request, and nobody may keep it', async () => {
+    const { key } = brand()
+    draft = { 'tokens.css': 'first' }
+    const { event, body } = css(key)
+    expect(await body).toBe('first')
+    expect(event.responseHeaders['cache-control']).toBe('no-store')
+    draft = { 'tokens.css': 'second' }
+    expect(await css(key).body).toBe('second')
+  })
+
+  it('gets what is published when there is no draft, also not kept', async () => {
+    const { key, path } = brand()
+    const { event, body } = css(key)
+    expect(await body).toBe('published')
+    expect(event.responseHeaders['cache-control']).toBe('no-store')
+    storage.set(path, 'published again')
+    expect(await css(key).body).toBe('published again')
+  })
+
+  it('does not get the published logo when the draft has none', async () => {
+    const { key, path } = brand()
+    storage.set(path.replace('.css', '/logo.svg'), '<svg/>')
+    draft = {}
+    await expect(handler(fakeEvent({ params: { key, file: 'logo.svg' } }))).rejects.toMatchObject({
+      statusCode: 404,
+    })
+  })
+
+  it('says it when there is neither, and a cache may not keep that', async () => {
+    const { key, path } = brand()
+    storage.delete(path)
+    const { event, body } = css(key)
+    await expect(body).rejects.toMatchObject({ statusCode: 404, message: 'Not published yet' })
+    expect(event.responseHeaders['cache-control']).toBe('no-store')
+  })
+
+  it('is refused on other domains, like any key', async () => {
+    const { key } = brand({ allowedOrigins: ['acme.com'] })
+    draft = { 'tokens.css': 'first' }
+    await expect(css(key, { origin: 'https://evil.example' }).body).rejects.toMatchObject({
+      statusCode: 403,
+    })
+  })
+
+  it.each([
+    { environment: 'live', keyType: 'publishable' },
+    { environment: 'test', keyType: 'secret' },
+  ])('is the only kind that sees the draft: not %o', async (kind) => {
+    const { key } = brand(kind)
+    draft = { 'tokens.css': 'first' }
+    const { event, body } = css(key)
+    expect(await body).toBe('published')
+    expect(event.responseHeaders['cache-control']).toBe('public, max-age=60, must-revalidate')
   })
 })

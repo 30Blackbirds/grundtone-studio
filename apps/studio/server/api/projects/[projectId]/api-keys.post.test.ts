@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createHash } from 'node:crypto'
-import { fakeEvent, mockH3, PROJECT, ORG } from '~~/tests/helpers/endpoint-fixtures'
+import { fakeEvent, mockH3, PROJECT, ORG, type FakeEvent } from '~~/tests/helpers/endpoint-fixtures'
 
 // First cells for key minting (869fbuf68). It had none, so its audit event was
 // unproven — and so was the property the whole key design rests on: that only
@@ -24,6 +24,7 @@ vi.stubGlobal('getRouterParam', h3.getRouterParam)
 vi.stubGlobal('createError', h3.createError)
 vi.stubGlobal('readBody', h3.readBody)
 vi.stubGlobal('defineRouteMeta', () => {})
+vi.mock('h3', () => mockH3())
 vi.mock('drizzle-orm', () => ({ eq: (c: unknown, v: unknown) => ({ op: 'eq', c, v }) }))
 
 let inserted: Record<string, unknown> | null = null
@@ -37,6 +38,7 @@ vi.mock('~~/server/db', () => ({
           return Promise.resolve([
             {
               id: 'key-1',
+              name: vals.name,
               keyPrefix: vals.keyPrefix,
               keyType: vals.keyType,
               environment: vals.environment,
@@ -80,7 +82,22 @@ const handler = (await import('./api-keys.post')).default as unknown as (
   e: unknown,
 ) => Promise<Record<string, unknown>>
 
-const mint = (body: unknown = {}) => handler(fakeEvent({ params: { projectId: PROJECT.id }, body }))
+const mint = (body: object = {}, context?: FakeEvent['context']) =>
+  handler(
+    fakeEvent({
+      params: { projectId: PROJECT.id },
+      body: { name: 'Black Dog shop', ...body },
+      ...(context ? { context } : {}),
+    }),
+  )
+
+const as = (role: string) =>
+  requireProjectAccess.mockResolvedValue({
+    project: PROJECT,
+    organization: ORG,
+    role,
+    userId: 'user-1',
+  })
 
 beforeEach(() => {
   inserted = null
@@ -89,21 +106,48 @@ beforeEach(() => {
   grantMachineProjectRole.mockReset()
   grantMachineProjectRole.mockResolvedValue(undefined)
   requireProjectAccess.mockReset()
-  requireProjectAccess.mockResolvedValue({
-    project: PROJECT,
-    organization: ORG,
-    role: 'admin',
-    userId: 'user-1',
-  })
+  as('admin')
 })
 
 describe('minting an API key', () => {
-  it('requires project ADMIN, not editor', async () => {
-    // Key administration is one of the two things AC-D2 refuses to a machine.
-    // Asserted on the argument: a gate called with 'editor' passes its own
-    // happy path and would let any token editor mint credentials.
-    await mint()
-    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'admin')
+  it('an editor makes a test key for apps, and no other kind', async () => {
+    as('editor')
+    await mint({ environment: 'test' })
+    expect(inserted).toMatchObject({ environment: 'test', keyType: 'publishable' })
+    // Asserted on the argument too: viewers must be stopped by the gate itself.
+    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'editor')
+  })
+
+  it.each([
+    { environment: 'live' },
+    {},
+    { environment: 'live', keyType: 'secret' },
+    // It would edit the brand after the person who made it no longer may.
+    { environment: 'test', keyType: 'secret' },
+  ])('refuses an editor who asks for %o', async (body) => {
+    as('editor')
+    await expect(mint(body)).rejects.toMatchObject({
+      statusCode: 403,
+      data: { code: 'admin_required' },
+    })
+    expect(inserted).toBeNull()
+  })
+
+  it('🔴 a key cannot make keys, not even a test key', async () => {
+    as('editor')
+    const machine = { auth: { sub: 'machine:k-1', tenant: ORG.id } }
+    await expect(mint({ environment: 'test' }, machine)).rejects.toMatchObject({ statusCode: 403 })
+    expect(inserted).toBeNull()
+  })
+
+  it.each([undefined, '', '   ', 'x'.repeat(61)])('needs a name, not %o', async (name) => {
+    await expect(mint({ name })).rejects.toMatchObject({ statusCode: 400 })
+    expect(inserted).toBeNull()
+  })
+
+  it('takes 60 characters, without the spaces around them', async () => {
+    await mint({ name: `  ${'x'.repeat(60)} ` })
+    expect(inserted).toMatchObject({ name: 'x'.repeat(60) })
   })
 
   it('🔴 writes the audit event with the key id, a label and the key SHAPE', async () => {
@@ -117,12 +161,12 @@ describe('minting an API key', () => {
       targetType: 'api_key',
       targetId: 'key-1',
       organizationId: ORG.id,
-      after: { keyType: 'publishable', rateLimit: 500 },
+      after: { name: 'Black Dog shop', keyType: 'publishable', rateLimit: 500 },
     })
-    expect(auditEvents[0]!.targetLabel).toContain('pk_')
+    expect(auditEvents[0]!.targetLabel).toMatch(/^Black Dog shop, pk_live_.* \(Main\)$/)
   })
 
-  it('defaults to a publishable key on an empty body', async () => {
+  it('defaults to a live key for apps', async () => {
     await mint({})
     expect(inserted).toMatchObject({ keyType: 'publishable', rateLimit: 1000 })
   })

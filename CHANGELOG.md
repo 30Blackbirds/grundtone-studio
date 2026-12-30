@@ -6,8 +6,23 @@ user-facing change rather than a single release tag. The companion SDK
 
 ## Unreleased
 
+### Changed
+
+- **A test key for an app now gets the draft.** It got the published theme before, so an app that
+  has one shows the draft from this version on; give it a live key if that is not what you want. The
+  answer has `Cache-Control: no-store`, so a saved change shows at the next load. With no draft it
+  gets what is published. Live keys and server keys are as before.
+- **A new key needs a name**, 1 to 60 characters: `POST /api/projects/{id}/api-keys` takes `name`
+  and answers `400` without it. For keys made with a provisioning key it is optional. Older keys
+  show how they start until they get a name.
+
 ### Added
 
+- **Editors can make, see and stop test keys.** All other keys still need an admin of the brand. An
+  API key can never handle keys.
+- **A key can change.** `PATCH /api/projects/{id}/api-keys/{keyId}` takes `name` and
+  `allowedOrigins`; the key itself stays the same. The activity says what changed
+  (`api_key.updated`). There is no screen for it yet.
 - **A draft can be deleted.** "Delete draft" asks first, and the editor then shows what is live.
   Apps do not notice. Files that only the draft used are removed. `DELETE /api/projects/{id}/config`
   answers `204`, `404` with `no_draft`, or `409` with `never_published`. Saving a theme that is the

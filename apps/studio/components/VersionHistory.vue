@@ -112,7 +112,7 @@
     if (v.publishedByEmail === REDACTED_EMAIL) return t('versions.formerMember')
     const name = v.publishedBy && names.value?.[v.publishedBy]
     if (name || v.publishedByEmail) return name || v.publishedByEmail
-    if (v.publishedByKey) return t('versions.byKeyName', { key: `${v.publishedByKey}…` })
+    if (v.publishedByKey) return t('versions.byKeyName', { key: v.publishedByKey })
     return v.publishedBy?.startsWith('machine:') ? t('versions.byKey') : null
   }
 

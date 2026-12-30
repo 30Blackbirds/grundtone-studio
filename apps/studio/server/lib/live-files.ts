@@ -3,7 +3,7 @@ import { db } from '../db'
 import { activeVersion, configVersion, fontLicenceAttestation } from '../db/schema'
 import { hasHash, referencedAssets } from './asset-upload'
 import { withBrandLock, type Tx } from './brand-lock'
-import { curatedFontFiles } from './curated-fonts'
+import { curatedFontsOf } from './curated-fonts'
 import { clearBrand } from './served'
 import { copyObject, deleteObject, listObjects, objectExists, paths, putObject } from './storage'
 import type { Tokens } from './tokens'
@@ -21,16 +21,7 @@ interface VersionFile {
 
 /** Every logo and font file a version needs, uploaded or from the list of fonts. */
 export function versionFiles(tokens: Tokens): VersionFile[] {
-  const slots = tokens.typography?.slots
-  const curated = (['heading', 'body'] as const).flatMap((key) => {
-    const slot = slots?.[key]
-    return slot?.source === 'curated'
-      ? curatedFontFiles(slot.family, slot.weights, key).map((f) => ({
-          name: f.name,
-          contentType: 'font/woff2',
-        }))
-      : []
-  })
+  const curated = curatedFontsOf(tokens).map((f) => ({ name: f.name, contentType: 'font/woff2' }))
   return [...referencedAssets(tokens), ...curated]
 }
 

@@ -29,6 +29,12 @@ export function auditObject(row: AuditViewRow): string {
   return row.targetLabel || summary
 }
 
+interface ActorKey {
+  name: string | null
+  keyPrefix: string
+  keyType: string
+}
+
 /**
  * The key behind a machine actor, if the row has one. `known` means the API
  * resolved it within this org; a `machine:` actor it could not resolve (the key
@@ -36,8 +42,8 @@ export function auditObject(row: AuditViewRow): string {
  */
 export function machineActor(row: {
   actorUserId: string | null
-  actorKey?: { keyPrefix: string; keyType: string } | null
-}): { known: true; keyPrefix: string; keyType: string } | { known: false } | null {
+  actorKey?: ActorKey | null
+}): ({ known: true } & ActorKey) | { known: false } | null {
   if (row.actorKey) return { known: true, ...row.actorKey }
   if (row.actorUserId?.startsWith('machine:')) return { known: false }
   return null

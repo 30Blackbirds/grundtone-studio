@@ -121,6 +121,7 @@ async function exportOf(
     .select({
       id: apiKey.id,
       projectId: apiKey.projectId,
+      name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
       environment: apiKey.environment,

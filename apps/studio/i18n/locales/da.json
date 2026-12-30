@@ -305,8 +305,8 @@
     "draftWaiting": "Kladde, der ikke er publiceret",
     "notFound": "Brandet blev ikke fundet",
     "loadFailed": "Brandet kunne ikke hentes. Genindlæs siden, og prøv igen.",
-    "keysAdminOnly": "Kun administratorer af brandet kan se og lave API-nøgler",
-    "keysAdminOnlyBody": "Bed en ejer eller manager i teamet om en nøgle eller om at blive administrator.",
+    "keysAdminOnly": "Kun redaktører og administratorer af brandet kan se API-nøgler",
+    "keysAdminOnlyBody": "Bed en ejer eller manager i teamet om en nøgle eller om at blive redaktør.",
     "state": {
       "unsaved": "Ikke gemt",
       "draft": "Kladden er gemt",
@@ -719,9 +719,13 @@
     "dismiss": "Færdig",
     "revoke": "Stop nøgle",
     "confirmRevoke": "Apps, der bruger den, får ikke længere temaet. Det kan ikke fortrydes.",
-    "envTooltip": "Begge får den publicerede version. En testnøgle holder dine egne tests adskilt fra den rigtige brug.",
+    "envTooltip": "Live får den publicerede version. Test får kladden, så du kan se den i din app, før du publicerer.",
     "neverUsed": "Aldrig brugt",
     "colKey": "Nøgle",
+    "name": "Navn",
+    "nameHelp": "Fx navnet på den app, der skal bruge nøglen.",
+    "nameNeeded": "Giv nøglen et navn på højst {max} tegn.",
+    "testOnly": "Du kan lave testnøgler. De viser kladden, så du kan se den i en app, før den publiceres. En administrator laver nøgler til live.",
     "colEnv": "Brug",
     "colLastUsed": "Sidst brugt",
     "colCreated": "Lavet",
@@ -747,7 +751,7 @@
     "closeUncopiedBody": "Nøglen er ikke kopieret med knappen. Du kan ikke få den at se igen.",
     "closeUncopied": "Luk",
     "keepOpen": "Behold den åben",
-    "confirmRevokeTitle": "Stop nøglen {key}…?",
+    "confirmRevokeTitle": "Stop nøglen {key}?",
     "confirmLastUsed": "Sidst brugt: {when}",
     "revokeFailed": "Nøglen blev ikke stoppet. Prøv igen."
   },
@@ -875,6 +879,7 @@
       "provisioning_key.created": "Oprettede provisioning-nøgle",
       "provisioning_key.revoked": "Tilbagekaldte provisioning-nøgle",
       "api_key.revoked": "Tilbagekaldte API-nøgle",
+      "api_key.updated": "Ændrede API-nøgle",
       "config.published": "Publicerede konfiguration",
       "config.activated": "Aktiverede version",
       "config.draft_saved": "Gemte kladde-konfiguration",
@@ -921,7 +926,7 @@
       "time": "Hvornår",
       "ip": "IP-adresse"
     },
-    "keyActor": "{type} {prefix}…",
+    "keyActor": "{type} {key}",
     "deletedKeyActor": "Slettet nøgle",
     "keyTypes": {
       "provisioning": "Provisioning-nøgle",
@@ -1085,7 +1090,7 @@
     "cancel": "Annullér"
   },
   "toasts": {
-    "draftSaved": "Kladde gemt",
+    "draftSaved": "Kladden er gemt. En testnøgle viser den nu.",
     "keyRevoked": "Nøglen er stoppet",
     "versionActivated": "Version {version} er live",
     "memberRemoved": "Personen er fjernet",
@@ -1123,6 +1128,7 @@
     "keysHelp": {
       "summary": "Hvad er forskellen på en nøgle til en app og en til en server?",
       "pk": "Til en app (pk_): læser det publicerede tema. Den er lavet til at kunne ses i din kode og i webadresser, og den kan ikke ændre noget.",
+      "test": "En testnøgle til en app viser kladden, så snart den er gemt. Uden en kladde viser den det publicerede tema. Brug den aldrig i den app, andre bruger.",
       "sk": "Til en server (sk_): kan ændre temaet gennem API’et, fx fra et build. Gem den sammen med dine andre hemmeligheder, aldrig i koden."
     }
   },

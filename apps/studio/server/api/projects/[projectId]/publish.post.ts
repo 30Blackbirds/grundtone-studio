@@ -10,10 +10,9 @@ import { goLive, missingUploads } from '~~/server/lib/live-files'
 import { draftChanged, promoteDraft, revisionOf } from '~~/server/lib/promote-draft'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { copyObject, paths, putObject } from '~~/server/lib/storage'
-import { renderTokensCss } from '~~/server/lib/css-renderer'
+import { renderTheme } from '~~/server/lib/render-theme'
 import { referencedAssets } from '~~/server/lib/asset-upload'
-import { curatedFontFiles, readCuratedFont } from '~~/server/lib/curated-fonts'
-import { tokensSchema, type Tokens } from '~~/server/lib/tokens'
+import { curatedFontsOf, readCuratedFont } from '~~/server/lib/curated-fonts'
 import { NOTE_MAX } from '~~/lib/limits'
 import { poorPairs } from '~~/utils/contrast-pairs'
 
@@ -85,8 +84,7 @@ export default defineEventHandler(async (event) => {
   // check refuses early; Phase A repeats it under the lock (null = already a brand).
   const brandClaim = await assertBrandCapacity(access.organization.id, projectId)
 
-  const validated = tokensSchema.parse(draft.tokensJson)
-  const tokens = validated as Tokens
+  const { tokens, json, css } = renderTheme(draft.tokensJson)
 
   // A warning, never a block: with the yes it always goes on. Scripts say it too,
   // or the check would only be on the screen.
@@ -110,9 +108,6 @@ export default defineEventHandler(async (event) => {
       data: { code: 'draft_files_missing' },
     })
   }
-
-  const json = JSON.stringify(tokens, null, 2)
-  const css = renderTokensCss(tokens)
 
   const [{ value: maxVersion }] = await db
     .select({ value: max(configVersion.version) })
@@ -152,21 +147,12 @@ export default defineEventHandler(async (event) => {
   // Kuraterede fonte: de VALGTE vægte læses fra @fontsource-pakkerne på disk
   // og skrives ind i projektets eget fonts/-præfiks, så kurateret og custom
   // serveres uniformt via /k og CSS'ens relative url()'er bare virker.
-  const slots = tokens.typography?.slots
-  const curated = (
-    await Promise.all(
-      (['heading', 'body'] as const).map(async (slotKey) => {
-        const slot = slots?.[slotKey]
-        if (slot?.source !== 'curated') return []
-        return Promise.all(
-          curatedFontFiles(slot.family, slot.weights, slotKey).map(async (f) => ({
-            name: f.name,
-            body: await readCuratedFont(slot.family, f.weight),
-          })),
-        )
-      }),
-    )
-  ).flat()
+  const curated = await Promise.all(
+    curatedFontsOf(tokens).map(async (f) => ({
+      name: f.name,
+      body: await readCuratedFont(f.family, f.weight),
+    })),
+  )
   await Promise.all([
     putObject(p.versionedJson(nextVersion), json, {
       contentType: 'application/json',

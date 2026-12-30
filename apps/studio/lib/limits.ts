@@ -14,3 +14,6 @@ export const MAX_ASSET_BYTES = 512 * 1024
 
 /** The note on a published version. */
 export const NOTE_MAX = 500
+
+/** Longest name of an API key. */
+export const KEY_NAME_MAX = 60
