@@ -1,40 +1,47 @@
 <script setup lang="ts">
   import { isInformationalPath } from '~~/middleware/auth-decision'
+  import { fieldStyle, WALL_COLORS } from '~~/utils/tones'
 
   const { t } = useI18n()
   const route = useRoute()
 
-  // 🔴 A SHELL-LESS PAGE NEEDS A WAY BACK, and it belongs here rather than on
-  // each page ([designer], KH-1027). The visitor arrives from the footer of
-  // /login — a page with no navigation of its own — and on /dpa today there is
-  // nothing to click: no sidebar, no header, no link home. Putting it in the
-  // shared layout means the next footer page inherits the way back instead of
-  // quietly not having one.
-  //
-  // Not on the auth entry points or mid-flow landings: there the visitor is
-  // going FORWARD, and a competing control is worse than none.
-  const showBack = computed(() => isInformationalPath(route.path))
+  // A page people read (terms, privacy, guides) is reached from the footer and
+  // has no menu, so it needs a way back. On the way in, the visitor is going
+  // forward, and the wall of brand colours keeps them company instead.
+  const reading = computed(() => isInformationalPath(route.path))
 </script>
 
 <template>
-  <div class="auth-shell">
+  <div class="auth-shell" :class="{ 'auth-shell--reading': reading }">
     <GTSkipLink href="#main">{{ t('skip.toContent') }}</GTSkipLink>
-    <!-- Shell-less, as the R9 prototype: the card carries the mark and the
-         product name, so there is no header ([designer] 2026-09-17). The
-         language must stay selectable before login, so the switch sits as a
-         quiet control under the card. -->
-    <main id="main" class="auth-shell__main">
-      <NuxtLink v-if="showBack" to="/login" class="auth-shell__back">
-        {{ t('auth.backToSignIn') }}
-      </NuxtLink>
-      <slot />
-      <div class="auth-shell__lang">
+    <div v-if="!reading" class="auth-wall" aria-hidden="true">
+      <!-- The colours are example data, so they are bound, not themed. -->
+      <span
+        v-for="color in WALL_COLORS"
+        :key="color"
+        class="auth-wall__brand"
+        :style="fieldStyle(color)"
+      >
+        <ToneBars :color="color" class="auth-wall__tones" on-field />
+      </span>
+    </div>
+    <div class="auth-shell__page">
+      <header class="auth-shell__top">
+        <p class="auth-shell__name">
+          <!-- Self-hosted on purpose, never a CDN: see public/brand/VENDORED.md. -->
+          <img src="/brand/logo-32x32.png" width="24" height="24" alt="" class="brand-logo" />
+          {{ t('app.name') }}
+        </p>
         <LanguageSwitch />
-      </div>
-    </main>
-    <AppFooter />
-    <!-- Same toast host as the app shell (UX-audit finding 1): auth flows
-         (sign-up, verify, invitations) can confirm actions too. -->
+      </header>
+      <main id="main" class="auth-shell__main" tabindex="-1">
+        <NuxtLink v-if="reading" to="/login" class="auth-shell__back">
+          {{ t('auth.backToSignIn') }}
+        </NuxtLink>
+        <slot />
+      </main>
+      <AppFooter />
+    </div>
     <GTToastContainer />
   </div>
 </template>

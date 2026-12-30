@@ -512,72 +512,105 @@ main {
   }
 }
 
-/* ── Auth shell (redesign R9) ────────────────────────────────────────────
-   Pre-login screens: vertically centered card per the R9 prototype. Layout
-   only — surfaces/borders ride on grundtone utilities. */
-
+/* ── Before sign-in ──────────────────────────────────────────────────────
+   Five example brands beside the form, and above it on a small screen. */
 .auth-shell {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 8rem 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
+  background-color: var(--color-surface);
+}
+
+.auth-shell--reading {
+  grid-template-rows: 1fr;
   background-color: var(--color-background);
 }
 
-.auth-shell__main {
+.auth-wall {
+  display: flex;
+}
+
+.auth-wall__brand {
   flex: 1;
+  overflow: hidden;
+  background-color: var(--field);
+}
+
+.auth-wall__tones {
+  height: 72%;
+}
+
+.auth-shell__page {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+.auth-shell__top {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+}
+
+.auth-shell__name {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.auth-shell__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   justify-content: center;
+  padding: 1.5rem;
 }
 
-.auth-shell__lang {
-  margin-top: -1.5rem; /* sits close under the card's bottom margin */
+.auth-shell--reading .auth-shell__main {
+  justify-content: flex-start;
 }
 
-/* The way back out of a shell-less informational page ([designer], KH-1027).
-   `align-self: flex-start` because the parent centres its children: without it
-   the link would sit under the page title in the middle of the column, reading
-   as part of the content rather than as a way out of it. */
 .auth-shell__back {
   align-self: flex-start;
-  margin: 1.5rem 0 0 1.5rem;
+}
+
+.auth-shell__main:focus {
+  outline: none;
 }
 
 .auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  box-sizing: border-box;
   width: 100%;
-  max-width: 21.25rem; /* 340px, R9 prototype au__card */
-  margin: 2.5rem auto;
-  border-radius: var(--radius-md);
-}
-
-.auth-card__logo {
-  display: block;
-  margin: 0 auto 0.875rem;
+  max-width: 27rem;
+  margin: 0 auto;
 }
 
 .auth-card__title {
-  margin: 0 0 1.125rem;
-  text-align: center;
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-semibold);
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.1;
 }
 
-.auth-card a {
-  color: var(--color-primary);
-}
+@media (width >= 960px) {
+  .auth-shell:not(.auth-shell--reading) {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
 
-/* [designer] 2026-09-17: a link alone on its own line is already a link by
-   position and colour, so no underline (as the prototype). A link inline in
-   a sentence ("No account? Sign up") keeps the underline: colour alone must
-   not be the only cue (WCAG 1.4.1). */
-.auth-card__standalone-link {
-  text-decoration: none;
-}
-
-.auth-card__standalone-link:hover,
-.auth-card__standalone-link:focus-visible {
-  text-decoration: underline;
+  /* The wall stays while a long form scrolls. */
+  .auth-wall {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
 }
 
 /* A11y: standard visually-hidden (screen-reader-only) utility — grundtone
@@ -594,12 +627,11 @@ main {
   border: 0;
 }
 
-/* R9 "eller"-separator on the login card (task #13 magic-link path) */
+/* "or" between the password form and the other ways in. */
 .auth-separator {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin: 1.25rem 0;
 }
 
 .auth-separator::before,
@@ -636,60 +668,6 @@ main {
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--color-border-light, var(--color-border-medium));
   font-size: 0.875rem;
-}
-
-/* Verify-flowet (/verify + /verify/done, forlæg redesign-verify-*.html):
-   grundtone har endnu ingen spinner/status-ikon-atomer — upstream-kandidater.
-   Farverne er token-slots med forlæggets faldback-ramp. */
-.verify-spinner {
-  width: 2.125rem;
-  height: 2.125rem;
-  border-radius: 999px;
-  border: 3px solid var(--color-surface-alt);
-  border-top-color: var(--color-primary);
-  margin: 0 auto 1.125rem;
-  animation: verify-spin 0.8s linear infinite;
-}
-
-@keyframes verify-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Designer-note i forlægget: reduced motion = statisk indikator, ingen spin. */
-@media (prefers-reduced-motion: reduce) {
-  .verify-spinner {
-    animation: none;
-    border-color: var(--color-primary);
-    opacity: 0.4;
-  }
-}
-
-.verify-icon {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 0.875rem;
-  font-size: 1.25rem;
-}
-
-.verify-icon--ok {
-  background: var(--color-success-light);
-  color: var(--color-success-dark);
-}
-
-.verify-icon--warn {
-  background: var(--color-warning-light);
-  color: var(--color-warning-dark);
-}
-
-.verify-icon--neutral {
-  background: var(--color-surface-alt);
-  color: var(--color-text-tertiary);
 }
 
 /* Legal-tabellerne (privacy §6/§7 + sub-processors) er bredere end prosa-
@@ -891,32 +869,12 @@ main {
   background: var(--color-primary);
 }
 
-/* 🔴 ONE TREATMENT FOR THE CARD ROW, because giving it to one row at a time is
-   how studio#298 ended up curing 2 of 7 (KH-1124 follow-up, riff inb66wty).
-
-   The shape is a flex row with `justify-between`: an info column on the left
-   (name + email, or a key prefix) and actions on the right (a badge, a button).
-   A flex item defaults to `min-width: auto`, so the info column refuses to go
-   below its longest unbreakable word — an email address — and pushes the
-   actions past the right edge.
-
-   MEASURED BEFORE, at 375 (clientWidth verified in the same call):
-     project Members tab   en  doc 36  row past 35   ·  da  doc 60  row past 60
-     /orgs/<slug>/members  en  doc 49  invite  50    ·  da  doc 70  invite  70,
-                                                         members  9 each
-     1440, both surfaces: doc 0, every row 1072px — desktop was already fine
-     and must stay that way.
-
-   It is the same cure #298 applied to the API-key row (`min-w-0` on the info
-   column plus letting the long string wrap), lifted to one class so the next
-   row of this shape inherits it instead of being found by a designer.
-
-   Only the FIRST child is allowed to shrink. Putting `min-width: 0` on every
-   child would let the action column collapse too, squashing a button — the
-   info column is the one that has to give. */
-.card-row > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
+/* One part of a settings page. */
+.settings-part {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 40rem;
 }
 
 /* GTPageHeader draws its h1 at the size of an h2, so a page and its sections
@@ -938,56 +896,29 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* R8 onboarding (KH-1026), 1:1 with redesign-r8-onboarding.html's `.ob__steps`
-   / `.ob__seg` / `.ob__lbl`: four equal 4px segments, filled up to and
-   including the current step, and one line of text beneath. */
+/* The first steps: four equal parts, filled up to the current one. */
 .onboarding-progress {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .onboarding-progress__track {
   display: flex;
-  align-items: center;
   gap: 0.375rem;
 }
 
 .onboarding-progress__seg {
   flex: 1;
-  block-size: 4px;
-  border-radius: 999px;
-  background: var(--color-surface-alt);
+  block-size: 0.25rem;
+  background: var(--color-border-medium);
 }
 
 .onboarding-progress__seg--on {
   background: var(--color-primary);
 }
 
-.onboarding-progress__label {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-/* The prototype's `.ob__ic`: a 44px rounded square holding the step's glyph,
-   tinted 12% of primary. `color-mix` because the tint has to follow whatever
-   primary the brand resolves to, not a frozen hex. */
-.onboarding-step-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  border-radius: 0.6875rem;
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  color: var(--color-primary);
-}
-
-/* 19px/700 in the prototype — deliberately smaller than the page h1 above it,
-   so the wizard reads as one page with a step inside it rather than two
-   competing titles. */
-.onboarding-step-title {
-  font-size: 1.1875rem;
-  font-weight: 700;
+.onboarding-brand {
+  overflow: hidden;
+  border-radius: var(--radius-md);
 }

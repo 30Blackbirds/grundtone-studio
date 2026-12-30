@@ -48,17 +48,17 @@
   <AuthCard :title="t('auth.login.title')">
     <template v-if="error">
       <GTAlert variant="error" :heading="error" />
-      <GTButton v-if="wrongAccount" block class="mt-4" :loading="pending" @click="signOutAndRetry">
+      <GTButton v-if="wrongAccount" block :loading="pending" @click="signOutAndRetry">
         {{ t('verifyDone.signOutRetry') }}
       </GTButton>
-      <p v-else class="mt-4 mb-0 text-sm text-center">
-        <NuxtLink to="/login" class="auth-card__standalone-link">
+      <p v-else class="m-0">
+        <NuxtLink to="/login">
           {{ t('auth.signInLink.requestNew') }}
         </NuxtLink>
       </p>
     </template>
     <template v-else>
-      <p>{{ t('auth.signInLink.body') }}</p>
+      <p class="m-0">{{ t('auth.signInLink.body') }}</p>
       <GTButton block :loading="pending" :disabled="!link" @click="submit">
         {{ t('auth.login.submit') }}
       </GTButton>

@@ -38,28 +38,34 @@
 
 <template>
   <form class="flex flex-col gap-4" @submit.prevent="submit">
-    <p v-if="authMode === 'local'" class="text-tertiary m-0">{{ t('account.security.rule') }}</p>
+    <p v-if="authMode === 'local'" class="m-0">{{ t('account.security.rule') }}</p>
     <GTPasswordInput
       v-model="currentPassword"
+      :show-label="t('auth.showPassword')"
+      :hide-label="t('auth.hidePassword')"
       :label="t('account.security.currentPassword')"
       required
       autocomplete="current-password"
     />
     <GTPasswordInput
       v-model="newPassword"
+      :show-label="t('auth.showPassword')"
+      :hide-label="t('auth.hidePassword')"
       :label="t('account.security.newPassword')"
       required
       autocomplete="new-password"
     />
     <GTPasswordInput
       v-model="confirmPassword"
+      :show-label="t('auth.showPassword')"
+      :hide-label="t('auth.hidePassword')"
       :label="t('account.security.confirmPassword')"
       required
       autocomplete="new-password"
     />
     <GTAlert v-if="saved" variant="success" :heading="t('account.security.saved')" />
     <GTAlert v-if="error" variant="error" :heading="error" />
-    <div class="flex justify-end">
+    <div>
       <GTButton type="submit" :loading="pending">{{ t('account.security.submit') }}</GTButton>
     </div>
   </form>

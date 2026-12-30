@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
   import { ownsIdentity } from '~~/lib/account-identity'
   import { organization } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
@@ -44,7 +45,7 @@
     })
     saving.value = false
     if (res.error) {
-      saveError.value = res.error.message ?? t('orgSettings.error')
+      saveError.value = serverErrorText(t, res.error, 'orgSettings.error')
       return
     }
     toast.success(t('orgSettings.saved'))
@@ -67,7 +68,7 @@
     const res = await orgWrites.delete(activeOrg.value.id)
     deleting.value = false
     if (res.error) {
-      deleteError.value = res.error.message ?? t('orgSettings.deleteError')
+      deleteError.value = serverErrorText(t, res.error, 'orgSettings.deleteError')
       return
     }
     await navigateTo('/dashboard')
@@ -150,12 +151,3 @@
     </template>
   </section>
 </template>
-
-<style scoped>
-  .settings-part {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    max-width: 40rem;
-  }
-</style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { orgWrites } from '~~/lib/org-writes'
+  import { serverErrorText } from '~~/lib/server-errors'
 
   const open = defineModel<boolean>('open', { required: true })
   const { t } = useI18n()
@@ -17,7 +18,7 @@
     const res = await orgWrites.create(created)
     creating.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('orgs.createError')
+      error.value = serverErrorText(t, res.error, 'orgs.createError')
       return
     }
     open.value = false
@@ -31,10 +32,15 @@
 </script>
 
 <template>
-  <GTModal :open="open" :title="t('orgs.new')" @update:open="open = $event">
+  <GTModal
+    :open="open"
+    :title="t('orgs.new')"
+    :close-label="t('app.close')"
+    @update:open="open = $event"
+  >
     <form id="create-org-form" class="flex flex-col gap-4" @submit.prevent="create">
-      <GTInput v-model="name" :label="t('orgs.nameLabel')" required />
-      <GTInput v-model="slug" :label="t('orgs.slugLabel')" required pattern="[a-z0-9-]+" />
+      <GTInput v-model="name" :label="t('orgs.nameLabel')" block required />
+      <GTInput v-model="slug" :label="t('orgs.slugLabel')" block required pattern="[a-z0-9-]+" />
       <GTAlert v-if="error" variant="error" :heading="error" />
     </form>
     <template #footer>

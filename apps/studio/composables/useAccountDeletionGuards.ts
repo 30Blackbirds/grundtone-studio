@@ -25,10 +25,8 @@ export function isSoleOwnerOfOrg(
  * or delete the org first.
  */
 export async function checkAccountDeletionGuards(
-  userId: string | undefined,
+  userId: string,
 ): Promise<AccountDeletionGuardResult> {
-  if (!userId) return { blocked: false, soleOwnerOrgs: [] }
-
   const res = await organization.list({
     fetchOptions: { headers: useRequestHeaders(['cookie']) as HeadersInit },
   })

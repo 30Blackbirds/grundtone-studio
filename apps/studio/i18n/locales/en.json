@@ -2,15 +2,11 @@
   "app": {
     "name": "Grundtone Studio",
     "signOut": "Sign out",
-    "signIn": "Sign in",
-    "signUp": "Sign up",
     "create": "Create",
     "cancel": "Cancel",
     "save": "Save",
-    "delete": "Delete",
     "loading": "Loading …",
     "language": "Language",
-    "account": "Account",
     "close": "Close"
   },
   "footer": {
@@ -192,21 +188,21 @@
     "password": "Password",
     "name": "Name",
     "login": {
-      "title": "Sign in to Grundtone Studio",
+      "title": "Sign in",
       "submit": "Sign in",
-      "noAccount": "No account?",
-      "createAccount": "Sign up",
+      "noAccount": "No account yet?",
+      "createAccount": "Create account",
       "forgotPassword": "Forgot password?",
       "resetSuccess": "Your password has been updated. Sign in with your new password.",
-      "error": "Sign in failed",
+      "error": "You could not be signed in",
       "or": "or",
       "magicLink": {
-        "send": "Email me a login link",
-        "sentHeading": "Login link sent",
-        "sentBody": "We've sent a login link to {email}. It expires in 5 minutes.",
-        "emailRequired": "Enter your email first and we'll send the link there.",
-        "error": "Could not send the login link",
-        "sentBodyOwn": "If {email} has an account, a link is on its way. It works once and expires in 10 minutes."
+        "send": "Email me a sign-in link",
+        "sentHeading": "Check your email",
+        "sentBody": "A sign-in link is on its way to {email}. It works for 5 minutes.",
+        "emailRequired": "Write your email address first. The link goes there.",
+        "error": "The link could not be sent",
+        "sentBodyOwn": "If {email} has an account, a sign-in link is on its way. It works once, for 10 minutes."
       },
       "errors": {
         "invalid_credentials": "Wrong email or password.",
@@ -223,57 +219,51 @@
         "sign_up_other_address": "The invitation was sent to another email address. Use that one.",
         "wrong_password": "The current password is wrong.",
         "same_email": "That is the address you have now.",
-        "last_owner": "An organization would be left without an owner. Make someone else an owner first.",
+        "last_owner": "A team would be left without an owner. Make someone else an owner first.",
         "company_account": "Your company manages this. Change it there."
       },
       "deleted": "Your account is deleted."
     },
     "signup": {
-      "title": "Create your Grundtone Studio account",
-      "submit": "Sign up",
-      "haveAccount": "Already have an account?",
+      "title": "Create account",
+      "submit": "Create account",
+      "haveAccount": "Have an account?",
       "loginLink": "Sign in",
-      "error": "Could not create account",
+      "error": "The account could not be created",
       "inviteOnly": "You need an invitation",
       "inviteOnlyBody": "Only invited people can create an account in this Studio. Open the link in your invitation, or ask someone in the team to invite you.",
       "closed": "You cannot create an account here",
       "closedBody": "This Studio cannot send email. Ask the person who runs it for a link.",
       "passwordLater": "We email you a link where you choose your password."
     },
-    "captchaError": "Security check failed. Please try again.",
-    "verifyRequired": "Please verify your email before signing in. Check your inbox for the link.",
-    "magicLink": {
-      "subject": "Sign in to Grundtone Studio",
-      "body": "Click the link below to sign in:",
-      "ignore": "If you didn't request this, ignore this email."
-    },
+    "captchaError": "The security check failed. Try again.",
     "forgotPassword": {
       "title": "Forgot password",
-      "body": "Enter your email address and we'll send a link to reset your password.",
-      "submit": "Send reset link",
-      "sent": "If an account exists for that address, we've sent a reset link.",
+      "body": "Write your email address, and we send you a link.",
+      "submit": "Send link",
+      "sent": "Check your email",
       "backToLogin": "Back to sign in",
-      "error": "Could not send reset link"
+      "error": "The link could not be sent",
+      "sentBody": "If {email} has an account, a link to choose a new password is on its way."
     },
     "resetPassword": {
-      "title": "Reset password",
-      "body": "Choose a new password for your account.",
+      "title": "Choose a new password",
       "newPassword": "New password",
-      "confirmPassword": "Confirm password",
-      "submit": "Update password",
-      "success": "Password updated.",
-      "invalidToken": "This link is invalid or has expired.",
-      "mismatch": "Passwords do not match.",
-      "requestNewLink": "Request a new link",
-      "error": "Could not update password",
+      "confirmPassword": "New password again",
+      "submit": "Save password",
+      "success": "Password saved. Taking you to sign in.",
+      "invalidToken": "This link is not valid any more.",
+      "mismatch": "The two passwords are not the same.",
+      "requestNewLink": "Get a new link",
+      "error": "The password could not be saved",
       "rule": "At least 12 characters. You are signed out everywhere when the password changes.",
       "titleOwn": "Choose your password"
     },
     "backToSignIn": "Back to sign in",
     "oidc": {
-      "intro": "Sign in with your organisation's account.",
+      "intro": "This Studio uses your company's own sign-in. You come back here afterwards.",
       "continue": "Continue to sign in",
-      "company": "Sign in with a company account",
+      "company": "Continue with your company account",
       "retry": "Try again",
       "errors": {
         "not_allowed": "Your company account may not use this Studio. Ask the person who runs it.",
@@ -285,22 +275,23 @@
     "signInLink": {
       "body": "Press the button to sign in. The link works once.",
       "requestNew": "Get a new link"
-    }
+    },
+    "showPassword": "Show",
+    "hidePassword": "Hide"
   },
   "orgs": {
-    "title": "Organizations",
-    "new": "New organization",
-    "empty": "No organizations yet.",
-    "nameLabel": "Name",
-    "slugLabel": "Slug",
-    "createError": "Could not create organization",
-    "switch": "Switch organization"
+    "new": "New team",
+    "nameLabel": "Team name",
+    "slugLabel": "Address",
+    "createError": "The team could not be created",
+    "switch": "Switch team"
   },
   "projects": {
     "title": "Brands",
     "new": "New brand",
     "nameLabel": "Name",
-    "slugLabel": "Slug"
+    "slugLabel": "Address",
+    "createError": "The brand could not be created. Try another address."
   },
   "project": {
     "active": "Live: version {version}",
@@ -322,13 +313,15 @@
     "notFound": "Brand not found",
     "loadFailed": "The brand could not be loaded. Reload the page and try again.",
     "keysAdminOnly": "Only admins of the brand can see and create API keys",
-    "keysAdminOnlyBody": "Ask an owner or manager of the organization for a key, or to become an admin.",
+    "keysAdminOnlyBody": "Ask an owner or manager of the team for a key, or to become an admin.",
     "state": {
       "unsaved": "Unsaved changes",
       "draft": "Draft saved",
       "live": "Same as live",
       "new": "No draft yet"
-    }
+    },
+    "saveFailed": "The theme could not be saved. Your changes are still here. Try again.",
+    "publishFailed": "The theme could not be published. Try again."
   },
   "projectMembers": {
     "title": "People with access",
@@ -354,60 +347,59 @@
     "removeTitle": "Remove the access to this brand?"
   },
   "projectInvitation": {
-    "title": "You're invited",
-    "body": "{email} was invited to the project \"{project}\" as {role}.",
-    "expired": "This invitation has expired — ask the sender to issue a new one."
+    "title": "You are invited",
+    "body": "You are invited to the brand {project}. Your role will be {role}.",
+    "expired": "This invitation is too old. Ask for a new one."
   },
   "onboarding": {
-    "welcomeKicker": "Welcome to",
-    "welcomeTitle": "Grundtone Studio",
-    "skip": "Skip to dashboard",
+    "skip": "Do the rest later",
     "continue": "Continue",
     "back": "Back",
     "steps": {
-      "org": "Organization",
-      "project": "Project",
-      "tokens": "Brand",
-      "install": "Install"
+      "org": "Team",
+      "project": "Brand",
+      "tokens": "Colour",
+      "install": "Publish"
     },
     "org": {
-      "title": "Create your organization",
-      "subtitle": "An organization holds your projects, members, and themes.",
-      "nameLabel": "Organization name",
-      "nameHelp": "The name your team will see.",
-      "slugLabel": "Slug",
-      "slugHelp": "Used in URLs. Lowercase letters, numbers, and dashes only.",
-      "error": "Could not create organization"
+      "title": "Name your team",
+      "subtitle": "A team has its brands and the people who work on them.",
+      "nameLabel": "Team name",
+      "nameHelp": "Everyone in the team sees it.",
+      "slugLabel": "Address",
+      "slugHelp": "The last part of the web address. Small letters, numbers and dashes.",
+      "error": "The team could not be created"
     },
     "project": {
-      "title": "Create your first project",
-      "subtitle": "Each organization can have many projects. {org} can always add more later.",
-      "nameLabel": "Project name",
-      "nameHelp": "E.g. 'Main', 'Marketing site', 'Mobile app'.",
-      "slugLabel": "Slug",
-      "slugHelp": "Used in URLs.",
-      "error": "Could not create project",
-      "noOrg": "We lost your organization — go back and try again."
+      "title": "Add your first brand",
+      "subtitle": "{org} can have as many brands as you need.",
+      "nameLabel": "Brand name",
+      "slugLabel": "Address",
+      "slugHelp": "The last part of the web address.",
+      "error": "The brand could not be created. Try another address.",
+      "noOrg": "The team is missing. Go back one step."
     },
     "tokens": {
-      "title": "Pick your primary color",
-      "subtitle": "It drives the look of buttons, links, and highlights. You can fine-tune everything on the next page.",
-      "preview": "Preview",
-      "error": "Could not save tokens",
-      "noProject": "We lost your project — go back and try again."
+      "title": "Choose the main colour",
+      "subtitle": "Buttons and links get this colour. You can change everything later.",
+      "error": "The colour could not be saved",
+      "noProject": "The brand is missing. Go back one step."
     },
     "install": {
-      "title": "Almost there",
-      "subtitle": "We're publishing your tokens and minting your first API key.",
+      "title": "Put it in your app",
+      "subtitle": "Studio publishes the theme and makes a key for your app.",
       "publishing": "Publishing …",
-      "successHeading": "Done!",
-      "successBody": "Your tokens are live on the CDN and your API key is ready. Drop one of the snippets below into your customer app.",
-      "error": "Could not finish setup",
+      "successHeading": "Your brand is live",
+      "successBody": "Copy the code below into your app. You find it again under Apps and keys.",
+      "error": "The theme could not be published",
       "retry": "Try again",
-      "finish": "Go to your project"
+      "finish": "Go to your brand"
     },
-    "stepAnnouncement": "Step {current} of {total}: {label}",
-    "stepLabel": "Step {current} of {total} — {title}"
+    "stepLabel": "Step {current} of {total}: {title}",
+    "noTeam": {
+      "title": "You are not in a team yet",
+      "body": "Ask the owner of a team to invite you. Then open the link in the invitation."
+    }
   },
   "changelog": {
     "title": "What's new",
@@ -797,42 +789,41 @@
     "transferHeading": "Give the ownership away"
   },
   "verifyEmail": {
-    "title": "Check your inbox",
-    "bodyWithEmail": "We've sent a verification link to {email}. Click the link to finish signing up.",
-    "bodyGeneric": "We've sent a verification link to your email. Click the link to finish signing up.",
-    "didntArriveHint": "The link can take a minute to arrive. Don't forget to check your spam folder.",
-    "resend": "Resend verification email",
-    "resending": "Sending…",
-    "resentHeading": "Verification email resent",
-    "resentBody": "We've sent another verification link to {email}.",
-    "resendError": "Could not resend verification email",
+    "title": "Check your email",
+    "bodyWithEmail": "We sent a link to {email}. Open it to finish your account.",
+    "bodyGeneric": "We sent you a link. Open it to finish your account.",
+    "didntArriveHint": "Nothing after a few minutes? Look in your spam folder.",
+    "resend": "Send the link again",
+    "resentHeading": "Link sent again",
+    "resentBody": "Look for it at {email}.",
+    "resendError": "The link could not be sent",
     "backToLogin": "Back to sign in"
   },
   "verify": {
-    "title": "Confirming your email…",
-    "body": "One moment — we'll sign you in automatically once it's done.",
+    "title": "Confirming your email …",
+    "body": "You are signed in as soon as it is done.",
     "ownTitle": "Confirm your email",
     "ownBody": "Press the button to confirm {email}. Do it only if you made this account.",
     "ownSubmit": "Confirm email"
   },
   "verifyDone": {
     "successTitle": "Your email is confirmed",
-    "successBody": "You're already signed in — ready to get started.",
-    "continue": "Continue to Studio →",
+    "successBody": "You are signed in and ready to start.",
+    "continue": "Continue to Studio",
     "expiredTitle": "The link has expired",
-    "expiredBody": "No need to worry — confirmation links only last a short while. We'll happily send a new one.",
-    "resend": "Send a new confirmation link",
-    "invalidTitle": "The link couldn't be recognised",
-    "invalidBody": "It may already have been used, or it was copied incompletely. Try signing in, or request a new link.",
+    "expiredBody": "A link only works for a short time. Get a new one.",
+    "resend": "Send a new link",
+    "invalidTitle": "This link does not work",
+    "invalidBody": "It may be used already, or a part of it is missing. Try to sign in, or get a new link.",
     "logIn": "Sign in",
-    "userGoneTitle": "The account no longer exists",
-    "userGoneBody": "The user behind this link no longer exists. Create a new account to get started.",
-    "signUp": "Create account →",
+    "userGoneTitle": "The account does not exist any more",
+    "userGoneBody": "Create a new account to start.",
+    "signUp": "Create account",
     "wrongUserTitle": "This link belongs to another account",
-    "wrongUserBody": "You're signed in as a different user than this link belongs to. Sign out and open the link again to confirm.",
+    "wrongUserBody": "You are signed in as someone else. Sign out to go on with this link.",
     "signOutRetry": "Sign out and try again",
     "successBodyOwn": "You can sign in now.",
-    "failedTitle": "We couldn't confirm your email",
+    "failedTitle": "Your email could not be confirmed",
     "failedBody": "Something went wrong in Studio. Your link still works, so try again in a moment.",
     "retry": "Try again"
   },
@@ -869,10 +860,10 @@
       "asset.font_uploaded": "Uploaded font",
       "asset.logo_uploaded": "Uploaded logo",
       "audit.exported": "Exported audit log",
-      "organization.updated": "Updated organization",
-      "organization.created": "Created organization",
-      "organization.deleted": "Deleted organization",
-      "member.left": "Left organization",
+      "organization.updated": "Changed the team",
+      "organization.created": "Created the team",
+      "organization.deleted": "Deleted the team",
+      "member.left": "Left the team",
       "member.sync_removed": "Removed by sync with auth",
       "member.backfilled": "Loaded from auth",
       "member.disabled": "Disabled by the operator",
@@ -920,42 +911,45 @@
     "searchHelp": "A person, a brand or an IP address"
   },
   "invitation": {
-    "title": "Invitation",
-    "body": "{email} has been invited to join {org} on Grundtone Studio.",
-    "accept": "Accept",
+    "title": "You are invited",
+    "body": "The team {org} has invited you.",
+    "accept": "Join",
     "reject": "Decline",
-    "acceptError": "Could not accept invitation",
-    "notFound": "Invitation not found or expired",
-    "signInRequired": "Sign in or create an account to accept the invitation.",
-    "bodyGeneric": "You have been invited to join an organisation. Accept with the account the invitation was sent to."
+    "acceptError": "It does not work right now. Try again in a moment.",
+    "notFound": "This invitation does not work any more. Ask for a new one.",
+    "signInRequired": "Sign in with the address the invitation was sent to.",
+    "bodyGeneric": "A team has invited you.",
+    "later": "Not now",
+    "signedInAs": "You are signed in as {email}. It must be the address the invitation was sent to.",
+    "otherAccount": "Use another account",
+    "toStudio": "Go to Studio",
+    "errors": {
+      "invalid": "This account cannot use the invitation. It was sent to another address, or it is used or too old.",
+      "unverified": "Your email address is not confirmed yet. Confirm it, and open the invitation again."
+    }
   },
   "skip": {
     "toContent": "Skip to main content"
   },
   "account": {
-    "title": "Account",
+    "title": "Your account",
     "nav": "Account",
-    "tabs": {
-      "profile": "Profile",
-      "security": "Security",
-      "organizations": "Organizations",
-      "privacy": "Data & privacy"
-    },
     "profile": {
       "nameLabel": "Name",
       "emailLabel": "Email",
-      "emailVerified": "Email verified",
-      "emailNotVerified": "Email not verified",
-      "saved": "Profile updated",
-      "error": "Could not update profile"
+      "emailVerified": "The address is confirmed.",
+      "emailNotVerified": "The address is not confirmed.",
+      "saved": "Name saved",
+      "error": "The name could not be saved",
+      "title": "Name"
     },
     "email": {
       "newEmail": "New email address",
       "submit": "Change email",
-      "pending": "We've sent a confirmation email to your CURRENT address ({email}). Confirm there to complete the change.",
-      "error": "Could not request email change",
-      "managedByIdp": "Your e-mail address is managed by your identity provider. Change it there.",
-      "flowHint": "For security, the change is confirmed from your current address — only then does the new one take effect.",
+      "pending": "We sent a link to {email}, your current address. Open it to go on.",
+      "error": "The email could not be changed",
+      "managedByIdp": "Your company manages this address. Change it there.",
+      "flowHint": "Your current address must confirm first. Then the new one takes over.",
       "flowHintOwn": "Your current address confirms first, then the new one. Until both have, you sign in with the current one.",
       "waitingHeading": "You are changing your email to {newEmail}",
       "waitingFor": {
@@ -968,50 +962,54 @@
       "noMail": "This Studio cannot send email, so the address cannot be changed here. Ask the person who runs it."
     },
     "verification": {
-      "banner": "Verify your email address to secure your account.",
-      "idp": "Your identity provider has not verified this address. Verify it there.",
-      "resend": "Resend verification email",
-      "resent": "Verification email sent.",
-      "error": "Could not send verification email"
+      "banner": "Confirm your email address",
+      "idp": "Your company has not confirmed this address. Confirm it there.",
+      "resend": "Send the link again",
+      "resent": "Link sent. Look in your inbox.",
+      "error": "The link could not be sent"
     },
     "security": {
       "currentPassword": "Current password",
       "newPassword": "New password",
-      "confirmPassword": "Confirm password",
-      "submit": "Update password",
-      "saved": "Password updated",
-      "mismatch": "Passwords do not match",
-      "error": "Could not update password",
+      "confirmPassword": "New password again",
+      "submit": "Change password",
+      "saved": "Password changed",
+      "mismatch": "The two passwords are not the same",
+      "error": "The password could not be changed",
       "rule": "At least 12 characters. When the password changes, you are signed out everywhere else."
     },
     "organizations": {
-      "empty": "You are not a member of any organizations.",
+      "empty": "You are not in a team.",
       "role": "Role: {role}",
-      "settings": "Settings",
-      "leave": "Leave",
-      "leaveConfirm": "Are you sure you want to leave {org}?",
-      "leaveError": "Could not leave organization",
-      "ownerBlocked": "As the sole owner you must transfer ownership or delete the organization first."
+      "leave": "Leave team",
+      "leaveConfirm": "You can no longer see its brands. An owner can invite you again.",
+      "leaveError": "You could not leave the team",
+      "ownerBlocked": "An owner cannot leave. Make someone else owner first.",
+      "title": "Your teams",
+      "open": "Open",
+      "leaveAsk": "Leave {org}?"
     },
     "privacy": {
       "export": "Download my data",
-      "exportHelp": "Exports your Studio data as JSON (GDPR data portability).",
-      "exportError": "Could not export data",
+      "exportHelp": "Get a file with what Studio stores about you.",
+      "exportError": "The file could not be made",
       "privacyLink": "Read the privacy policy",
-      "exportTooSoon": "You can make a new file in {minutes} minute. | You can make a new file in {minutes} minutes."
+      "exportTooSoon": "You can make a new file in {minutes} minute. | You can make a new file in {minutes} minutes.",
+      "title": "Your data"
     },
     "delete": {
       "title": "Delete account",
-      "body": "This permanently deletes your account. This cannot be undone.",
-      "password": "Confirm with password",
-      "submit": "Delete my account",
-      "confirm": "Yes, delete my account",
-      "blocked": "You cannot delete your account yet:",
-      "soleOwner": "You are the sole owner of {org}",
-      "error": "Could not delete account",
-      "bodyIdp": "This permanently deletes what Studio knows about you, and your access. Your company account stays. This cannot be undone."
+      "body": "Your sign-in and your access are removed. Versions you published stay.",
+      "submit": "Delete account",
+      "blocked": "You cannot delete your account yet",
+      "soleOwner": "You are the only owner of {org}.",
+      "error": "The account could not be deleted",
+      "bodyIdp": "What Studio knows about you and your access are removed. Your company account stays.",
+      "ask": "Delete your account?",
+      "final": "This cannot be undone.",
+      "makeOwner": "Make someone else owner"
     },
-    "idpManaged": "Your name, e-mail address and password are managed at your identity provider.",
+    "idpManaged": "Change your name, email and password there.",
     "sessions": {
       "title": "Where you are signed in",
       "help": "If you do not know one of them, end it and choose a new password.",
@@ -1027,7 +1025,8 @@
       "times": "Signed in {started} · last used {used}",
       "loadError": "Could not show your sessions. Reload the page to try again.",
       "endError": "Could not end the session. Try again."
-    }
+    },
+    "idpManagedHeading": "Managed by your company"
   },
   "orgSettings": {
     "title": "Settings",
@@ -1067,7 +1066,7 @@
     "versionActivated": "Version {version} is live",
     "memberRemoved": "The person is removed",
     "inviteCancelled": "The invitation is withdrawn",
-    "leftOrg": "You have left the organization",
+    "leftOrg": "You have left the team",
     "inviteSent": "Invitation sent",
     "inviteResent": "Invitation resent",
     "upgraded": "Your plan has been upgraded.",
@@ -1254,7 +1253,7 @@
     "latestAll": "All activity"
   },
   "start": {
-    "failed": "Studio could not load your organizations"
+    "failed": "Your teams could not be loaded"
   },
   "preview": {
     "captionLight": "Preview, light",
@@ -1302,5 +1301,11 @@
       "moved": "The entrance has moved",
       "movedBody": "Use the door on the north side."
     }
+  },
+  "errors": {
+    "slug_taken": "That address is taken. Choose another.",
+    "last_owner": "A team must have an owner. Make someone else owner first.",
+    "org_not_empty": "Delete the brands of the team first.",
+    "org_role_rule": "Your role does not allow this."
   }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { organization, useSession } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
+  import { serverErrorText } from '~~/lib/server-errors'
 
   const { t } = useI18n()
   const session = useSession()
@@ -50,7 +51,7 @@
     const res = await orgWrites.leave(org.id)
     leaving.value = null
     if (res.error) {
-      error.value = res.error.message ?? t('account.organizations.leaveError')
+      error.value = serverErrorText(t, res.error, 'account.organizations.leaveError')
       pendingLeave.value = null
       return
     }
@@ -64,16 +65,12 @@
 <template>
   <div class="flex flex-col gap-4">
     <GTAlert v-if="error" variant="error" :heading="error" />
-    <p v-if="!orgs?.length" class="text-tertiary m-0">{{ t('account.organizations.empty') }}</p>
-    <ul v-else class="list-reset flex flex-col gap-2">
-      <li
-        v-for="org in orgs"
-        :key="org.id"
-        class="card-row flex items-center justify-between gap-4 p-4 bg-surface-raised border rounded-lg"
-      >
+    <p v-if="!orgs?.length" class="m-0">{{ t('account.organizations.empty') }}</p>
+    <ul v-else class="list-reset brand-lines">
+      <li v-for="org in orgs" :key="org.id">
         <div>
           <strong>{{ org.name }}</strong>
-          <p class="text-tertiary text-sm m-0">
+          <p class="m-0 text-sm">
             {{
               t('account.organizations.role', {
                 role: t(`members.roles.${roleByOrg?.get(org.id) ?? 'member'}`),
@@ -82,11 +79,10 @@
           </p>
         </div>
         <div class="flex gap-2">
-          <NuxtLink :to="`/orgs/${org.slug}/settings`">
-            <GTButton variant="secondary" size="sm">{{
-              t('account.organizations.settings')
-            }}</GTButton>
-          </NuxtLink>
+          <GTButton as="a" :href="`/orgs/${org.slug}`" variant="secondary" size="sm">
+            {{ t('account.organizations.open') }}
+            <span class="visually-hidden">{{ org.name }}</span>
+          </GTButton>
           <GTButton
             v-if="roleByOrg?.get(org.id) !== 'owner'"
             variant="outlined"
@@ -95,6 +91,7 @@
             @click="pendingLeave = { id: org.id, name: org.name }"
           >
             {{ t('account.organizations.leave') }}
+            <span class="visually-hidden">{{ org.name }}</span>
           </GTButton>
         </div>
       </li>
@@ -102,10 +99,8 @@
 
     <GTConfirmDialog
       :open="pendingLeave !== null"
-      :title="t('account.organizations.leave')"
-      :message="
-        pendingLeave ? t('account.organizations.leaveConfirm', { org: pendingLeave.name }) : ''
-      "
+      :title="t('account.organizations.leaveAsk', { org: pendingLeave?.name ?? '' })"
+      :message="t('account.organizations.leaveConfirm')"
       :confirm-label="t('account.organizations.leave')"
       :cancel-label="t('app.cancel')"
       :close-label="t('app.close')"

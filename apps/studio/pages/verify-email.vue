@@ -43,7 +43,7 @@
 
 <template>
   <AuthCard :title="t('verifyEmail.title')">
-    <p>
+    <p class="m-0">
       <template v-if="emailParam">
         {{ t('verifyEmail.bodyWithEmail', { email: emailParam }) }}
       </template>
@@ -51,22 +51,20 @@
         {{ t('verifyEmail.bodyGeneric') }}
       </template>
     </p>
-    <p class="text-tertiary text-sm">
+    <p class="m-0 text-sm">
       {{ t('verifyEmail.didntArriveHint') }}
     </p>
 
-    <div v-if="emailParam" class="flex flex-col gap-3">
+    <div v-if="emailParam" class="flex flex-col gap-4">
       <GTAlert v-if="resent" variant="success" :heading="t('verifyEmail.resentHeading')">
         {{ t('verifyEmail.resentBody', { email: emailParam }) }}
       </GTAlert>
       <GTAlert v-if="resendError" variant="error" :heading="resendError" />
-      <GTButton variant="secondary" :loading="resending" :disabled="resent" @click="resend">
+      <GTButton block variant="secondary" :loading="resending" :disabled="resent" @click="resend">
         {{ t('verifyEmail.resend') }}
       </GTButton>
     </div>
-
-    <hr class="my-6" />
-    <p class="text-tertiary">
+    <p class="m-0">
       <NuxtLink :to="next ? { path: '/login', query: { redirect: next } } : '/login'">{{
         t('verifyEmail.backToLogin')
       }}</NuxtLink>

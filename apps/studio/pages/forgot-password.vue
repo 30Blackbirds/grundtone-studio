@@ -51,13 +51,16 @@
       variant="warning"
       :heading="t('auth.login.errors.mail_unavailable')"
     />
-    <p v-else class="text-tertiary">{{ t('auth.forgotPassword.body') }}</p>
+    <p v-else-if="!sent" class="m-0">{{ t('auth.forgotPassword.body') }}</p>
 
-    <GTAlert v-if="sent" variant="success" :heading="t('auth.forgotPassword.sent')" />
+    <GTAlert v-if="sent" variant="success" :heading="t('auth.forgotPassword.sent')">
+      {{ t('auth.forgotPassword.sentBody', { email }) }}
+    </GTAlert>
 
-    <form v-else-if="emailLinks" class="flex flex-col gap-4 mt-4" @submit.prevent="submit">
+    <form v-else-if="emailLinks" class="flex flex-col gap-4" @submit.prevent="submit">
       <GTInput
         v-model="email"
+        block
         type="email"
         :label="t('auth.email')"
         required
@@ -74,8 +77,8 @@
       }}</GTButton>
     </form>
 
-    <p class="mt-4 mb-0 text-sm text-tertiary text-center">
-      <NuxtLink to="/login" class="auth-card__standalone-link">
+    <p class="m-0">
+      <NuxtLink to="/login">
         {{ t('auth.forgotPassword.backToLogin') }}
       </NuxtLink>
     </p>

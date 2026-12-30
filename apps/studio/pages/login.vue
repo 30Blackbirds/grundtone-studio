@@ -25,7 +25,7 @@
   const deleted = computed(() => route.query.deleted === 'success')
   const resetSuccess = computed(() => route.query.reset === 'success')
 
-  // ── Magic-link (task #13, the R9 prototype's "eller"-path) ────────────────
+  // ── Magic-link (task #13, the second way in) ────────────────
   // Shares the email field with the password form. The auth service's
   // magic-link plugin is live (POST sign-in/magic-link, 5 min expiry; Studio's
   // own accounts: 10, server/lib/own-accounts/links.ts). The
@@ -118,30 +118,21 @@
 
 <template>
   <AuthCard :title="t('auth.login.title')">
-    <GTAlert v-if="deleted" variant="success" :heading="t('auth.login.deleted')" class="mb-4" />
-    <GTAlert
-      v-if="companyError"
-      variant="error"
-      :heading="t(`auth.oidc.errors.${companyError}`)"
-      class="mb-4"
-    />
+    <GTAlert v-if="deleted" variant="success" :heading="t('auth.login.deleted')" />
+    <GTAlert v-if="companyError" variant="error" :heading="t(`auth.oidc.errors.${companyError}`)" />
     <div v-if="authMode === 'oidc'" class="flex flex-col gap-4">
-      <p class="m-0 text-tertiary">{{ t('auth.oidc.intro') }}</p>
+      <p class="m-0">{{ t('auth.oidc.intro') }}</p>
       <GTButton as="a" :href="idpHref" block>
         {{ t(companyError ? 'auth.oidc.retry' : 'auth.oidc.continue') }}
       </GTButton>
     </div>
     <template v-else>
-      <GTAlert
-        v-if="resetSuccess"
-        variant="success"
-        :heading="t('auth.login.resetSuccess')"
-        class="mb-4"
-      />
+      <GTAlert v-if="resetSuccess" variant="success" :heading="t('auth.login.resetSuccess')" />
 
       <form class="flex flex-col gap-4" @submit.prevent="submit">
         <GTInput
           v-model="email"
+          block
           type="email"
           :label="t('auth.email')"
           required
@@ -149,6 +140,8 @@
         />
         <GTPasswordInput
           v-model="password"
+          :show-label="t('auth.showPassword')"
+          :hide-label="t('auth.hidePassword')"
           :label="t('auth.password')"
           required
           autocomplete="current-password"
@@ -162,12 +155,7 @@
         <GTButton type="submit" :loading="pending" block>{{ t('auth.login.submit') }}</GTButton>
       </form>
 
-      <!-- "eller"-separator + the other ways in — the R9 prototype's secondary path. -->
-      <div
-        v-if="emailLinks || companySignIn"
-        class="auth-separator text-tertiary text-sm"
-        aria-hidden="true"
-      >
+      <div v-if="emailLinks || companySignIn" class="auth-separator text-sm" aria-hidden="true">
         {{ t('auth.login.or') }}
       </div>
       <template v-if="emailLinks">
@@ -189,24 +177,15 @@
           </GTButton>
         </template>
       </template>
-      <GTButton
-        v-if="companySignIn"
-        as="a"
-        :href="idpHref"
-        variant="outlined"
-        block
-        :class="{ 'mt-3': emailLinks }"
-      >
+      <GTButton v-if="companySignIn" as="a" :href="idpHref" variant="outlined" block>
         {{ t('auth.oidc.company') }}
       </GTButton>
 
-      <!-- Secondary paths gathered under the form, centred ([designer] 2026-09-17):
-           login link above, then forgot password, then sign up. -->
-      <div class="flex flex-col items-center gap-2 mt-4 text-sm">
-        <NuxtLink to="/forgot-password" class="auth-card__standalone-link">
+      <div class="flex flex-col gap-2">
+        <NuxtLink to="/forgot-password">
           {{ t('auth.login.forgotPassword') }}
         </NuxtLink>
-        <p v-if="maySignUp" class="m-0 text-tertiary">
+        <p v-if="maySignUp" class="m-0">
           {{ t('auth.login.noAccount') }}
           <NuxtLink :to="linkTo('/signup')">{{ t('auth.login.createAccount') }}</NuxtLink>
         </p>

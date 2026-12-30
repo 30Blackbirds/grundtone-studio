@@ -69,12 +69,12 @@
 
 <template>
   <AuthCard v-if="own" :title="t('verify.ownTitle')">
-    <p>{{ t('verify.ownBody', { email: own.email ?? '' }) }}</p>
+    <p class="m-0">{{ t('verify.ownBody', { email: own.email ?? '' }) }}</p>
     <GTButton block :loading="pending" @click="confirm">{{ t('verify.ownSubmit') }}</GTButton>
   </AuthCard>
 
   <AuthCard v-else :title="t('verify.title')">
-    <div class="verify-spinner" aria-hidden="true" />
-    <p class="text-tertiary">{{ t('verify.body') }}</p>
+    <GTSpinner :label="t('verify.title')" />
+    <p class="m-0">{{ t('verify.body') }}</p>
   </AuthCard>
 </template>

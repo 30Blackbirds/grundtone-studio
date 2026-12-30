@@ -23,7 +23,7 @@
     })
     resending.value = false
     if (res.error) {
-      error.value = res.error.message ?? t('account.verification.error')
+      error.value = t('account.verification.error')
       return
     }
     resent.value = true

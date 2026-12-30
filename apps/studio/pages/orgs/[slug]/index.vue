@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import type { BrandSummary, BrandsPayload } from '~~/server/lib/brands'
+  import { serverErrorText } from '~~/lib/server-errors'
   import { fieldStyle } from '~~/utils/tones'
 
   // Set by a layer that sells higher limits (app.config.ts); unset on self-host.
@@ -75,7 +76,7 @@
       if (data?.code === 'quota_exceeded') {
         quotaLimit.value = data.limit ?? 0
       } else {
-        error.value = (err as Error).message
+        error.value = serverErrorText(t, err, 'projects.createError')
       }
     } finally {
       creating.value = false
@@ -192,12 +193,18 @@
       </div>
     </template>
 
-    <GTModal :open="showCreate" :title="t('projects.new')" @update:open="showCreate = $event">
+    <GTModal
+      :open="showCreate"
+      :title="t('projects.new')"
+      :close-label="t('app.close')"
+      @update:open="showCreate = $event"
+    >
       <form id="create-project-form" class="flex flex-col gap-4" @submit.prevent="create">
-        <GTInput v-model="projName" :label="t('projects.nameLabel')" required />
+        <GTInput v-model="projName" :label="t('projects.nameLabel')" block required />
         <GTInput
           v-model="projSlug"
           :label="t('projects.slugLabel')"
+          block
           required
           pattern="[a-z0-9-]+"
         />

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+  import { serverErrorText } from '~~/lib/server-errors'
+
   const { t } = useI18n()
   const { state, next, back } = useOnboardingState()
 
-  const name = ref(state.value.projectName ?? 'Main')
-  const slug = ref(state.value.projectSlug ?? 'main')
+  const name = ref(state.value.projectName ?? '')
+  const slug = ref(state.value.projectSlug ?? '')
   const slugTouched = ref(Boolean(state.value.projectSlug))
   const submitting = ref(false)
   const error = ref<string | null>(null)
@@ -36,7 +38,7 @@
       state.value.projectSlug = slug.value
       next()
     } catch (err) {
-      error.value = (err as Error).message ?? t('onboarding.project.error')
+      error.value = serverErrorText(t, err, 'onboarding.project.error')
     } finally {
       submitting.value = false
     }
@@ -46,21 +48,15 @@
 <template>
   <form class="flex flex-col gap-6" @submit.prevent="submit">
     <OnboardingStepHeader
-      icon="folder"
       :title="t('onboarding.project.title')"
       :subtitle="t('onboarding.project.subtitle', { org: state.orgName })"
     />
 
     <div class="flex flex-col gap-4">
-      <GTInput
-        v-model="name"
-        :label="t('onboarding.project.nameLabel')"
-        :help-text="t('onboarding.project.nameHelp')"
-        required
-        autofocus
-      />
+      <GTInput v-model="name" block :label="t('onboarding.project.nameLabel')" required autofocus />
       <GTInput
         v-model="slug"
+        block
         :label="t('onboarding.project.slugLabel')"
         :help-text="t('onboarding.project.slugHelp')"
         pattern="[a-z0-9-]+"
@@ -71,7 +67,7 @@
 
     <GTAlert v-if="error" variant="error" :heading="error" />
 
-    <div class="flex justify-between">
+    <div class="flex justify-between gap-3">
       <GTButton type="button" variant="secondary" :disabled="submitting" @click="back">
         {{ t('onboarding.back') }}
       </GTButton>

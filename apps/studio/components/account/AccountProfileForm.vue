@@ -33,10 +33,16 @@
 
 <template>
   <form class="flex flex-col gap-4" @submit.prevent="submit">
-    <GTInput v-model="name" :label="t('account.profile.nameLabel')" required autocomplete="name" />
+    <GTInput
+      v-model="name"
+      block
+      :label="t('account.profile.nameLabel')"
+      required
+      autocomplete="name"
+    />
     <GTAlert v-if="saved" variant="success" :heading="t('account.profile.saved')" />
     <GTAlert v-if="error" variant="error" :heading="error" />
-    <div class="flex justify-end">
+    <div>
       <GTButton type="submit" :loading="pending">{{ t('app.save') }}</GTButton>
     </div>
   </form>

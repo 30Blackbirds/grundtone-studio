@@ -47,11 +47,11 @@
   <AuthCard :title="t('changeEmail.title')">
     <template v-if="error">
       <GTAlert variant="error" :heading="error" />
-      <GTButton v-if="wrongAccount" block class="mt-4" :loading="pending" @click="signOutAndRetry">
+      <GTButton v-if="wrongAccount" block :loading="pending" @click="signOutAndRetry">
         {{ t('verifyDone.signOutRetry') }}
       </GTButton>
-      <p v-else class="mt-4 mb-0 text-sm text-center">
-        <NuxtLink to="/account" class="auth-card__standalone-link">
+      <p v-else class="m-0">
+        <NuxtLink to="/account">
           {{ t('changeEmail.toAccount') }}
         </NuxtLink>
       </p>
@@ -60,14 +60,14 @@
       <GTAlert variant="success" :heading="t(`changeEmail.${step}Heading`)">
         {{ t(`changeEmail.${step}Body`, { email: link?.email ?? '' }) }}
       </GTAlert>
-      <p v-if="step === 'changed'" class="mt-4 mb-0 text-sm text-center">
-        <NuxtLink :to="session.data ? '/account' : '/login'" class="auth-card__standalone-link">
+      <p v-if="step === 'changed'" class="m-0">
+        <NuxtLink :to="session.data ? '/account' : '/login'">
           {{ t(session.data ? 'changeEmail.toAccount' : 'auth.login.submit') }}
         </NuxtLink>
       </p>
     </template>
     <template v-else>
-      <p>{{ t('changeEmail.body', { email: link?.email ?? '' }) }}</p>
+      <p class="m-0">{{ t('changeEmail.body', { email: link?.email ?? '' }) }}</p>
       <GTButton block :loading="pending" :disabled="!link" @click="submit">
         {{ t('changeEmail.submit') }}
       </GTButton>

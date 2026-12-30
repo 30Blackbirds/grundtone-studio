@@ -71,9 +71,10 @@
       {{ t(`auth.signup.${policy === 'invite' ? 'inviteOnlyBody' : 'closedBody'}`) }}
     </GTAlert>
     <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
-      <GTInput v-model="name" :label="t('auth.name')" required autocomplete="name" />
+      <GTInput v-model="name" :label="t('auth.name')" block required autocomplete="name" />
       <GTInput
         v-model="email"
+        block
         type="email"
         :label="t('auth.email')"
         required
@@ -83,6 +84,8 @@
       <GTPasswordInput
         v-else
         v-model="password"
+        :show-label="t('auth.showPassword')"
+        :hide-label="t('auth.hidePassword')"
         :label="t('auth.password')"
         required
         autocomplete="new-password"
@@ -90,7 +93,7 @@
       <GTAlert v-if="error" variant="error" :heading="error" :aria-label="t('auth.signup.error')" />
       <GTButton type="submit" :loading="pending" block>{{ t('auth.signup.submit') }}</GTButton>
     </form>
-    <p class="mt-4 mb-0 text-sm text-tertiary text-center">
+    <p class="m-0">
       {{ t('auth.signup.haveAccount') }}
       <NuxtLink :to="linkTo('/login')">{{ t('auth.signup.loginLink') }}</NuxtLink>
     </p>

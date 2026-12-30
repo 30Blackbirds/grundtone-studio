@@ -34,7 +34,7 @@
       <p class="mb-0">{{ t('account.email.waitingUntil', { email }) }}</p>
     </GTAlert>
     <GTAlert v-if="error" variant="error" :heading="error" />
-    <div class="flex justify-end">
+    <div>
       <GTButton variant="secondary" :loading="pending" @click="cancel">
         {{ t('account.email.cancel') }}
       </GTButton>

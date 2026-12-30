@@ -94,8 +94,7 @@
 
 <template>
   <AuthCard v-if="state === 'success'" :title="t('verifyDone.successTitle')">
-    <div class="verify-icon verify-icon--ok" aria-hidden="true">✓</div>
-    <p class="text-tertiary">
+    <p class="m-0">
       {{ t(authMode === 'local' ? 'verifyDone.successBodyOwn' : 'verifyDone.successBody') }}
     </p>
     <GTButton block @click="navigateTo(continueTarget)">
@@ -104,9 +103,8 @@
   </AuthCard>
 
   <AuthCard v-else-if="state === 'expired'" :title="t('verifyDone.expiredTitle')">
-    <div class="verify-icon verify-icon--warn" aria-hidden="true">⏱</div>
-    <p class="text-tertiary">{{ t('verifyDone.expiredBody') }}</p>
-    <div class="flex flex-col gap-3">
+    <p class="m-0">{{ t('verifyDone.expiredBody') }}</p>
+    <div class="flex flex-col gap-4">
       <GTAlert v-if="resent" variant="success" :heading="t('verifyEmail.resentHeading')" />
       <GTAlert v-if="resendError" variant="error" :heading="resendError" />
       <GTButton v-if="stash.email" :loading="resending" :disabled="resent" block @click="resend">
@@ -119,31 +117,27 @@
   </AuthCard>
 
   <AuthCard v-else-if="state === 'userGone'" :title="t('verifyDone.userGoneTitle')">
-    <div class="verify-icon verify-icon--neutral" aria-hidden="true">⚠</div>
-    <p class="text-tertiary">{{ t('verifyDone.userGoneBody') }}</p>
+    <p class="m-0">{{ t('verifyDone.userGoneBody') }}</p>
     <GTButton block @click="navigateTo('/signup')">
       {{ t('verifyDone.signUp') }}
     </GTButton>
   </AuthCard>
 
   <AuthCard v-else-if="state === 'wrongUser'" :title="t('verifyDone.wrongUserTitle')">
-    <div class="verify-icon verify-icon--neutral" aria-hidden="true">⚠</div>
-    <p class="text-tertiary">{{ t('verifyDone.wrongUserBody') }}</p>
+    <p class="m-0">{{ t('verifyDone.wrongUserBody') }}</p>
     <GTButton block :loading="signingOut" @click="signOutAndRetry">
       {{ t('verifyDone.signOutRetry') }}
     </GTButton>
   </AuthCard>
 
   <AuthCard v-else-if="state === 'failed'" :title="t('verifyDone.failedTitle')">
-    <div class="verify-icon verify-icon--warn" aria-hidden="true">⚠</div>
-    <p class="text-tertiary">{{ t('verifyDone.failedBody') }}</p>
+    <p class="m-0">{{ t('verifyDone.failedBody') }}</p>
     <GTButton block :loading="retrying" @click="retry">{{ t('verifyDone.retry') }}</GTButton>
   </AuthCard>
 
   <AuthCard v-else :title="t('verifyDone.invalidTitle')">
-    <div class="verify-icon verify-icon--neutral" aria-hidden="true">⚠</div>
-    <p class="text-tertiary">{{ t('verifyDone.invalidBody') }}</p>
-    <div class="flex flex-col gap-3">
+    <p class="m-0">{{ t('verifyDone.invalidBody') }}</p>
+    <div class="flex flex-col gap-4">
       <GTAlert v-if="resent" variant="success" :heading="t('verifyEmail.resentHeading')" />
       <GTAlert v-if="resendError" variant="error" :heading="resendError" />
       <GTButton block @click="navigateTo('/login')">
