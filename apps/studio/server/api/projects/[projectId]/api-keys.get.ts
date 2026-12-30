@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
 import { requireKeyAccess } from '~~/server/lib/key-access'
@@ -35,6 +35,7 @@ export default defineEventHandler(async (event) => {
     })
     .from(apiKey)
     .where(eq(apiKey.projectId, projectId))
+    .orderBy(desc(apiKey.createdAt))
 
   return keys.filter(access.mayHandle)
 })

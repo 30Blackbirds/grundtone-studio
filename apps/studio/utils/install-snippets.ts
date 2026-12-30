@@ -24,6 +24,11 @@ export type InstallSnippetId = 'scriptTag' | 'vue' | 'nuxt' | 'next' | 'react' |
 /** Marks where a snippet's single-page-app alternative starts. */
 export const SPA_ONLY_MARKER = 'SPA only'
 
+/** The theme as a stylesheet: works on any page, without JavaScript. */
+export const stylesheetLink = ({ cdnBase, sampleKey }: InstallSnippetInput) =>
+  `<link rel="stylesheet"
+      href="${cdnBase}/k/${sampleKey}/tokens.css" />`
+
 export function installSnippets({
   cdnBase,
   sampleKey,
@@ -31,8 +36,7 @@ export function installSnippets({
   return {
     scriptTag: `<script src="${cdnBase}/client/v${SDK_CONTRACT_MAJOR}.js"
         data-api-key="${sampleKey}"></script>
-<link rel="stylesheet"
-      href="${cdnBase}/k/${sampleKey}/tokens.css" />`,
+${stylesheetLink({ cdnBase, sampleKey })}`,
     vue: `// main.ts
 import { createApp } from 'vue'
 import { grundtone } from '@grundtone/saas-client'

@@ -223,8 +223,8 @@
     ([to, mode], from) => {
       if (to === 'theme' && (mode === 'dark' || mode === 'base')) editorMode.value = mode
       // Somebody else may have saved since this page was opened, and what is
-      // looked at here is what goes live.
-      if (to === 'publish' && from && !isDirty.value) void reloadEditor()
+      // looked at here is what goes live or what an app gets.
+      if ((to === 'publish' || to === 'try') && from && !isDirty.value) void reloadEditor()
     },
     { immediate: true },
   )
@@ -319,6 +319,13 @@
           {{ t('publish.open') }}
         </GTButton>
         <GTButton
+          v-if="canEdit && part !== 'try' && hasDraft"
+          variant="secondary"
+          @click="navigateTo(`${base}/try`)"
+        >
+          {{ t('tryDraft.open') }}
+        </GTButton>
+        <GTButton
           v-if="canEdit && hasDraft && config?.active && !isDirty && part !== 'publish'"
           variant="secondary"
           @click="askDelete = true"
@@ -389,10 +396,18 @@
         />
       </template>
 
-      <template v-else-if="part === 'keys'">
+      <template v-else-if="part === 'keys' || part === 'try'">
         <GTAlert v-if="role && !canEdit" variant="info" :heading="t('project.keysAdminOnly')">
           {{ t('project.keysAdminOnlyBody') }}
         </GTAlert>
+        <TryDraft
+          v-else-if="role && part === 'try'"
+          :project-id="project.id"
+          :base="base"
+          :has-draft="hasDraft"
+          :unsaved="isDirty"
+          :live-version="config?.active?.version ?? null"
+        />
         <ApiKeyManager v-else-if="role" :project-id="project.id" :can-manage="canManage" />
       </template>
 

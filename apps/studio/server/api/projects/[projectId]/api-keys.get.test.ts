@@ -18,7 +18,7 @@ vi.mock('~~/server/db', () => ({
   db: {
     select: (fields: object) => {
       selected = fields
-      return { from: () => ({ where: async () => KEYS }) }
+      return { from: () => ({ where: () => ({ orderBy: async () => KEYS }) }) }
     },
   },
 }))

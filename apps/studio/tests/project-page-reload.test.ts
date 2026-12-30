@@ -156,6 +156,7 @@ async function open() {
           BrandPreview: leaf('BrandPreview', ['tokens', 'mode', 'name', 'projectId']),
           BrandAssetsSection: leaf('BrandAssetsSection', ['modelValue', 'projectId', 'canEdit']),
           ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage']),
+          TryDraft: leaf('TryDraft', ['base', 'hasDraft', 'unsaved', 'liveVersion']),
           ProjectMembersManager: leaf('ProjectMembersManager', ['projectId', 'canManage']),
           DtcgExport: leaf('DtcgExport', ['projectId', 'hasDraft', 'hasActive', 'revision']),
         },
@@ -519,9 +520,33 @@ describe('the parts', () => {
     canEdit.value = false
     canManage.value = false
     const { page, alerts } = await open()
-    await goTo('keys')
-    expect(alerts()).toEqual(['project.keysAdminOnly'])
-    expect(page.findComponent({ name: 'ApiKeyManager' }).exists()).toBe(false)
+    for (const [part, name] of [
+      ['keys', 'ApiKeyManager'],
+      ['try', 'TryDraft'],
+    ] as const) {
+      await goTo(part)
+      expect(alerts()).toEqual(['project.keysAdminOnly'])
+      expect(page.findComponent({ name }).exists()).toBe(false)
+    }
+  })
+
+  it('leads from a saved draft to trying it, and says what an app gets', async () => {
+    server.draft = { ...server.active!, id: 'd1', version: 2 }
+    const { page, button } = await open()
+    expect(button('tryDraft.open')).toBeDefined()
+    await goTo('try')
+    expect(button('tryDraft.open')).toBeUndefined()
+    expect(propsOf(page.findComponent({ name: 'TryDraft' }))).toEqual({
+      base: '/orgs/org/projects/main',
+      hasDraft: true,
+      unsaved: false,
+      liveVersion: server.active!.version,
+    })
+  })
+
+  it('does not lead there without a draft', async () => {
+    server.draft = null
+    expect((await open()).button('tryDraft.open')).toBeUndefined()
   })
 
   it('has the keys for an editor, who is not told to handle all of them', async () => {
