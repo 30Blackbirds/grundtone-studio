@@ -18,6 +18,7 @@ export const FEED_EXCLUDED_ACTIONS: readonly AuditAction[] = [
   'config.draft_saved',
   'asset.font_uploaded',
   'asset.logo_uploaded',
+  'asset.icon_uploaded',
   // Accountability entry, not a change to a brand.
   'audit.exported',
 ]

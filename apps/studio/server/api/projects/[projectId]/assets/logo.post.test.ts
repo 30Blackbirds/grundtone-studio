@@ -19,6 +19,9 @@ vi.mock('~~/server/lib/asset-upload', () => ({
     valid
       ? { ok: true, type: 'png', contentType: 'image/png', body }
       : { ok: false, error: 'unsupported_format' },
+  validateIconUpload: () => {
+    throw new Error('a logo is not an icon')
+  },
   hashedName: (name: string) => name.replace('.', '-hash.'),
 }))
 
@@ -73,7 +76,7 @@ describe('POST assets/logo — audit (riff mfhvuk8515gubxh30puab9ch)', () => {
       action: 'asset.logo_uploaded',
       targetId: PROJECT.id,
       targetLabel: PROJECT.name,
-      after: { file: 'logo-hash.png', type: 'png' },
+      after: { kind: 'logo', file: 'logo-hash.png', type: 'png' },
     })
     expect(JSON.stringify(auditEvents[0].payload)).not.toContain('PNG')
   })

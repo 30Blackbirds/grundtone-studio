@@ -54,6 +54,18 @@ describe('a file of the draft', () => {
     expect(await draftFile('p1', 'logo.png')).toBeNull()
   })
 
+  it('gives the logo where the draft has no icon or dark logo, and its own where it has', async () => {
+    expect(await read('favicon.svg')).toBe(`draft/${LOGO}`)
+    expect(await read('logo-dark.svg')).toBe(`draft/${LOGO}`)
+    const favicon = 'favicon-0123456789abcdef.png'
+    draft = {
+      tokens: { ...withFiles, assets: { favicon: { file: favicon, type: 'png' } } },
+    }
+    expect(await read('favicon.png')).toBe(`draft/${favicon}`)
+    expect(await read('app-icon.png')).toBe(`draft/${favicon}`)
+    expect(await draftFile('p1', 'logo-dark.svg')).toBeNull()
+  })
+
   it('has uploaded fonts, and those from the list that are not in the brand folder yet', async () => {
     expect(await read('fonts/body-asp-400-0123456789abcdef.woff2')).toMatch(/^draft\/fonts\/body/)
     const curated = await draftFile('p1', 'fonts/heading-inter-400.woff2')

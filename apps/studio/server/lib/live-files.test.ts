@@ -115,6 +115,9 @@ const live = (version: number, tokens: Tokens) =>
     },
     { userId: 'u', email: null },
   )
+/** The four addresses that never change, for a brand with a logo only. */
+const fixed = (type: string) =>
+  ['logo', 'logo-dark', 'favicon', 'app-icon'].map((name) => `${P}current/${name}.${type}`)
 const served = () => [...objects.keys()].filter((k) => k.startsWith(`${P}current/`)).sort()
 
 beforeEach(() => {
@@ -132,14 +135,14 @@ describe('making a version live', () => {
   it('goes back to the whole version: logo A and the font are served again', async () => {
     await live(1, themeA)
     await live(2, themeB)
-    expect(served()).toEqual([`${P}current/${LOGO_B}`, `${P}current/logo.png`].sort())
+    expect(served()).toEqual([`${P}current/${LOGO_B}`, ...fixed('png')].sort())
 
     await live(1, themeA)
     expect(objects.get(`${P}current/logo.svg`)).toBe('<svg>A</svg>')
     expect(objects.get(`${P}current/${FONT_A}`)).toBe('font A')
     expect(objects.get(`${P}current.css`)).toContain(FONT_A)
     expect(served()).toEqual(
-      [`${P}current/${FONT_A}`, `${P}current/${LOGO_A}`, `${P}current/logo.svg`].sort(),
+      [`${P}current/${FONT_A}`, `${P}current/${LOGO_A}`, ...fixed('svg')].sort(),
     )
   })
 
@@ -147,8 +150,35 @@ describe('making a version live', () => {
     objects.set(`${P}v0/logo.svg`, 'old')
     await live(1, themeA)
     await live(0, withLogo('logo.svg', 'svg'))
-    expect(served()).toEqual([`${P}current/logo.svg`])
+    expect(served()).toEqual(fixed('svg').sort())
     expect(objects.get(`${P}current/logo.svg`)).toBe('old')
+  })
+
+  it('brings the icons and the dark logo of the version, and takes them away again', async () => {
+    const dark = hashedName('logo-dark.svg', 'dark')
+    const icon = hashedName('favicon.png', 'icon')
+    objects.set(`${P}v4/${LOGO_A}`, 'A')
+    objects.set(`${P}v4/${dark}`, 'dark')
+    objects.set(`${P}v4/${icon}`, 'icon')
+    await live(4, {
+      assets: {
+        logo: { file: LOGO_A, type: 'svg' },
+        logoDark: { file: dark, type: 'svg' },
+        favicon: { file: icon, type: 'png' },
+      },
+    })
+    const now = (name: string) => objects.get(`${P}current/${name}`)
+    expect(['logo.svg', 'logo-dark.svg', 'favicon.png', 'app-icon.png'].map(now)).toEqual([
+      'A',
+      'dark',
+      'icon',
+      'icon',
+    ])
+
+    await live(2, themeB)
+    expect(now('favicon.png')).toBe('PNG B')
+    expect(now('logo-dark.svg')).toBeUndefined()
+    expect(now(icon)).toBeUndefined()
   })
 
   it('stops serving the logo when the version has none', async () => {
@@ -163,7 +193,11 @@ describe('making a version live', () => {
     await live(1, themeA)
     const kinds = order.map((o) => o.split(' ')[0])
     expect(kinds).toEqual([
-      ...['lock', 'copy', 'copy', 'copy', 'put', 'put', 'delete', 'delete'],
+      'lock',
+      // A logo, a font and the four addresses; then the old logo and its four.
+      ...Array(6).fill('copy'),
+      ...['put', 'put'],
+      ...Array(5).fill('delete'),
       ...['pointer', 'unlock', 'clear'],
     ])
   })

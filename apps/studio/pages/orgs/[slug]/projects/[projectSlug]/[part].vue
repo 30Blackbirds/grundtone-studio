@@ -387,6 +387,7 @@
             v-model="theme"
             v-model:mode="editorMode"
             :project-id="project.id"
+            :brand-name="project.name"
             :can-edit="canEdit"
             :show-color="showColor"
           />

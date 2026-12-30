@@ -559,7 +559,7 @@
     "partsLabel": "Dele af temaet",
     "part": {
       "colors": "Farver",
-      "logo": "Logo",
+      "logo": "Logo og ikoner",
       "fonts": "Skrifttyper",
       "shape": "Hjørner og afstande"
     },
@@ -572,7 +572,7 @@
     },
     "viewOnly": "Du kan kun se temaet",
     "viewOnlyBody": "Redaktører og administratorer af brandet kan ændre det.",
-    "noLogo": "Intet logo",
+    "noPicture": "Ikke valgt",
     "families": "Skriv selv en skrifttype",
     "familiesHint": "Til en skrifttype, jeres app allerede har. En skrifttype valgt ovenfor bruges først.",
     "radiusHint": "Hvor runde hjørnerne er. Skriv en længde, for eksempel 8px eller 0.5rem.",
@@ -621,10 +621,39 @@
     "group": "Sammenlign det gamle og det nye tema"
   },
   "brandAssets": {
-    "logoTitle": "Logo",
+    "picture": {
+      "logo": {
+        "title": "Logo",
+        "help": "Vises øverst i jeres apps.",
+        "choose": "Vælg et logo",
+        "replace": "Vælg et andet logo",
+        "remove": "Fjern logo"
+      },
+      "logoDark": {
+        "title": "Logo til mørke sider",
+        "help": "Kun hvis logoet er svært at se på en mørk side. Ellers bruges logoet ovenfor.",
+        "choose": "Vælg et logo til mørke sider",
+        "replace": "Vælg et andet logo til mørke sider",
+        "remove": "Fjern logo til mørke sider"
+      },
+      "favicon": {
+        "title": "Favicon",
+        "help": "Det lille billede i browserens faneblad. Uden det bruges logoet.",
+        "choose": "Vælg et favicon",
+        "replace": "Vælg et andet favicon",
+        "remove": "Fjern favicon"
+      },
+      "appIcon": {
+        "title": "App-ikon",
+        "help": "Vises, når nogen gemmer jeres app på telefonen. Uden det bruges faviconet eller logoet.",
+        "choose": "Vælg et app-ikon",
+        "replace": "Vælg et andet app-ikon",
+        "remove": "Fjern app-ikon"
+      }
+    },
     "logoRules": "SVG eller PNG. Scripts og henvisninger til andre steder fjernes fra en SVG.",
+    "iconRules": "En kvadratisk SVG eller PNG. En PNG skal være mindst {min} pixels på hver side.",
     "fontRules": "En .woff2-fil. Hver fil er én tykkelse, så upload dem én ad gangen.",
-    "removeLogo": "Fjern logo",
     "remove": "Fjern",
     "uploading": "Uploader…",
     "modeCurated": "Biblioteket",
@@ -638,7 +667,9 @@
     "licenseHelp": "Webdistribution kræver som regel en anden licens end den, der følger med en skrifttype købt til din egen computer. Tjek din licens for webfont, web embedding eller web use.",
     "licenseMore": "Læs mere om font-licenser",
     "errTooLarge": "Filen er større end 512 KB. Gør den mindre, og prøv igen.",
-    "errLogoFormat": "Studio kunne ikke bruge filen. Den skal være en SVG eller en PNG.",
+    "errPictureFormat": "Studio kunne ikke bruge filen. Den skal være en SVG eller en PNG.",
+    "errNotSquare": "Billedet skal være kvadratisk. Det her er {width} gange {height}.",
+    "errTooSmall": "Billedet skal være mindst {min} pixels på hver side. Det her er {width}.",
     "errFontFormat": "Studio kunne ikke bruge filen. Den skal være en .woff2-fil.",
     "errLicenceRequired": "Bekræft licensen, før du uploader filen.",
     "errFamilyFirst": "Skriv først skrifttypens navn.",
@@ -669,9 +700,6 @@
     "budgetFull": "Brandet har alle de skrifttypefiler, det kan have. Fjern en for at tilføje en anden.",
     "budgetCounter": "Brandet bruger {used} af {max} skrifttypefiler.",
     "modeLabel": "Hvor kommer skrifttypen fra?",
-    "logoNow": "Brandets logo",
-    "logoChoose": "Vælg et logo",
-    "logoReplace": "Vælg et andet logo",
     "fontFile": "Skrifttypefil",
     "removeWeight": "Fjern {weight}",
     "weight": {
@@ -900,6 +928,7 @@
       "project.member.invite_declined": "Afviste projektinvitation",
       "asset.font_uploaded": "Uploadede skrifttype",
       "asset.logo_uploaded": "Uploadede logo",
+      "asset.icon_uploaded": "Uploadede ikon",
       "audit.exported": "Eksporterede revisionslog",
       "organization.updated": "Ændrede teamet",
       "organization.created": "Oprettede teamet",

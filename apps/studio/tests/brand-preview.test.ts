@@ -99,6 +99,29 @@ describe('the preview of a brand', () => {
     expect(preview.find('figcaption').text()).toBe('preview.captionDark')
   })
 
+  it('shows the pictures of the mode and the view, and a letter when a file is gone', async () => {
+    const svg = (file: string) => ({ file, type: 'svg' })
+    const assets = {
+      logo: svg('l.svg'),
+      logoDark: svg('d.svg'),
+      favicon: svg('f.svg'),
+      appIcon: svg('a.svg'),
+    }
+    const { preview } = await show({ assets } as Tokens)
+    const files = () =>
+      preview
+        .findAll('img')
+        .map((i) => i.attributes('src')!.replace('/api/projects/p1/assets/', ''))
+    expect(files()).toEqual(['f.svg', 'l.svg'])
+    await preview.setProps({ mode: 'dark' })
+    expect(files()).toEqual(['f.svg', 'd.svg'])
+    await preview.findAll('button')[2]!.trigger('click')
+    expect(files()).toEqual(['a.svg', 'd.svg'])
+    await preview.find('img').trigger('error')
+    expect(files()).toEqual(['d.svg'])
+    expect(preview.find('b.brand-preview__icon').text()).toBe('S')
+  })
+
   it('says so when an uploaded font cannot be loaded', async () => {
     missing = true
     const { alerts } = await show(withFont)

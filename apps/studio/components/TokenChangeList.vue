@@ -11,7 +11,7 @@
     if ((group === 'radius' || group === 'spacing') && te(`tokens.size.${slot}`)) {
       return `${t(`tokens.${group}`)}, ${t(`tokens.size.${slot}`).toLowerCase()}`
     }
-    if (path === 'assets.logo.file') return t('brandAssets.logoTitle')
+    if (group === 'assets') return t(`brandAssets.picture.${slot}.title`)
     const key = group === 'colors' ? `tokens.color.${slot}` : ''
     // Fonts and files have deeper paths with no name of their own.
     if (!key || !te(key)) return path

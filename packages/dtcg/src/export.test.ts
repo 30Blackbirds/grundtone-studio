@@ -103,13 +103,19 @@ describe('exportTokens', () => {
             },
           },
         },
-        assets: { logo: { file: 'logo.svg', type: 'svg' } },
+        assets: {
+          logo: { file: 'logo.svg', type: 'svg' },
+          appIcon: { file: 'app-icon.png', type: 'png' },
+        },
       },
       { name: 'p' },
     )
     const doc = out.files.base.document as Record<string, any>
     expect(doc.$extensions).toEqual({
-      [EXTENSION_KEY]: { logo: { file: 'logo.svg', type: 'svg' } },
+      [EXTENSION_KEY]: {
+        logo: { file: 'logo.svg', type: 'svg' },
+        appIcon: { file: 'app-icon.png', type: 'png' },
+      },
     })
     expect(doc.font.family.base.$value).toEqual(['Inter', 'system-ui', 'sans-serif'])
     expect(doc.font.heading.family).toEqual({

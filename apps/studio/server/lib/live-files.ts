@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import { db } from '../db'
 import { activeVersion, configVersion, fontLicenceAttestation } from '../db/schema'
-import { hasHash, referencedAssets } from './asset-upload'
+import { fixedAddresses, hasHash, referencedAssets } from './asset-upload'
 import { withBrandLock, type Tx } from './brand-lock'
 import { curatedFontsOf } from './curated-fonts'
 import { clearBrand } from './served'
@@ -19,7 +19,7 @@ interface VersionFile {
   contentType: string
 }
 
-/** Every logo and font file a version needs, uploaded or from the list of fonts. */
+/** Every picture and font file a version needs, uploaded or from the list of fonts. */
 export function versionFiles(tokens: Tokens): VersionFile[] {
   const curated = curatedFontsOf(tokens).map((f) => ({ name: f.name, contentType: 'font/woff2' }))
   return [...referencedAssets(tokens), ...curated]
@@ -108,22 +108,20 @@ export async function goLive(
 async function copyToCurrent(tx: Tx, projectId: string, version: LiveVersion): Promise<void> {
   const p = paths(projectId)
   const files = versionFiles(version.tokens)
-  const copy = (f: VersionFile, to: string) =>
-    copyObject(p.versionedAsset(version.number, f.name), p.currentAsset(to), {
-      contentType: f.contentType,
-      cacheControl: LIVE_CACHE,
-    })
-  await Promise.all(files.map((f) => copy(f, f.name)))
-
-  const served = files.map((f) => f.name)
-  const logo = version.tokens.assets?.logo
-  const logoFile = files.find((f) => f.name === logo?.file)
-  const address = `logo.${logo?.type}`
   // Apps may use /k/{key}/logo.svg, which stays the same when the logo changes.
-  if (logoFile && logoFile.name !== address) {
-    await copy(logoFile, address)
-    served.push(address)
-  }
+  const addresses = fixedAddresses(version.tokens)
+    .filter((a) => a.address !== a.file)
+    .map((a) => ({ name: a.file, contentType: a.contentType, to: a.address }))
+  const copies = [...files.map((f) => ({ ...f, to: f.name })), ...addresses]
+  await Promise.all(
+    copies.map((f) =>
+      copyObject(p.versionedAsset(version.number, f.name), p.currentAsset(f.to), {
+        contentType: f.contentType,
+        cacheControl: LIVE_CACHE,
+      }),
+    ),
+  )
+  const served = copies.map((f) => f.to)
 
   await Promise.all([
     putObject(p.currentJson, version.json, {

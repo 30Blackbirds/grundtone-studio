@@ -37,9 +37,19 @@ export interface StudioFontSlot {
   files?: Record<string, string>
 }
 
+export interface StudioPicture {
+  file: string
+  type: string
+}
+
 export interface StudioTokens {
   colors?: StringMap
-  assets?: { logo?: { file: string; type: string } }
+  assets?: {
+    logo?: StudioPicture
+    logoDark?: StudioPicture
+    favicon?: StudioPicture
+    appIcon?: StudioPicture
+  }
   typography?: {
     fontFamily?: { base?: string; heading?: string; mono?: string }
     slots?: { heading?: StudioFontSlot; body?: StudioFontSlot }
@@ -212,11 +222,8 @@ export function exportTokens(tokens: StudioTokens, { name }: { name: string }): 
   const slug = fileSlug(name)
   const base: DtcgGroup = { $schema: FORMAT_SCHEMA_URL }
 
-  if (tokens.assets?.logo) {
-    base.$extensions = {
-      [EXTENSION_KEY]: { logo: { file: tokens.assets.logo.file, type: tokens.assets.logo.type } },
-    }
-  }
+  const pictures = Object.entries(tokens.assets ?? {}).filter(([, picture]) => picture)
+  if (pictures.length > 0) base.$extensions = { [EXTENSION_KEY]: Object.fromEntries(pictures) }
   addColors(c, base, tokens.colors, 'colors')
   addDimensions(c, base, 'radius', tokens.radius)
   addDimensions(c, base, 'spacing', tokens.spacing)
