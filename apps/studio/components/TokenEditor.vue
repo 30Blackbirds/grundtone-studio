@@ -1,13 +1,20 @@
 <script setup lang="ts">
   import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
   import { COLOR_SLOT_GROUPS, MAIN_COLORS } from '~~/utils/color-slot-groups'
-  import { poorPairs, resolvedColors, slotContrast, type Mode } from '~~/utils/contrast-pairs'
+  import {
+    MODES,
+    poorPairs,
+    resolvedColors,
+    slotContrast,
+    type Mode,
+  } from '~~/utils/contrast-pairs'
   import { isCssLength } from '~~/utils/css-values'
   import { describeTheme, setHandSet, type StoredTheme } from '~~/utils/theme-source'
 
   // Everything that can be changed in a theme, one part at a time. A person who
   // may only look gets the same values without fields.
-  defineProps<{ projectId: string; canEdit: boolean }>()
+  // `showColor`: a colour to go to at once, for example one that is hard to read.
+  const props = defineProps<{ projectId: string; canEdit: boolean; showColor?: ColorSlot }>()
   const theme = defineModel<StoredTheme>({ required: true })
   // Everything but the colours: they follow the brand colours, so they are changed
   // through setLayer.
@@ -18,7 +25,6 @@
   const mode = defineModel<Mode>('mode', { default: 'base' })
   const { t } = useI18n()
 
-  const MODES = ['base', 'dark'] as const
   const modeName = (m: Mode) => t(m === 'dark' ? 'tokens.modeDark' : 'tokens.modeBase')
   const PARTS = ['colors', 'logo', 'fonts', 'shape'] as const
   const part = ref<(typeof PARTS)[number]>('colors')
@@ -90,6 +96,18 @@
     else makeButton.value?.querySelector('button')?.focus()
   }
 
+  const root = useTemplateRef<HTMLElement>('root')
+  onMounted(async () => {
+    if (!props.showColor) return
+    await nextTick()
+    const row = root.value?.querySelector<HTMLElement>(`[data-slot='${props.showColor}']`)
+    const closed = row?.closest('details')
+    if (closed) closed.open = true
+    const field = row?.querySelector<HTMLElement>('input:not([type="color"])')
+    field?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'center' })
+  })
+
   // The placeholders are what the design system uses when the field is empty.
   const LENGTHS = {
     radius: { sm: '0.25rem', md: '0.5rem', lg: '0.75rem', xl: '1rem' },
@@ -132,7 +150,7 @@
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div ref="root" class="flex flex-col gap-6">
     <GTAlert v-if="!canEdit" variant="info" :heading="t('tokens.viewOnly')">
       {{ t('tokens.viewOnlyBody') }}
     </GTAlert>
@@ -194,6 +212,7 @@
           v-for="slot in MAIN_COLORS"
           :key="slot"
           v-bind="rowOf(slot)"
+          :data-slot="slot"
           :can-edit="canEdit"
           @change="(v) => setLayer({ ...layer, [slot]: v })"
           @reset="resetColor(slot)"
@@ -208,6 +227,7 @@
               v-for="slot in group.slots"
               :key="slot"
               v-bind="rowOf(slot)"
+              :data-slot="slot"
               :can-edit="canEdit"
               @change="(v) => setLayer({ ...layer, [slot]: v })"
               @reset="resetColor(slot)"

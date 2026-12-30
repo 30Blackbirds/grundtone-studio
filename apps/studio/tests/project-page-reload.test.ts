@@ -27,7 +27,6 @@ const colors = (primary: string) => ({ colors: { primary } })
 let server: Config
 let projectsError: Error | null = null
 const saved: unknown[] = []
-const posted: string[] = []
 let saveFails = false
 
 vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unknown }) => {
@@ -35,7 +34,6 @@ vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unk
   if (url === '/api/projects') return [{ id: 'p1', slug: 'main', name: 'Main' }]
   if (opts?.method === 'POST') {
     if (saveFails && url.endsWith('/config')) throw new Error('[POST] 500 Server Error')
-    posted.push(url)
     saved.push(opts.body)
     return {}
   }
@@ -64,8 +62,12 @@ vi.stubGlobal('useAsyncData', async (_key: unknown, fn: () => Promise<unknown>) 
 vi.stubGlobal('useAppConfig', () => ({ studio: {} }))
 vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
-vi.stubGlobal('navigateTo', vi.fn())
-const route = reactive({ params: { slug: 'org', projectSlug: 'main', part: 'theme' } })
+const goingTo: string[] = []
+vi.stubGlobal('navigateTo', (to: string) => void goingTo.push(to))
+const route = reactive({
+  params: { slug: 'org', projectSlug: 'main', part: 'theme' },
+  query: {} as Record<string, string>,
+})
 vi.stubGlobal('useRoute', () => route)
 const goTo = async (part: string) => {
   route.params.part = part
@@ -103,7 +105,8 @@ const GTModal = defineComponent({
     () =>
       p.open ? h('div', slots.default?.()) : null,
 })
-const TokenEditor = leaf('TokenEditor', ['modelValue', 'mode'], ['update:modelValue'])
+const PublishReview = leaf('PublishReview', ['live', 'draft'], ['published', 'reload'])
+const TokenEditor = leaf('TokenEditor', ['modelValue', 'mode', 'showColor'], ['update:modelValue'])
 const VersionHistory = leaf('VersionHistory', ['projectId', 'canManage'], ['activated'])
 const DtcgImport = leaf('DtcgImport', ['projectId', 'canEdit'], ['saved'])
 
@@ -118,6 +121,7 @@ async function open() {
         components: {
           GTButton,
           GTModal,
+          PublishReview,
           TokenEditor,
           VersionHistory,
           DtcgImport,
@@ -155,7 +159,8 @@ async function open() {
 
 beforeEach(() => {
   saved.length = 0
-  posted.length = 0
+  goingTo.length = 0
+  route.query = {}
   saveFails = false
   Object.assign(route.params, { projectSlug: 'main', part: 'theme' })
   role.value = 'admin'
@@ -237,16 +242,34 @@ describe('with unsaved changes', () => {
     expect(canGoBack()).toBe(true)
   })
 
-  it('publishes nothing when they cannot be saved: that would be the draft from before', async () => {
+  it('saves them on the way to publishing', async () => {
+    const { button, edit } = await open()
+    edit(colors('#333333'))
+    await flushPromises()
+    await button('publish.open')!.trigger('click')
+    await flushPromises()
+    expect(saved).toEqual([colors('#333333')])
+    expect(goingTo).toEqual(['/orgs/org/projects/main/publish'])
+  })
+
+  it('stays when they cannot be saved: what is published would be the draft from before', async () => {
     const { button, edit, alerts, shown } = await open()
     edit(colors('#333333'))
     await flushPromises()
     saveFails = true
-    await button('project.publish')!.trigger('click')
+    await button('publish.open')!.trigger('click')
     await flushPromises()
-    expect(posted).toEqual([])
+    expect(goingTo).toEqual([])
     expect(alerts()).toContain('project.saveFailed')
     expect(shown()).toEqual(colors('#333333'))
+  })
+
+  it('shows no comparison with the draft from before', async () => {
+    const { page, edit, alerts } = await open()
+    edit(colors('#333333'))
+    await goTo('publish')
+    expect(page.findComponent(PublishReview).exists()).toBe(false)
+    expect(alerts()).toContain('project.unsavedFirst')
   })
 
   it('keeps them while another part of the brand is open', async () => {
@@ -255,6 +278,44 @@ describe('with unsaved changes', () => {
     await goTo('keys')
     await goTo('theme')
     expect(shown()).toEqual(colors('#333333'))
+  })
+})
+
+describe('the page to publish from', () => {
+  it('shows what is stored now, also when somebody else saved it', async () => {
+    const { page, shown } = await open()
+    server.draft = { id: 'd9', version: 2, tokens: colors('#999999'), seeds: null }
+    await goTo('publish')
+    expect(propsOf(page.findComponent(PublishReview)).draft).toMatchObject({ id: 'd9' })
+    await goTo('theme')
+    expect(shown()).toEqual(colors('#999999'))
+  })
+
+  it('has nothing left to publish afterwards', async () => {
+    server.draft = { id: 'd2', version: 2, tokens: colors('#222222'), seeds: null }
+    const { page, button } = await open()
+    await goTo('publish')
+    server.active = server.draft
+    server.draft = null
+    page.findComponent(PublishReview).vm.$emit('published')
+    await goTo('theme')
+    expect(button('publish.open')).toBeUndefined()
+  })
+
+  it('can point at one colour in the editor, in the right mode', async () => {
+    route.query = { color: 'onPrimary', mode: 'dark' }
+    const { page } = await open()
+    expect(propsOf(page.findComponent(TokenEditor))).toMatchObject({
+      showColor: 'onPrimary',
+      mode: 'dark',
+    })
+  })
+
+  it('ignores an address that names no colour', async () => {
+    route.query = { color: "x'] *", mode: 'blue' }
+    const { page } = await open()
+    const props = propsOf(page.findComponent(TokenEditor))
+    expect([props.showColor, props.mode]).toEqual([undefined, 'base'])
   })
 })
 

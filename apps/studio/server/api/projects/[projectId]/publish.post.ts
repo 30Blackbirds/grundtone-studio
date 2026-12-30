@@ -50,7 +50,7 @@ defineRouteMeta({
     summary:
       'Publicerer draft → ny version (DB → versioned blobs → current blobs → active-pointer → CDN-purge); kræver editor.',
     description:
-      'Publicerer den aktuelle draft som en ny version: reserverer version i DB, skriver versioned blobs, overskriver current blobs, flytter active-pointer og purger CDN. Alle felter er valgfri: `note` (højst 500 tegn) gemmes på versionen, `revision` fra config-endpointet giver 409 (draft_changed), hvis kladden er ændret siden, og med `acceptPoorContrast` gemmes de farvepar, der er svære at læse. Kræver editor.',
+      'Publicerer den aktuelle draft som en ny version: reserverer version i DB, skriver versioned blobs, overskriver current blobs, flytter active-pointer og purger CDN. Alle felter er valgfri: `note` (højst 500 tegn) gemmes på versionen, `revision` fra config-endpointet giver 409 (draft_changed), hvis kladden er ændret siden, og er noget tekst svært at læse, svares der 422 (contrast_not_acknowledged) med farveparrene, medmindre `acceptPoorContrast` er sat; så gemmes de på versionen. Kræver editor.',
     tags: ['Publishing'],
   },
 })
@@ -88,6 +88,17 @@ export default defineEventHandler(async (event) => {
   const validated = tokensSchema.parse(draft.tokensJson)
   const tokens = validated as Tokens
 
+  // A warning, never a block: with the yes it always goes on. Scripts say it too,
+  // or the check would only be on the screen.
+  const warnings = poorPairs(tokens)
+  if (warnings.length && !acceptPoorContrast) {
+    throw createError({
+      statusCode: 422,
+      statusMessage: 'Some text is hard to read. Send acceptPoorContrast to publish anyway',
+      data: { code: 'contrast_not_acknowledged', warnings },
+    })
+  }
+
   // Before the draft is used up: a theme copied from another brand can name a
   // file that is not here, and then there would be no draft to correct.
   const lacking = await missingUploads(projectId, tokens)
@@ -99,8 +110,6 @@ export default defineEventHandler(async (event) => {
       data: { code: 'draft_files_missing' },
     })
   }
-
-  const warnings = poorPairs(tokens)
 
   const json = JSON.stringify(tokens, null, 2)
   const css = renderTokensCss(tokens)
@@ -121,7 +130,7 @@ export default defineEventHandler(async (event) => {
       publishedBy: access.userId,
       publishedByEmail: event.context.auth?.email ?? null,
       note: note || null,
-      acceptedWarnings: acceptPoorContrast && warnings.length ? warnings : null,
+      acceptedWarnings: warnings.length ? warnings : null,
     })
     if (brandClaim) {
       await claimBrandSlot(tx, brandClaim, {

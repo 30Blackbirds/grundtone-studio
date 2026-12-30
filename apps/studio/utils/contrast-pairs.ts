@@ -22,7 +22,8 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
 ]
 
 type Colors = Record<ColorSlot, string>
-export type Mode = 'base' | 'dark'
+export const MODES = ['base', 'dark'] as const
+export type Mode = (typeof MODES)[number]
 
 const evaluate = (colors: Colors, pair: ContrastPair) =>
   evaluatePair(colors[pair.fg], colors[pair.bg], { size: pair.needs === 3 ? 'large' : 'normal' })
@@ -83,7 +84,7 @@ export interface ContrastWarning extends ContrastPair {
  */
 export function poorPairs(tokens: Tokens): ContrastWarning[] {
   const hasDark = Object.keys(tokens.dark?.colors ?? {}).length > 0
-  return (hasDark ? (['base', 'dark'] as const) : (['base'] as const)).flatMap((mode) => {
+  return MODES.filter((mode) => mode === 'base' || hasDark).flatMap((mode) => {
     const colors = resolvedColors(tokens, mode)
     return CONTRAST_PAIRS.flatMap((pair) => {
       const result = evaluate(colors, pair)

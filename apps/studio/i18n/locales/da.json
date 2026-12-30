@@ -298,7 +298,8 @@
       "theme": "Tema",
       "versions": "Versioner",
       "keys": "API-nøgler",
-      "people": "Personer"
+      "people": "Personer",
+      "publish": "Publicér"
     },
     "partsLabel": "Dele af {name}",
     "draftWaiting": "Kladde, der ikke er publiceret",
@@ -1068,7 +1069,6 @@
   },
   "toasts": {
     "draftSaved": "Kladde gemt",
-    "published": "Publiceret — live på CDN om et øjeblik",
     "keyRevoked": "Nøglen er stoppet",
     "versionActivated": "Version {version} er live",
     "memberRemoved": "Personen er fjernet",
@@ -1097,7 +1097,7 @@
     "publishHelp": {
       "summary": "Hvordan virker publicering?",
       "draft": "Kladde: dine ændringer gemmes som en kladde, som kun jeres team kan se. Intet er live endnu. Farver, logo og skrifttyper er én kladde.",
-      "publish": "Publicér: kladden bliver til en ny, nummereret version — og CDN-adressen opdateres med det samme, så alle apps der bruger projektets nøgle får de nye tokens.",
+      "publish": "Se og publicér: du ser kladden ved siden af det, der er live, og alt det, der ændrer sig. Når du publicerer, bliver kladden til en ny version, og apps får den inden for få minutter.",
       "versions": "Versioner er urørlige: du kan altid se historikken under Versioner-fanen og aktivere en tidligere version, hvis noget skal rulles tilbage."
     },
     "keysHelp": {
@@ -1309,7 +1309,8 @@
     "org_role_rule": "Din rolle tillader det ikke.",
     "version_files_missing": "Logoet eller en skrifttype fra den version findes ikke længere. Intet er ændret.",
     "draft_files_missing": "Kladden bruger et logo eller en skrifttype, som brandet ikke har. Upload filen igen, og publicér.",
-    "name_taken": "Et andet brand har dette navn"
+    "name_taken": "Et andet brand har dette navn",
+    "contrast_not_acknowledged": "Noget af teksten er svær at læse. Sæt kryds for at publicere alligevel."
   },
   "upload": {
     "max": "Højst {size}",
@@ -1335,5 +1336,41 @@
     "kept": "Kladden er gemt. Brands, der allerede er live, kan stadig publiceres.",
     "ask": "Spørg den, der driver jeres Studio, hvis I har brug for flere.",
     "plans": "Se planer"
+  },
+  "publish": {
+    "open": "Se og publicér",
+    "title": "Publicér",
+    "intro": "Se, hvad der ændrer sig, før du gør det live.",
+    "first": "Intet er publiceret endnu. Det her bliver den første version, og apps får temaet, når du publicerer.",
+    "editorOnly": "Du kan se kladden, men ikke publicere den",
+    "editorOnlyBody": "Bed en administrator af brandet om rollen Redigerer.",
+    "same": "Kladden er den samme som det, der er live. Der er ikke noget at publicere.",
+    "compare": "Før og efter",
+    "live": "Live nu, version {version}",
+    "draft": "Kladden",
+    "all": "Alle {n} værdier i temaet",
+    "changes": "{n} ændring | {n} ændringer",
+    "poor": "Noget af teksten er svær at læse",
+    "pair": "{fg} på {bg}, {mode}",
+    "ratio": "Kontrasten er {ratio}:1 og skal være mindst {needs}:1.",
+    "usedText": "Bruges til almindelig tekst.",
+    "usedLarge": "Bruges til stor tekst.",
+    "fix": "Brug {color} til {name}, så den kan læses",
+    "change": "Ret farven for {name}",
+    "accept": "Jeg ved, at noget af teksten er svær at læse",
+    "acceptFirst": "Sæt kryds her for at publicere alligevel, eller ret farverne",
+    "note": "Note (valgfri)",
+    "noteHelp": "Vises på listen over versioner. Den kan ikke ændres bagefter.",
+    "noteLong": "Noten må højst være {max} tegn",
+    "left": "{n} tegn tilbage",
+    "over": "{n} tegn for meget",
+    "outdated": "Nogen har ændret kladden, siden du åbnede siden. Se den igen, før du publicerer.",
+    "showNew": "Vis den nye kladde",
+    "done": "Version {version} er live",
+    "doneBody": "Apps får det nye tema inden for få minutter.",
+    "toVersions": "Se alle versioner",
+    "noDraft": "Der er ingen kladde at publicere",
+    "noDraftBody": "Ret noget i temaet, og gem det først.",
+    "toTheme": "Gå til temaet"
   }
 }

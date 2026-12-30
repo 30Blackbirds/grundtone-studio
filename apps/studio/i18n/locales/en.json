@@ -298,7 +298,8 @@
       "theme": "Theme",
       "versions": "Versions",
       "keys": "API keys",
-      "people": "People"
+      "people": "People",
+      "publish": "Publish"
     },
     "partsLabel": "Parts of {name}",
     "draftWaiting": "Unpublished draft",
@@ -1068,7 +1069,6 @@
   },
   "toasts": {
     "draftSaved": "Draft saved",
-    "published": "Published — live on the CDN in a moment",
     "keyRevoked": "The key is stopped",
     "versionActivated": "Version {version} is live",
     "memberRemoved": "The person is removed",
@@ -1097,7 +1097,7 @@
     "publishHelp": {
       "summary": "How does publishing work?",
       "draft": "Draft: your changes are saved as a draft only your team can see. Nothing is live yet. Colours, logo and fonts are one draft.",
-      "publish": "Publish: the draft becomes a new, numbered version — and the CDN address updates immediately, so every app using the project’s key gets the new tokens.",
+      "publish": "Review and publish: you see the draft next to what is live, and every value that changes. When you publish, the draft becomes a new version, and apps get it within a few minutes.",
       "versions": "Versions are immutable: the full history lives in the Versions tab, and you can activate an earlier version if anything needs rolling back."
     },
     "keysHelp": {
@@ -1309,7 +1309,8 @@
     "org_role_rule": "Your role does not allow this.",
     "version_files_missing": "The logo or a font of that version no longer exists. Nothing has changed.",
     "draft_files_missing": "The draft uses a logo or a font that this brand does not have. Upload the file again, then publish.",
-    "name_taken": "Another brand has this name"
+    "name_taken": "Another brand has this name",
+    "contrast_not_acknowledged": "Some text is hard to read. Tick the box to publish anyway."
   },
   "upload": {
     "max": "At most {size}",
@@ -1335,5 +1336,41 @@
     "kept": "The draft is saved. Brands that are already live can still be published.",
     "ask": "Ask the person who runs this Studio if you need more.",
     "plans": "See plans"
+  },
+  "publish": {
+    "open": "Review and publish",
+    "title": "Publish",
+    "intro": "See what changes before you make it live.",
+    "first": "Nothing is published yet. This becomes the first version, and apps get the theme when you publish.",
+    "editorOnly": "You can see the draft, but not publish it",
+    "editorOnlyBody": "Ask an admin of the brand for the editor role.",
+    "same": "The draft is the same as what is live. There is nothing to publish.",
+    "compare": "Before and after",
+    "live": "Live now, version {version}",
+    "draft": "The draft",
+    "all": "All {n} values in the theme",
+    "changes": "{n} change | {n} changes",
+    "poor": "Some text is hard to read",
+    "pair": "{fg} on {bg}, {mode}",
+    "ratio": "The contrast is {ratio}:1 and should be at least {needs}:1.",
+    "usedText": "Used for normal text.",
+    "usedLarge": "Used for large text.",
+    "fix": "Use {color} for {name}, so it can be read",
+    "change": "Change the colour for {name}",
+    "accept": "I know that some text is hard to read",
+    "acceptFirst": "Tick this to publish anyway, or change the colours",
+    "note": "Note (optional)",
+    "noteHelp": "Shown in the list of versions. It cannot be changed later.",
+    "noteLong": "A note can be at most {max} characters",
+    "left": "{n} characters left",
+    "over": "{n} characters too many",
+    "outdated": "Somebody changed the draft after you opened this page. Look at it again before you publish.",
+    "showNew": "Show the new draft",
+    "done": "Version {version} is live",
+    "doneBody": "Apps get the new theme within a few minutes.",
+    "toVersions": "See all versions",
+    "noDraft": "There is no draft to publish",
+    "noDraftBody": "Change something in the theme and save it first.",
+    "toTheme": "Go to the theme"
   }
 }

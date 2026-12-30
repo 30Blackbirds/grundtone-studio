@@ -48,8 +48,10 @@ export function isCurrentNavItem(item: MainNavItem, path: string): boolean {
   return at === item.to || at.startsWith(`${item.to}/`)
 }
 
-/** The parts of a brand, in menu order. Each is an address under the brand. */
-export const BRAND_PARTS = ['theme', 'versions', 'keys', 'people'] as const
+/** The parts of a brand in its menu, in order. */
+export const BRAND_MENU = ['theme', 'versions', 'keys', 'people'] as const
+/** Each is an address under the brand. "publish" is a step on the way, not a place in the menu. */
+export const BRAND_PARTS = [...BRAND_MENU, 'publish'] as const
 export type BrandPart = (typeof BRAND_PARTS)[number]
 
 export function isBrandPart(value: unknown): value is BrandPart {

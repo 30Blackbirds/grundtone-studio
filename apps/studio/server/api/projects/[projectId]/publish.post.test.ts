@@ -205,7 +205,9 @@ const handler = (await import('./publish.post')).default as unknown as (
 
 // Measured against the real tokensSchema: `colors`, not `color`.
 const TOKENS = { colors: { primary: '#0a7cff' } }
-const publish = (body?: unknown) => handler(fakeEvent({ params: { projectId: PROJECT.id }, body }))
+// Most of these themes are too small to be readable, and that is not what they test.
+const publish = (body: object = {}) => send({ acceptPoorContrast: true, ...body })
+const send = (body?: unknown) => handler(fakeEvent({ params: { projectId: PROJECT.id }, body }))
 
 beforeEach(() => {
   log.length = 0
@@ -263,6 +265,7 @@ describe('publishing a draft', () => {
 })
 
 describe('what is sent along', () => {
+  const READABLE = { colors: generate({ primary: '#0059b3' }, 'light') }
   const POOR = { colors: { text: '#cccccc', background: '#ffffff' } }
 
   it('stores the note without spaces around it, and none when it is empty', async () => {
@@ -283,11 +286,31 @@ describe('what is sent along', () => {
     expect(JSON.stringify(auditEvents)).not.toContain('secret plan')
   })
 
-  it('stores which text was hard to read, only when it was accepted', async () => {
+  it.each([undefined, {}, { acceptPoorContrast: false }])(
+    'refuses text that is hard to read without a yes: %o',
+    async (body) => {
+      draft = { id: 'cv-1', tokensJson: POOR }
+      await expect(send(body)).rejects.toMatchObject({
+        statusCode: 422,
+        data: {
+          code: 'contrast_not_acknowledged',
+          warnings: expect.arrayContaining([
+            { fg: 'text', bg: 'background', needs: 4.5, mode: 'base', ratio: 1.6 },
+          ]),
+        },
+      })
+      expect(log).toEqual([])
+    },
+  )
+
+  it('needs no yes when all text can be read', async () => {
+    draft = { id: 'cv-1', tokensJson: READABLE }
+    await expect(send()).resolves.toMatchObject({ version: 4 })
+  })
+
+  it('stores which text was hard to read', async () => {
     draft = { id: 'cv-1', tokensJson: POOR }
     await publish()
-    expect(promoted!.acceptedWarnings).toBeNull()
-    await publish({ acceptPoorContrast: true })
     expect(promoted!.acceptedWarnings).toContainEqual({
       fg: 'text',
       bg: 'background',
@@ -300,7 +323,7 @@ describe('what is sent along', () => {
   })
 
   it('stores nothing when there was nothing to accept', async () => {
-    draft = { id: 'cv-1', tokensJson: { colors: generate({ primary: '#0059b3' }, 'light') } }
+    draft = { id: 'cv-1', tokensJson: READABLE }
     await publish({ acceptPoorContrast: true })
     expect(promoted!.acceptedWarnings).toBeNull()
   })
