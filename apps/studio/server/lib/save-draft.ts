@@ -3,6 +3,14 @@ import { db } from '~~/server/db'
 import { configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import type { Tokens } from '~~/server/lib/tokens'
+import { asTheme, loadTokenSource } from '~~/server/lib/token-source'
+import {
+  describeTheme,
+  finishTheme,
+  keepSource,
+  type StoredTheme,
+  type ThemeDraft,
+} from '~~/utils/theme-source'
 import { diffTokens } from '~~/utils/token-diff'
 
 // The ONE way a draft is written (riff KH-1044 I3). Both the config editor and
@@ -26,13 +34,14 @@ export interface DraftAccess {
 
 /**
  * Upsert the project's draft and write the audit event. Nothing is published:
- * a draft is a draft whoever saved it.
+ * a draft is a draft whoever saved it. Brand colours with hand-set ones become
+ * finished tokens here; finished tokens keep the brand colours the theme had.
  */
 export async function saveDraft(
   event: Parameters<typeof recordAuditEvent>[0],
   access: DraftAccess,
   projectId: string,
-  tokens: Tokens,
+  input: Tokens | ThemeDraft,
   options: { source?: DraftSource } = {},
 ) {
   const [existing] = await db
@@ -42,27 +51,37 @@ export async function saveDraft(
     .orderBy(desc(configVersion.createdAt))
     .limit(1)
 
+  const previous = existing ? asTheme(existing) : await loadTokenSource(projectId, 'active')
+  const theme = 'seeds' in input ? finishTheme(input) : keepSource(input, previous)
+
   const row = existing
     ? (
         await db
           .update(configVersion)
-          .set({ tokensJson: tokens })
+          .set({ tokensJson: theme.tokens, themeSource: theme.source })
           .where(eq(configVersion.id, existing.id))
           .returning()
       )[0]!
-    : await insertDraft(projectId, tokens, access.userId)
+    : await insertDraft(projectId, theme, access.userId)
 
   await audit(event, access, projectId, {
     version: row.version,
     created: !existing,
-    previous: (existing?.tokensJson as Record<string, unknown>) ?? {},
-    next: tokens,
+    previous: existing ? chosen(asTheme(existing)) : {},
+    next: chosen(theme),
     ...(options.source ? { source: options.source } : {}),
   })
   return row
 }
 
-async function insertDraft(projectId: string, tokens: Tokens, userId: string) {
+/** What people chose. The colours made from it would fill the log with names nobody touched. */
+function chosen(theme: StoredTheme): Record<string, unknown> {
+  if (!theme.source) return theme.tokens
+  const { seeds, overrides } = describeTheme(theme)
+  return { ...theme.tokens, colors: overrides.light, dark: { colors: overrides.dark }, seeds }
+}
+
+async function insertDraft(projectId: string, theme: StoredTheme, userId: string) {
   const [{ value: maxVersion }] = await db
     .select({ value: max(configVersion.version) })
     .from(configVersion)
@@ -73,7 +92,8 @@ async function insertDraft(projectId: string, tokens: Tokens, userId: string) {
     .values({
       projectId,
       version: (maxVersion ?? 0) + 1,
-      tokensJson: tokens,
+      tokensJson: theme.tokens,
+      themeSource: theme.source,
       status: 'draft',
       publishedBy: userId,
     })

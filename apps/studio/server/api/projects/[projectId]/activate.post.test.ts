@@ -61,16 +61,18 @@ vi.mock('~~/server/db/schema', () => ({
 }))
 
 let archivedCss: string | null = ':root{--archived:1}'
+let archivedJson: string | null = '{"as":"published"}'
 vi.mock('~~/server/lib/storage', () => ({
   paths: (pid: string) => ({
+    versionedJson: (v: number) => `p/${pid}/v${v}/tokens.json`,
     versionedCss: (v: number) => `p/${pid}/v${v}/tokens.css`,
     currentJson: `p/${pid}/current.json`,
     currentCss: `p/${pid}/current.css`,
     currentAsset: (n: string) => `p/${pid}/current/${n}`,
   }),
-  getObjectAsString: async () => {
+  getObjectAsString: async (key: string) => {
     await new Promise((r) => setTimeout(r, 1))
-    return archivedCss
+    return key.endsWith('.json') ? archivedJson : archivedCss
   },
   listObjects: () => Promise.resolve([]),
   putObject: async (key: string, body: string) => {
@@ -158,6 +160,7 @@ beforeEach(() => {
   bodies = {}
   versionRow = { id: VERSION_ID, version: 2, tokensJson: { colors: { primary: '#0a7cff' } } }
   archivedCss = ':root{--archived:1}'
+  archivedJson = '{"as":"published"}'
   brandClaim = null
   capacityThrows = null
   purgeRejects = false
@@ -275,6 +278,14 @@ describe('🔴 the CSS fallback — both branches, and what the second one costs
     await activate()
     expect(bodies[`p/${PROJECT.id}/current.css`]).toBe(':root{--archived:1}')
     expect(renderTokensCss).not.toHaveBeenCalled()
+  })
+
+  it('serves the ARCHIVED json, and writes it from the row only when it is gone', async () => {
+    await activate()
+    expect(bodies[`p/${PROJECT.id}/current.json`]).toBe('{"as":"published"}')
+    archivedJson = null
+    await activate()
+    expect(JSON.parse(bodies[`p/${PROJECT.id}/current.json`]!)).toHaveProperty('colors')
   })
 
   it('re-renders from the DB row when the archived blob is gone', async () => {

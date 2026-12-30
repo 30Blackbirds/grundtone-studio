@@ -48,7 +48,10 @@ const dbMock = {
             const max = drafts.reduce((m, r) => Math.max(m, r.version), 0)
             return Promise.resolve([{ value: max === 0 ? null : max }])
           }
-          return { orderBy: () => ({ limit: () => Promise.resolve(drafts.slice(0, 1)) }) }
+          // Awaited without orderBy it is the pointer to the live version: none here.
+          return Object.assign(Promise.resolve([]), {
+            orderBy: () => ({ limit: () => Promise.resolve(drafts.slice(0, 1)) }),
+          })
         },
         innerJoin: () => ({ where: () => Promise.resolve([]) }),
       }),

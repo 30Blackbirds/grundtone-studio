@@ -214,7 +214,7 @@ export function slotFileCount(slot: FontSlot): number {
 // payment provider) and is re-exported here so schema consumers have one import site.
 export { MAX_FONT_FILES_TOTAL }
 
-export const tokensSchema = z
+const tokensShape = z
   .object({
     colors: colorGroup.optional(),
     assets: z
@@ -274,20 +274,46 @@ export const tokensSchema = z
     dark: z.object({ colors: colorGroup.optional() }).strict().optional(),
   })
   .strict()
-  .superRefine((tokens, ctx) => {
-    const slots = tokens.typography?.slots
-    if (!slots) return
-    const total = (['heading', 'body'] as const).reduce(
-      (sum, key) => sum + (slots[key] ? slotFileCount(slots[key]) : 0),
-      0,
-    )
-    if (total > MAX_FONT_FILES_TOTAL) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `at most ${MAX_FONT_FILES_TOTAL} font files in total across both slots`,
+
+function capFontFiles(
+  tokens: Pick<z.infer<typeof tokensShape>, 'typography'>,
+  ctx: z.RefinementCtx,
+) {
+  const slots = tokens.typography?.slots
+  if (!slots) return
+  const total = (['heading', 'body'] as const).reduce(
+    (sum, key) => sum + (slots[key] ? slotFileCount(slots[key]) : 0),
+    0,
+  )
+  if (total > MAX_FONT_FILES_TOTAL) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `at most ${MAX_FONT_FILES_TOTAL} font files in total across both slots`,
+    })
+  }
+}
+
+export const tokensSchema = tokensShape.superRefine(capFontFiles)
+
+const seed = z.string().regex(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, 'Write a colour like #1a2b3c')
+
+// What a person chose, in place of the finished colours. `colors` and `dark` are
+// refused here: Studio makes them itself, whatever the browser worked out.
+export const themeDraftSchema = tokensShape
+  .omit({ colors: true, dark: true })
+  .extend({
+    seeds: z
+      .object({ primary: seed, secondary: seed.optional(), neutral: seed.optional() })
+      .strict(),
+    overrides: z
+      .object({
+        light: colorGroup.strict().default({}),
+        dark: colorGroup.strict().default({}),
       })
-    }
+      .strict()
+      .default({ light: {}, dark: {} }),
   })
+  .superRefine(capFontFiles)
 
 export type Tokens = z.infer<typeof tokensSchema>
 

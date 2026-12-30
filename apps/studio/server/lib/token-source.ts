@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { activeVersion, configVersion } from '~~/server/db/schema'
 import type { Tokens } from '~~/server/lib/tokens'
+import type { StoredTheme } from '~~/utils/theme-source'
 
 export type TokenSource = 'draft' | 'active'
 
@@ -12,7 +13,7 @@ export type TokenSource = 'draft' | 'active'
 export async function loadTokenSource(
   projectId: string,
   source: TokenSource,
-): Promise<{ version: number; tokens: Tokens } | null> {
+): Promise<(StoredTheme & { version: number }) | null> {
   if (source === 'draft') {
     const [draft] = await db
       .select()
@@ -20,7 +21,7 @@ export async function loadTokenSource(
       .where(and(eq(configVersion.projectId, projectId), eq(configVersion.status, 'draft')))
       .orderBy(desc(configVersion.createdAt))
       .limit(1)
-    return draft ? { version: draft.version, tokens: draft.tokensJson as Tokens } : null
+    return draft ? asTheme(draft) : null
   }
   const [pointer] = await db
     .select()
@@ -31,5 +32,11 @@ export async function loadTokenSource(
     .select()
     .from(configVersion)
     .where(eq(configVersion.id, pointer.configVersionId))
-  return active ? { version: active.version, tokens: active.tokensJson as Tokens } : null
+  return active ? asTheme(active) : null
 }
+
+export const asTheme = (row: typeof configVersion.$inferSelect) => ({
+  version: row.version,
+  tokens: row.tokensJson as Tokens,
+  source: row.themeSource ?? null,
+})

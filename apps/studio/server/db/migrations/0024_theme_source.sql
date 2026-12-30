@@ -1,0 +1,1 @@
+ALTER TABLE "config_version" ADD COLUMN "theme_source" jsonb;

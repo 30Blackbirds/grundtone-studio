@@ -3,16 +3,23 @@ import { and, desc, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { activeVersion, configVersion } from '~~/server/db/schema'
 import { requireProjectAccess } from '~~/server/lib/project-access'
-import { DEFAULT_TOKENS, type Tokens } from '~~/server/lib/tokens'
+import { DEFAULT_TOKENS } from '~~/server/lib/tokens'
+import { asTheme } from '~~/server/lib/token-source'
+import { describeTheme } from '~~/utils/theme-source'
 
 defineRouteMeta({
   openAPI: {
     summary: 'Henter draft + aktiv config-version + default-tokens for token-editoren.',
     description:
-      'Returnerer draft-config, den aktive config-version og default-tokens, som token-editoren har brug for.',
+      'Returnerer draft-config, den aktive config-version og default-tokens, som token-editoren har brug for. Hver version har de færdige `tokens` og det, folk har valgt: `seeds` (null på et brand fra før) og `overrides`.',
     tags: ['Config'],
   },
 })
+
+function themeOf(row: typeof configVersion.$inferSelect) {
+  const theme = asTheme(row)
+  return { tokens: theme.tokens, ...describeTheme(theme) }
+}
 
 export default defineEventHandler(async (event) => {
   const projectId = getRouterParam(event, 'projectId')
@@ -39,14 +46,12 @@ export default defineEventHandler(async (event) => {
     : null
 
   return {
-    draft: draft
-      ? { id: draft.id, version: draft.version, tokens: draft.tokensJson as Tokens }
-      : null,
+    draft: draft ? { id: draft.id, version: draft.version, ...themeOf(draft) } : null,
     active: active
       ? {
           id: active.id,
           version: active.version,
-          tokens: active.tokensJson as Tokens,
+          ...themeOf(active),
           publishedAt: active.publishedAt,
         }
       : null,

@@ -96,4 +96,35 @@ describe('saving a draft through the config editor', () => {
     })
     expect(requireProjectAccess).not.toHaveBeenCalled()
   })
+
+  it('hands over brand colours and hand-set colours as they are', async () => {
+    await post({ seeds: { primary: '#0059b3' }, overrides: { dark: { text: '#eeeeee' } } })
+    expect(saveDraft).toHaveBeenCalledWith(expect.anything(), ACCESS, PROJECT.id, {
+      seeds: { primary: '#0059b3' },
+      overrides: { light: {}, dark: { text: '#eeeeee' } },
+    })
+  })
+
+  it.each([
+    ['finished colours', { colors: { text: '#000000' } }],
+    ['finished dark colours', { dark: { colors: { text: '#ffffff' } } }],
+    ['an unknown brand colour', { seeds: { primary: '#0059b3', third: '#000000' } }],
+    ['an unknown colour set by hand', { overrides: { light: { textt: '#000000' } } }],
+    ['no main colour', { seeds: {} }],
+  ])('refuses %s next to brand colours', async (_name, extra) => {
+    await expect(post({ seeds: { primary: '#0059b3' }, ...extra })).rejects.toMatchObject({
+      statusCode: 400,
+    })
+    expect(saveDraft).not.toHaveBeenCalled()
+  })
+
+  it.each(['#00', 'red', '#0059b3ff', ''])(
+    'says how to write a brand colour: %s',
+    async (primary) => {
+      await expect(post({ seeds: { primary } })).rejects.toMatchObject({
+        statusCode: 400,
+        statusMessage: 'Write a colour like #1a2b3c',
+      })
+    },
+  )
 })

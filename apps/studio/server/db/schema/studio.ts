@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { ThemeSource } from '../../../utils/theme-source'
 
 // Identity (user / organization / member / invitation) lives in the CENTRAL
 // auth service's database — studio no longer hosts those tables. Studio tables
@@ -173,6 +174,9 @@ export const configVersion = pgTable(
       .references(() => project.id, { onDelete: 'cascade' }),
     version: integer().notNull(),
     tokensJson: jsonb().$type<Record<string, unknown>>().notNull(),
+    // What the colours in tokensJson were made from. Null on a brand from before
+    // themes were made here: then every colour in it was set by hand.
+    themeSource: jsonb().$type<ThemeSource>(),
     status: text().notNull().default('draft'),
     publishedAt: timestamp({ withTimezone: true }),
     publishedBy: text(),

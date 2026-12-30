@@ -81,14 +81,15 @@ export default defineEventHandler(async (event) => {
     notifyBrandCountChanged(access.organization.id)
   }
 
-  // Rebuild "current" pointer files from the historical version's tokens.
-  // Avoids re-reading from storage when the JSON is already in the DB row.
+  // The files as they were published, byte for byte. Only a version whose files are
+  // gone is written again from its row, where the fields have another order.
   const p = paths(projectId)
-  const json = JSON.stringify(tokens, null, 2)
-
-  // Try to reuse the previously rendered CSS; fall back to re-rendering.
-  let css = await getObjectAsString(p.versionedCss(version.version))
-  if (!css) css = renderTokensCss(tokens)
+  const [archivedJson, archivedCss] = await Promise.all([
+    getObjectAsString(p.versionedJson(version.version)),
+    getObjectAsString(p.versionedCss(version.version)),
+  ])
+  const json = archivedJson || JSON.stringify(tokens, null, 2)
+  const css = archivedCss || renderTokensCss(tokens)
 
   await restoreOldNames(projectId, version.version, tokens)
   await goLive(

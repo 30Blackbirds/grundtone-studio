@@ -69,6 +69,7 @@ vi.mock('~~/server/lib/css-renderer', () => ({
 }))
 vi.mock('~~/server/lib/storage', () => ({
   paths: (projectId: string) => ({
+    versionedJson: (n: number) => `p/${projectId}/v${n}/tokens.json`,
     versionedCss: (n: number) => `p/${projectId}/v${n}/tokens.css`,
     currentJson: `p/${projectId}/current.json`,
     currentCss: `p/${projectId}/current.css`,
