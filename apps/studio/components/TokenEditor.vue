@@ -3,12 +3,18 @@
   import { COLOR_SLOT_GROUPS, MAIN_COLORS } from '~~/utils/color-slot-groups'
   import { poorPairs, resolvedColors, slotContrast, type Mode } from '~~/utils/contrast-pairs'
   import { isCssLength } from '~~/utils/css-values'
+  import { describeTheme, setHandSet, type StoredTheme } from '~~/utils/theme-source'
 
   // Everything that can be changed in a theme, one part at a time. A person who
   // may only look gets the same values without fields.
   defineProps<{ projectId: string; canEdit: boolean }>()
-  const tokens = defineModel<Tokens>({ required: true })
-  // Dark is a layer of colours on top of light: only the ones that differ.
+  const theme = defineModel<StoredTheme>({ required: true })
+  // Everything but the colours: they follow the brand colours, so they are changed
+  // through setLayer.
+  const tokens = computed({
+    get: () => theme.value.tokens,
+    set: (value: Tokens) => (theme.value = { ...theme.value, tokens: value }),
+  })
   const mode = defineModel<Mode>('mode', { default: 'base' })
   const { t } = useI18n()
 
@@ -18,21 +24,16 @@
   const part = ref<(typeof PARTS)[number]>('colors')
 
   type Colors = NonNullable<Tokens['colors']>
-  const layer = computed<Colors>(
-    () => (mode.value === 'dark' ? tokens.value.dark?.colors : tokens.value.colors) ?? {},
-  )
-  const darkCount = computed(() => Object.keys(tokens.value.dark?.colors ?? {}).length)
+  const themeMode = computed(() => (mode.value === 'dark' ? 'dark' : 'light'))
+  /** The colours set by hand in the mode on screen. */
+  const layer = computed<Colors>(() => describeTheme(theme.value).overrides[themeMode.value])
+  const layerCount = computed(() => Object.keys(layer.value).length)
   const resolved = computed(() => resolvedColors(tokens.value, mode.value))
   const poor = computed(() => poorPairs(tokens.value))
   const colorCount = COLOR_SLOT_GROUPS.reduce((n, g) => n + g.slots.length, 0)
 
   function setLayer(colors: Colors) {
-    if (mode.value === 'base') {
-      tokens.value = { ...tokens.value, colors }
-      return
-    }
-    const { dark: _dark, ...light } = tokens.value
-    tokens.value = Object.keys(colors).length ? { ...light, dark: { colors } } : light
+    theme.value = setHandSet(theme.value, themeMode.value, colors)
   }
   function resetColor(slot: ColorSlot) {
     // The key goes away. An empty text is not a colour, and the server says no to it.
@@ -40,15 +41,20 @@
   }
 
   /** Where the colour on screen comes from. */
-  function source(slot: ColorSlot): 'set' | 'light' | 'default' {
+  function source(slot: ColorSlot): 'set' | 'generated' | 'light' | 'default' {
     if (layer.value[slot]) return 'set'
+    if (theme.value.source) return 'generated'
     return mode.value === 'dark' && tokens.value.colors?.[slot] ? 'light' : 'default'
   }
+  const fallback = computed<'generated' | 'light' | 'default'>(() => {
+    if (theme.value.source) return 'generated'
+    return mode.value === 'dark' ? 'light' : 'default'
+  })
   const rowOf = (slot: ColorSlot) => ({
     slotName: slot,
     value: layer.value[slot] ?? resolved.value[slot],
     source: source(slot),
-    mode: mode.value,
+    fallback: fallback.value,
     contrast: slotContrast(resolved.value, slot),
   })
 
@@ -69,6 +75,20 @@
       .join(' ')
     return t('contrast.summary', { count, pairs }, count)
   })
+
+  // An older brand keeps its colours until somebody chooses this.
+  const making = ref(false)
+  const askClearDark = ref(false)
+  const makeButton = useTemplateRef<HTMLElement>('makeButton')
+  const colorsHeading = useTemplateRef<HTMLElement>('colorsHeading')
+  // What had the focus goes away, so it is moved to where the person now is.
+  async function stopMaking(made?: StoredTheme) {
+    if (made) theme.value = made
+    making.value = false
+    await nextTick()
+    if (made) colorsHeading.value?.focus()
+    else makeButton.value?.querySelector('button')?.focus()
+  }
 
   // The placeholders are what the design system uses when the field is empty.
   const LENGTHS = {
@@ -142,9 +162,31 @@
       </GTButton>
     </div>
 
-    <section v-if="part === 'colors'" class="flex flex-col gap-4">
-      <h2 class="visually-hidden">{{ t('tokens.part.colors') }}</h2>
-      <p v-if="mode === 'dark'" class="text-secondary text-sm m-0">{{ t('tokens.darkHint') }}</p>
+    <MakeTheme
+      v-if="part === 'colors' && making"
+      :theme="theme"
+      :mode="mode"
+      @accept="stopMaking"
+      @cancel="stopMaking()"
+    />
+    <section v-else-if="part === 'colors'" class="flex flex-col gap-4">
+      <h2 ref="colorsHeading" class="visually-hidden" tabindex="-1">
+        {{ t('tokens.part.colors') }}
+      </h2>
+      <BrandColors v-if="theme.source" v-model="theme" :can-edit="canEdit" />
+      <div v-else-if="canEdit" ref="makeButton">
+        <GTAlert variant="info" :heading="t('makeTheme.note')">
+          <p class="mt-0 mb-3">{{ t('makeTheme.noteBody') }}</p>
+          <GTButton size="sm" variant="secondary" @click="making = true">
+            {{ t('makeTheme.action') }}
+          </GTButton>
+        </GTAlert>
+      </div>
+
+      <h3 v-if="theme.source" class="text-lg m-0">{{ t('tokens.used') }}</h3>
+      <p v-if="mode === 'dark'" class="text-secondary text-sm m-0">
+        {{ t(theme.source ? 'tokens.darkGeneratedHint' : 'tokens.darkHint') }}
+      </p>
       <p class="theme-notice" :data-poor="poor.length > 0" role="status">{{ poorText }}</p>
 
       <ul class="list-reset">
@@ -158,7 +200,7 @@
         />
       </ul>
 
-      <GTDetails :summary="t('tokens.all', { count: colorCount })">
+      <GTDetails :summary="t('tokens.all', { count: colorCount, set: layerCount })">
         <div v-for="group in COLOR_SLOT_GROUPS" :key="group.key" class="mb-6">
           <h3 class="text-base mt-0 mb-1">{{ t(`tokens.group.${group.key}`) }}</h3>
           <ul class="list-reset">
@@ -174,10 +216,20 @@
         </div>
       </GTDetails>
 
-      <div v-if="canEdit && mode === 'dark' && darkCount">
-        <GTButton variant="outlined" size="sm" @click="setLayer({})">
-          {{ t('tokens.clearDark') }}
+      <div v-if="canEdit && mode === 'dark' && layerCount">
+        <GTButton variant="outlined" size="sm" @click="askClearDark = true">
+          {{ t(`tokens.clearDark.${theme.source ? 'generated' : 'light'}`) }}
         </GTButton>
+        <GTConfirmDialog
+          :open="askClearDark"
+          :title="t(`tokens.clearDark.${theme.source ? 'generated' : 'light'}`)"
+          :message="t('tokens.clearDark.body', { count: layerCount }, layerCount)"
+          :confirm-label="t('tokens.clearDark.confirm')"
+          :cancel-label="t('app.cancel')"
+          :close-label="t('app.close')"
+          @confirm="(setLayer({}), (askClearDark = false))"
+          @update:open="askClearDark = $event"
+        />
       </div>
     </section>
 

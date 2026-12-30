@@ -562,7 +562,12 @@
     "modeLabel": "Tema",
     "modeBase": "Lys",
     "modeDark": "Mørk",
-    "clearDark": "Fjern alle mørke farver",
+    "clearDark": {
+      "generated": "Brug genereret til alle mørke farver",
+      "light": "Fjern alle mørke farver",
+      "body": "Det gælder den ene mørke farve, I selv har sat. De lyse farver ændres ikke, og intet er gemt, før I gemmer kladden. | Det gælder de {count} mørke farver, I selv har sat. De lyse farver ændres ikke, og intet er gemt, før I gemmer kladden.",
+      "confirm": "Ja, gør det"
+    },
     "darkHint": "Kun de farver, I ændrer her, er anderledes i mørk. Resten er som i lys.",
     "group": {
       "brand": "Brand",
@@ -582,16 +587,13 @@
       "fonts": "Skrifttyper",
       "shape": "Hjørner og afstande"
     },
-    "all": "Alle {count} farver",
+    "all": "Alle {count} farver, {set} sat af jer",
     "source": {
       "set": "Sat af jer",
+      "generated": "Genereret",
       "light": "Samme som lys",
       "default": "Standard"
     },
-    "useDefault": "Brug standard til {name}",
-    "useDefaultShort": "Brug standard",
-    "useLight": "Brug den lyse farve til {name}",
-    "useLightShort": "Brug den lyse",
     "viewOnly": "Du kan kun se temaet",
     "viewOnlyBody": "Redaktører og administratorer af brandet kan ændre det.",
     "noLogo": "Intet logo",
@@ -603,7 +605,44 @@
       "md": "Mellem",
       "lg": "Stor",
       "xl": "Ekstra stor"
-    }
+    },
+    "use": {
+      "generated": "Brug den genererede farve til {name}",
+      "light": "Brug den lyse farve til {name}",
+      "default": "Brug standard til {name}"
+    },
+    "useShort": {
+      "generated": "Brug genereret",
+      "light": "Brug den lyse",
+      "default": "Brug standard"
+    },
+    "used": "Her bruges de",
+    "darkGeneratedHint": "De mørke farver er lavet af jeres brandfarver. Retter I en farve her, ændrer det ikke den lyse."
+  },
+  "brandColors": {
+    "title": "Brandfarver",
+    "hint": "Alle farver, I ikke selv sætter, laves af disse, både i lys og mørk.",
+    "primary": "Hovedfarve",
+    "secondary": "Anden farve",
+    "neutral": "Gråtone",
+    "addSecondary": "Tilføj en anden farve",
+    "addNeutral": "Tilføj en gråtone",
+    "remove": "Fjern",
+    "removeName": "Fjern {name}",
+    "moved": "Knapper og links bruger {color}, så teksten kan læses. Jeres hovedfarve er stadig {seed}.",
+    "movedDark": "I mørk bruger knapper og links {color}, så de kan ses på den mørke baggrund."
+  },
+  "makeTheme": {
+    "note": "Vælg 1-3 farver, og få et helt tema",
+    "noteBody": "Studio kan lave alle farver ud fra jeres brandfarver, både lys og mørk. I ser det nye tema ved siden af det gamle, før noget ændres.",
+    "action": "Lav tema af brandfarver",
+    "title": "Lav tema af brandfarver",
+    "hint": "Vælg jeres brandfarver. Det, der er live, ændres først, når I publicerer.",
+    "keep": "Behold den ene farve, I selv har sat | Behold de {count} farver, I selv har sat",
+    "old": "Nu",
+    "new": "Nyt tema",
+    "accept": "Brug det nye tema",
+    "group": "Sammenlign det gamle og det nye tema"
   },
   "brandAssets": {
     "logoTitle": "Logo",
@@ -669,14 +708,17 @@
     "errNotStored": "Filen blev ikke gemt. Prøv igen."
   },
   "contrast": {
-    "poor": "For lidt kontrast: {ratio}:1 med {other} (kræver {needs}:1)",
+    "poor": "For lidt kontrast: {ratio}:1 med {other} (kræver {needs}:1).",
     "good": "{ratio}:1 med {other}. Kan læses",
     "great": "{ratio}:1 med {other}. Meget let at læse",
     "unknown": "Kontrasten med {other} kan ikke beregnes. Skriv farverne som #RRGGBB uden gennemsigtighed.",
     "pair": "{fg} med {bg}",
     "summary": "Ét farvepar er svært at læse. {pairs} | {count} farvepar er svære at læse. {pairs}",
     "none": "Teksten kan læses på alle de farver, der kan beregnes.",
-    "inMode": "{mode}: {pairs}."
+    "inMode": "{mode}: {pairs}.",
+    "useFix": "Brug {color}",
+    "useFixFor": "Brug {color} til {name}, så teksten kan læses",
+    "changeOther": "Ingen farve her kan læses. Ret {other} i stedet."
   },
   "apiKeys": {
     "title": "API-nøgler",
@@ -1087,7 +1129,8 @@
   },
   "validation": {
     "cssColor": "Skriv en farve, for eksempel #0059b3",
-    "cssLength": "Ugyldig CSS-længde (fx 0.5rem, 8px, 50%)"
+    "cssLength": "Ugyldig CSS-længde (fx 0.5rem, 8px, 50%)",
+    "hexColor": "Skriv en farve som #1a2b3c"
   },
   "invite": {
     "role": "Rolle",

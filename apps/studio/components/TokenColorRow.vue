@@ -2,13 +2,16 @@
   import type { ColorSlot } from '~~/server/lib/tokens'
   import type { SlotContrast } from '~~/utils/contrast-pairs'
 
+  type ColorSource = 'set' | 'generated' | 'light' | 'default'
+
   // One colour of the theme: its name, where the value comes from, and whether
   // text can be read with it. Without `canEdit` it is a value, not a field.
   const props = defineProps<{
     slotName: ColorSlot
     value: string
-    source: 'set' | 'light' | 'default'
-    mode: 'base' | 'dark'
+    source: ColorSource
+    /** What the colour becomes when it is no longer set by hand. */
+    fallback: Exclude<ColorSource, 'set'>
     contrast: SlotContrast | null
     canEdit: boolean
   }>()
@@ -45,15 +48,33 @@
             v-if="source === 'set'"
             variant="link"
             size="sm"
-            :aria-label="t(mode === 'dark' ? 'tokens.useLight' : 'tokens.useDefault', { name })"
+            :aria-label="t(`tokens.use.${fallback}`, { name })"
             @click="emit('reset')"
           >
-            {{ t(mode === 'dark' ? 'tokens.useLightShort' : 'tokens.useDefaultShort') }}
+            {{ t(`tokens.useShort.${fallback}`) }}
           </GTButton>
         </span>
       </template>
       <p v-if="contrastText" class="color-row__contrast" :data-poor="contrast?.poor">
         {{ contrastText }}
+        <GTButton
+          v-if="contrast?.fix"
+          variant="outlined"
+          size="sm"
+          :aria-label="t('contrast.useFixFor', { name, color: contrast.fix })"
+          @click="emit('change', contrast.fix)"
+        >
+          <!-- The brand's own colour is DATA, so it is bound, not themed. -->
+          <span
+            class="color-row__chip"
+            :style="{ backgroundColor: contrast.fix }"
+            aria-hidden="true"
+          />
+          {{ t('contrast.useFix', { color: contrast.fix }) }}
+        </GTButton>
+        <template v-else-if="contrast?.poor">
+          {{ t('contrast.changeOther', { other: colorName(contrast.other).toLowerCase() }) }}
+        </template>
       </p>
     </TokenColorField>
 
@@ -90,6 +111,18 @@
     height: 2.5rem;
     border: 1px solid var(--color-border-medium);
     border-radius: var(--radius-md);
+  }
+
+  .color-row__chip {
+    width: 1rem;
+    height: 1rem;
+    margin-right: 0.5rem;
+    border: 1px solid var(--color-border-medium);
+    border-radius: 4px;
+  }
+
+  .color-row__contrast :deep(.gt-button) {
+    margin-left: 0.5rem;
   }
 
   .color-row__source,

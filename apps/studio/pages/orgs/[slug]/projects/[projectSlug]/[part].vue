@@ -2,6 +2,7 @@
   import { serverErrorText } from '~~/lib/server-errors'
   import type { Tokens } from '~~/server/lib/tokens'
   import { BRAND_PARTS, isBrandPart } from '~~/lib/main-nav'
+  import { themeBody, type StoredTheme, type ThemeChoices } from '~~/utils/theme-source'
   import { fieldStyle } from '~~/utils/tones'
 
   // Set by a layer that sells higher limits (app.config.ts); unset on self-host.
@@ -72,9 +73,10 @@
     },
   })
 
+  type SavedVersion = { id: string; version: number; tokens: Tokens } & ThemeChoices
   interface ConfigResponse {
-    draft: { id: string; version: number; tokens: Tokens } | null
-    active: { id: string; version: number; tokens: Tokens; publishedAt: string | null } | null
+    draft: SavedVersion | null
+    active: (SavedVersion & { publishedAt: string | null }) | null
     defaults: Tokens
   }
 
@@ -88,12 +90,20 @@
     },
   )
 
-  const tokens = ref<Tokens>(
-    config.value?.draft?.tokens ?? config.value?.active?.tokens ?? config.value?.defaults ?? {},
-  )
+  function savedTheme(): StoredTheme {
+    const saved = config.value?.draft ?? config.value?.active
+    if (!saved) return { tokens: config.value?.defaults ?? {}, source: null }
+    const { tokens, seeds, overrides } = saved
+    return { tokens, source: seeds && { seeds, overrides } }
+  }
+  const theme = ref(savedTheme())
+  const tokens = computed(() => theme.value.tokens)
 
-  const initialTokens = ref(JSON.stringify(tokens.value))
-  const isDirty = computed(() => JSON.stringify(tokens.value) !== initialTokens.value)
+  // What a person chose, not the colours made from it: undoing a change by hand
+  // is then the same as no change.
+  const choices = computed(() => JSON.stringify(themeBody(theme.value)))
+  const initialTokens = ref(choices.value)
+  const isDirty = computed(() => choices.value !== initialTokens.value)
   const saving = ref(false)
   const publishing = ref(false)
   const error = ref<string | null>(null)
@@ -109,9 +119,9 @@
     try {
       await $fetch(`/api/projects/${project.value.id}/config`, {
         method: 'POST',
-        body: tokens.value,
+        body: themeBody(theme.value),
       })
-      initialTokens.value = JSON.stringify(tokens.value)
+      initialTokens.value = choices.value
       await refreshConfig()
       // Silent when called as part of publish — one toast per user action.
       if (!opts.silent) toast.success(t('toasts.draftSaved'))
@@ -149,9 +159,8 @@
   }
 
   function discardChanges() {
-    tokens.value =
-      config.value?.draft?.tokens ?? config.value?.active?.tokens ?? config.value?.defaults ?? {}
-    initialTokens.value = JSON.stringify(tokens.value)
+    theme.value = savedTheme()
+    initialTokens.value = choices.value
     // The fields hold text of their own, also text that is not a colour.
     editorKey.value++
   }
@@ -311,7 +320,7 @@
           <TokenEditor
             v-if="role"
             :key="editorKey"
-            v-model="tokens"
+            v-model="theme"
             v-model:mode="editorMode"
             :project-id="project.id"
             :can-edit="canEdit"
