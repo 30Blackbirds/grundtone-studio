@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError, defineEventHandler, readBody } from 'h3'
 import { z } from 'zod'
+import { BRAND_NAME_MAX } from '~~/lib/limits'
 import { db } from '~~/server/db'
 import { project } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
@@ -14,7 +15,7 @@ import { seedsSchema } from '~~/server/lib/tokens'
 import { SLUG_MAX } from '~~/utils/slug'
 
 const bodySchema = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(BRAND_NAME_MAX),
   // Made from the name when it is left out.
   slug: z
     .string()

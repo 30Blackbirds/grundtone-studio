@@ -226,7 +226,6 @@ main {
 
 .field {
   position: relative;
-  overflow: hidden;
 }
 
 /* The field fills the window; its content keeps to the page's width. */
@@ -272,6 +271,7 @@ main {
 
 .field__name {
   margin: auto 0 0;
+  padding-top: 0.75rem;
   font-size: clamp(2rem, 5vw, 3.5rem);
   line-height: 1.1;
   overflow-wrap: anywhere;
@@ -284,6 +284,20 @@ main {
   margin: 0.5rem 0 0;
 }
 
+/* The brand's own actions, in the ink that is readable on its colour. */
+.field .gt-overflow-menu {
+  margin: 0.5rem 0 0 calc(-1 * var(--space-sm));
+}
+
+.field .gt-overflow-menu__trigger {
+  color: inherit;
+}
+
+.field .gt-overflow-menu__trigger:hover {
+  color: var(--color-text);
+}
+
+.field .gt-overflow-menu__trigger:focus-visible,
 .field a:focus-visible {
   outline-color: var(--field-ink, var(--color-focus-ring));
 }
@@ -341,7 +355,7 @@ main {
   }
 
   .field__name {
-    margin-top: 1rem;
+    margin-top: 0.25rem;
   }
 
   .brand-nav {

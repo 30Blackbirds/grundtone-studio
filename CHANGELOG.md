@@ -23,6 +23,10 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A brand can be renamed.** "Manage brand" at the top of a brand, for editors. Only the name
+  changes: its address, keys and files stay, so links and apps keep working. A name another brand in
+  the team has is refused. `PATCH /api/projects/{id}` with `name`; the activity keeps both names
+  (`project.renamed`).
 - **"Try in your app"** on a brand with a draft: choose or make a test key, copy one line of code,
   and see it on the screen when your app has asked, from which site, and whether that site is
   refused. The screen asks again every 3 seconds while it is in view.

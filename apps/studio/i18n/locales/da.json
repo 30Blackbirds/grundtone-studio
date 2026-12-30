@@ -913,7 +913,8 @@
       "account.link_created": "Konto-link lavet af driftsansvarlig",
       "account.email_changed": "Skiftede e-mailadresse",
       "account.deleted": "Slettede sin konto",
-      "config.draft_deleted": "Slettede kladden"
+      "config.draft_deleted": "Slettede kladden",
+      "project.renamed": "Omdøbte brandet"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1370,6 +1371,17 @@
     "saved": "Gemt som kladde. Intet er live, før I publicerer.",
     "failed": "Brandet kunne ikke oprettes. Det, du har valgt, står her endnu.",
     "notAllowed": "Du kan ikke lave brands i dette team. Bed en ejer eller administrator om det."
+  },
+  "brandMenu": {
+    "open": "Administrér brandet",
+    "gone": "Brandet findes ikke længere.",
+    "rename": {
+      "action": "Omdøb",
+      "title": "Omdøb {name}",
+      "help": "Kun navnet ændres. Nøgler, filer og adresser er de samme, så apps og links virker videre.",
+      "done": "Brandet er omdøbt. Nøgler og adresser er de samme.",
+      "failed": "Brandet blev ikke omdøbt. Prøv igen."
+    }
   },
   "limit": {
     "brands": "Teamet kan have ét brand, og det har I | Teamet kan have {count} brands, og dem har I",
