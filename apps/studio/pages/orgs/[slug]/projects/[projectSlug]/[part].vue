@@ -1,7 +1,9 @@
 <script setup lang="ts">
   import { serverErrorText } from '~~/lib/server-errors'
-  import type { Tokens } from '~~/server/lib/tokens'
-  import { BRAND_PARTS, isBrandPart } from '~~/lib/main-nav'
+  import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
+  import { COLOR_SLOT_GROUPS } from '~~/utils/color-slot-groups'
+  import { BRAND_MENU, isBrandPart } from '~~/lib/main-nav'
+  import type { Mode } from '~~/utils/contrast-pairs'
   import { themeBody, type StoredTheme, type ThemeChoices } from '~~/utils/theme-source'
   import { fieldStyle } from '~~/utils/tones'
 
@@ -47,11 +49,12 @@
   const { role, canEdit, canManage } = useProjectRole(projectId)
 
   const part = computed(() => route.params.part)
+  const base = computed(() => `/orgs/${slug.value}/projects/${projectSlug.value}`)
   const parts = computed(() =>
-    BRAND_PARTS.map((id) => ({
+    BRAND_MENU.map((id) => ({
       id,
       label: t(`project.parts.${id}`),
-      to: `/orgs/${slug.value}/projects/${projectSlug.value}/${id}`,
+      to: `${base.value}/${id}`,
     })),
   )
   // The API answers 404 for a team the person is not in, so a brand that does
@@ -72,7 +75,7 @@
 
   type SavedVersion = { id: string; version: number; tokens: Tokens } & ThemeChoices
   interface ConfigResponse {
-    draft: SavedVersion | null
+    draft: (SavedVersion & { revision: string }) | null
     active: (SavedVersion & { publishedAt: string | null }) | null
     defaults: Tokens
   }
@@ -102,11 +105,7 @@
   const initialTokens = ref(choices.value)
   const isDirty = computed(() => choices.value !== initialTokens.value)
   const saving = ref(false)
-  const publishing = ref(false)
   const error = ref<string | null>(null)
-  // Active-brand cap (riff bfxmm7xktk6xkfanh5eennva): a plan limit, not a
-  // failure — shown as information, not as an error.
-  const brandLimit = ref<number | null>(null)
   const toast = useToast()
 
   async function saveDraft(opts: { silent?: boolean } = {}) {
@@ -120,7 +119,7 @@
       })
       initialTokens.value = choices.value
       await refreshConfig()
-      // Silent when called as part of publish — one toast per user action.
+      // Silent on the way to publishing: the next page says what is stored.
       if (!opts.silent) toast.success(t('toasts.draftSaved'))
     } catch (err) {
       error.value = serverErrorText(t, err, 'project.saveFailed')
@@ -129,30 +128,10 @@
     }
   }
 
-  async function publish() {
-    if (!project.value?.id) return
-    publishing.value = true
-    error.value = null
-    brandLimit.value = null
-    try {
-      if (isDirty.value) {
-        await saveDraft({ silent: true })
-        // Not saved: publishing now would send out the draft from before.
-        if (error.value) return
-      }
-      await $fetch(`/api/projects/${project.value.id}/publish`, { method: 'POST' })
-      await refreshConfig()
-      toast.success(t('toasts.published'))
-    } catch (err) {
-      const data = (err as { data?: { data?: { code?: string; limit?: number } } }).data?.data
-      if (data?.code === 'brand_quota_exceeded') {
-        brandLimit.value = data.limit ?? 0
-      } else {
-        error.value = serverErrorText(t, err, 'project.publishFailed')
-      }
-    } finally {
-      publishing.value = false
-    }
+  /** What is published is what is stored, so changes are saved first. */
+  async function toPublish() {
+    if (isDirty.value) await saveDraft({ silent: true })
+    if (!error.value) await navigateTo(`${base.value}/publish`)
   }
 
   function discardChanges() {
@@ -174,7 +153,22 @@
   }
 
   const editorKey = ref(0)
-  const editorMode = ref<'base' | 'dark'>('base')
+  // A link can point at one colour: `?color=text&mode=dark`.
+  const editorMode = ref<Mode>('base')
+  const showColor = computed(() => {
+    const wanted = route.query.color as ColorSlot
+    return COLOR_SLOT_GROUPS.some((g) => g.slots.includes(wanted)) ? wanted : undefined
+  })
+  watch(
+    () => [part.value, route.query.mode] as const,
+    ([to, mode], from) => {
+      if (to === 'theme' && (mode === 'dark' || mode === 'base')) editorMode.value = mode
+      // Somebody else may have saved since this page was opened, and what is
+      // looked at here is what goes live.
+      if (to === 'publish' && from && !isDirty.value) void reloadEditor()
+    },
+    { immediate: true },
+  )
 
   const hasDraft = computed(() => Boolean(config.value?.draft))
   const draftState = computed(() => {
@@ -247,30 +241,23 @@
         <p v-if="part === 'theme'" class="m-0 self-center text-secondary" role="status">
           {{ draftState }}
         </p>
-        <GTButton
-          v-if="isDirty"
-          variant="secondary"
-          :disabled="saving || publishing"
-          @click="discardChanges"
-        >
+        <GTButton v-if="isDirty" variant="secondary" :disabled="saving" @click="discardChanges">
           {{ t('project.discard') }}
         </GTButton>
         <GTButton
           v-if="isDirty && canEdit"
           variant="secondary"
           :loading="saving"
-          :disabled="publishing"
           @click="saveDraft()"
         >
           {{ t('project.saveDraft') }}
         </GTButton>
         <GTButton
-          v-if="canEdit && (isDirty || hasDraft)"
-          :loading="publishing"
+          v-if="canEdit && part !== 'publish' && (isDirty || hasDraft)"
           :disabled="saving"
-          @click="publish"
+          @click="toPublish"
         >
-          {{ t('project.publish') }}
+          {{ t('publish.open') }}
         </GTButton>
         <!-- Export is open to everyone who can see the brand: the tokens are theirs. -->
         <template v-if="part === 'theme'">
@@ -284,13 +271,6 @@
       </div>
 
       <GTAlert v-if="error" variant="error" :heading="error" class="mb-4" />
-      <BrandLimit
-        v-if="brandLimit !== null"
-        kind="live"
-        :limit="brandLimit"
-        :team="slug"
-        class="mb-4"
-      />
 
       <template v-if="part === 'theme'">
         <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-
@@ -312,6 +292,7 @@
             v-model:mode="editorMode"
             :project-id="project.id"
             :can-edit="canEdit"
+            :show-color="showColor"
           />
           <div v-else />
           <div class="editor-layout__preview">
@@ -325,6 +306,21 @@
             </ClientOnly>
           </div>
         </div>
+      </template>
+
+      <template v-else-if="part === 'publish'">
+        <GTAlert v-if="isDirty" variant="info" :heading="t('project.unsavedFirst')" />
+        <PublishReview
+          v-else-if="role && config"
+          :project-id="project.id"
+          :team="slug"
+          :base="base"
+          :live="config.active"
+          :draft="config.draft"
+          :can-edit="canEdit"
+          @published="reloadEditor"
+          @reload="reloadEditor"
+        />
       </template>
 
       <template v-else-if="part === 'keys'">

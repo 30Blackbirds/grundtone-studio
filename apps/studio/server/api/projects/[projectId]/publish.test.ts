@@ -264,7 +264,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
 
   it('400s when there is no draft to publish', async () => {
     draft.length = 0
-    await expect(handler(fakeEvent({ params: { projectId: PROJECT.id } }))).rejects.toMatchObject({
+    await expect(
+      handler(fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } })),
+    ).rejects.toMatchObject({
       statusCode: 400,
       message: 'No draft to publish',
     })
@@ -284,7 +286,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
     })
     gone = [`p/${PROJECT.id}/draft/logo-0123456789abcdef.svg`]
 
-    await expect(handler(fakeEvent({ params: { projectId: PROJECT.id } }))).rejects.toMatchObject({
+    await expect(
+      handler(fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } })),
+    ).rejects.toMatchObject({
       statusCode: 409,
       data: { code: 'draft_files_missing' },
     })
@@ -312,7 +316,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       }),
     )
 
-    await expect(handler(fakeEvent({ params: { projectId: PROJECT.id } }))).rejects.toMatchObject({
+    await expect(
+      handler(fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } })),
+    ).rejects.toMatchObject({
       statusCode: 403,
       data: { code: 'brand_quota_exceeded' },
     })
@@ -344,7 +350,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       return Promise.resolve()
     })
 
-    await handler(fakeEvent({ params: { projectId: PROJECT.id } }))
+    await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )
 
     expect(claimBrandSlot).toHaveBeenCalledTimes(1)
     const [tx, claim, row] = claimBrandSlot.mock.calls[0]
@@ -380,7 +388,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       }),
     )
 
-    await expect(handler(fakeEvent({ params: { projectId: PROJECT.id } }))).rejects.toMatchObject({
+    await expect(
+      handler(fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } })),
+    ).rejects.toMatchObject({
       statusCode: 403,
       data: { code: 'brand_quota_exceeded' },
     })
@@ -405,7 +415,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       createdAt: new Date('2026-05-26T10:00:00Z'),
     })
 
-    const res = (await handler(fakeEvent({ params: { projectId: PROJECT.id } }))) as {
+    const res = (await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )) as {
       version: number
       publishedAt: Date | null
       paths: { json: string; css: string }
@@ -467,7 +479,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       createdAt: new Date(),
     })
 
-    const res = (await handler(fakeEvent({ params: { projectId: PROJECT.id } }))) as {
+    const res = (await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )) as {
       version: number
     }
 
@@ -480,7 +494,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
     err.statusCode = 403
     requireProjectAccess.mockRejectedValue(err)
 
-    await expect(handler(fakeEvent({ params: { projectId: PROJECT.id } }))).rejects.toMatchObject({
+    await expect(
+      handler(fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } })),
+    ).rejects.toMatchObject({
       statusCode: 403,
     })
 
@@ -519,7 +535,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       createdAt: new Date('2026-08-04T10:00:00Z'),
     })
 
-    await handler(fakeEvent({ params: { projectId: PROJECT.id } }))
+    await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )
 
     const keys = spies.storage.map((o) => o.key)
     // Fase B: draft → immutabelt arkiv
@@ -562,7 +580,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       createdAt: new Date('2026-08-04T11:00:00Z'),
     })
 
-    await handler(fakeEvent({ params: { projectId: PROJECT.id } }))
+    await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )
 
     const keys = spies.storage.map((o) => o.key)
     expect(keys).toContain(`p/${PROJECT.id}/v1/fonts/heading-inter-400.woff2`)
@@ -597,7 +617,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       publishedBy: null,
       createdAt: new Date('2026-08-04T12:00:00Z'),
     })
-    await handler(fakeEvent({ params: { projectId: PROJECT.id } }))
+    await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )
     const set = attestationUpdates.filter((u) => u.servingEndedAt instanceof Date)
     expect(set.length).toBeGreaterThan(0)
     expect(set[0].table).toBe('font_licence_attestation')
@@ -632,7 +654,9 @@ describe('POST /api/projects/[projectId]/publish', () => {
       publishedBy: null,
       createdAt: new Date('2026-08-04T12:00:00Z'),
     })
-    await handler(fakeEvent({ params: { projectId: PROJECT.id } }))
+    await handler(
+      fakeEvent({ params: { projectId: PROJECT.id }, body: { acceptPoorContrast: true } }),
+    )
     // Den serverede fil får uret NULSTILLET — scopet til netop de filer der
     // serveres igen (inArray), ikke bredt over projektet.
     const cleared = attestationUpdates.filter((u) => u.servingEndedAt === null)

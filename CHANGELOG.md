@@ -8,11 +8,19 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
-- **A version can have a note.** `POST /api/projects/{id}/publish` takes `note`, at most 500
-  characters, and `acceptPoorContrast`, which stores the text that was hard to read. With `revision`
-  from `GET .../config`, a draft that was changed since then is not published (`409`
-  `draft_changed`). All three are optional. The versions list returns the note and what was
-  accepted. The command line has `publish --note` and `--accept-poor-contrast`.
+- **A page to look before you publish.** "Review and publish" shows what is live next to the draft,
+  in light and dark, with every change listed. You can write a note. If some text is hard to read,
+  the page says which colours, the contrast, and a colour that works, and asks for a tick before it
+  goes on. It never blocks. If somebody changed the draft in the meantime, it asks you to look
+  again.
+- **Publishing takes a note, and a yes to text that is hard to read.**
+  `POST /api/projects/{id}/publish` takes `note`, at most 500 characters. If some text is hard to
+  read, it answers `422` with `contrast_not_acknowledged` and the colours, unless
+  `acceptPoorContrast` is sent; the version then stores what was accepted. **A script that publishes
+  must send this field when its theme has such text.** With `revision` from `GET .../config`, a
+  draft that was changed since then is not published (`409` `draft_changed`). The versions list
+  returns the note and what was accepted. The command line has `publish --note` and
+  `--accept-poor-contrast`.
 - **A new brand starts with a whole theme.** "New brand" is a page of its own: a name and one to
   three colours, with the theme shown in light and dark while you choose. The brand and its first
   draft are stored in one step, and nothing is live until you publish. Studio makes the address from

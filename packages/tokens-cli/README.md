@@ -48,7 +48,8 @@ the whole object. Tokens are validated server-side against the Studio token sche
 field error on invalid input).
 
 `publish` publishes the current draft. `--note` is shown in the version list, at most 500
-characters. With `--accept-poor-contrast` the version stores which text was hard to read.
+characters. If some text is hard to read, Studio answers `422` with the colours, and nothing is
+published. Go on with `--accept-poor-contrast`: the version then stores which text it was.
 
 `export` writes DTCG 2025.10 files: `<slug>.tokens.json`, plus `<slug>.dark.tokens.json` and
 `<slug>.resolver.json` when the project has dark colors. `--source` has no default, so you always

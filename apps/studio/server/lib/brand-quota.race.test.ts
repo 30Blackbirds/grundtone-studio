@@ -229,7 +229,8 @@ async function race(
   return [await firstOutcome, await secondOutcome]
 }
 
-const publishEvent = (projectId: string) => fakeEvent({ params: { projectId } })
+const publishEvent = (projectId: string) =>
+  fakeEvent({ params: { projectId }, body: { acceptPoorContrast: true } })
 const activateEvent = (projectId: string, versionId: string) =>
   fakeEvent({ params: { projectId }, body: { versionId } })
 
