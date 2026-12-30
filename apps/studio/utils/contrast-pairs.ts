@@ -70,18 +70,26 @@ export function slotContrast(colors: Colors, slot: ColorSlot): SlotContrast | nu
   return { ...worst, fix: worst.poor ? nearestPassing(colors, slot, pairs) : null }
 }
 
+export interface ContrastWarning extends ContrastPair {
+  mode: Mode
+  /** Rounded down to one decimal: 4.46 must not read as the 4.5 it does not reach. */
+  ratio: number
+}
+
 /**
  * Every pair that is hard to read. Dark counts only when the brand has dark
  * colours. A colour that cannot be calculated is not in it: no answer is not a
  * warning.
  */
-export function poorPairs(tokens: Tokens): Array<ContrastPair & { mode: Mode }> {
+export function poorPairs(tokens: Tokens): ContrastWarning[] {
   const hasDark = Object.keys(tokens.dark?.colors ?? {}).length > 0
   return (hasDark ? (['base', 'dark'] as const) : (['base'] as const)).flatMap((mode) => {
     const colors = resolvedColors(tokens, mode)
-    return CONTRAST_PAIRS.filter((pair) => {
+    return CONTRAST_PAIRS.flatMap((pair) => {
       const result = evaluate(colors, pair)
       return result !== null && result.ratio < pair.needs
-    }).map((pair) => ({ ...pair, mode }))
+        ? [{ ...pair, mode, ratio: Math.floor(result.ratio * 10) / 10 }]
+        : []
+    })
   })
 }

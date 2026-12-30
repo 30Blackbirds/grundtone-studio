@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { activeVersion, configVersion } from '~~/server/db/schema'
 import { requireProjectAccess } from '~~/server/lib/project-access'
+import { revisionOf } from '~~/server/lib/promote-draft'
 import { DEFAULT_TOKENS } from '~~/server/lib/tokens'
 import { asTheme } from '~~/server/lib/token-source'
 import { describeTheme } from '~~/utils/theme-source'
@@ -11,7 +12,7 @@ defineRouteMeta({
   openAPI: {
     summary: 'Henter draft + aktiv config-version + default-tokens for token-editoren.',
     description:
-      'Returnerer draft-config, den aktive config-version og default-tokens, som token-editoren har brug for. Hver version har de færdige `tokens` og det, folk har valgt: `seeds` (null på et brand fra før) og `overrides`.',
+      'Returnerer draft-config, den aktive config-version og default-tokens, som token-editoren har brug for. Hver version har de færdige `tokens` og det, folk har valgt: `seeds` (null på et brand fra før) og `overrides`. Kladdens `revision` kan sendes med til publish.',
     tags: ['Config'],
   },
 })
@@ -46,7 +47,14 @@ export default defineEventHandler(async (event) => {
     : null
 
   return {
-    draft: draft ? { id: draft.id, version: draft.version, ...themeOf(draft) } : null,
+    draft: draft
+      ? {
+          id: draft.id,
+          version: draft.version,
+          revision: revisionOf(draft),
+          ...themeOf(draft),
+        }
+      : null,
     active: active
       ? {
           id: active.id,

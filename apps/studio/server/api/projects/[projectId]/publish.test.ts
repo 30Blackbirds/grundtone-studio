@@ -109,6 +109,9 @@ const dbMock = {
   }),
   transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
     const tx = {
+      select: () => ({
+        from: () => ({ where: () => ({ for: () => Promise.resolve(draft.slice(0, 1)) }) }),
+      }),
       update: () => ({
         set: (s: Record<string, unknown>) => {
           spies.updates.push({ table: 'config_version', set: s })

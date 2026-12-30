@@ -38,7 +38,7 @@ Or `GRUNDTONE_API_BASE` + `GRUNDTONE_TOKEN_KEY`, or `--api-base` / `--key`.
 grundtone-tokens get <projectId>                        # print draft + active tokens
 grundtone-tokens set <projectId> --set colors.primary=#0059b3
 grundtone-tokens set <projectId> --file tokens.json     # replace from a file
-grundtone-tokens publish <projectId>                    # publish the current draft
+grundtone-tokens publish <projectId> [--note "New colour for spring"] [--accept-poor-contrast]
 grundtone-tokens export <projectId> --format dtcg --source active --out tokens/
 grundtone-tokens import <projectId> --file tokens.json [--dark dark.json] [--dry-run]
 ```
@@ -46,6 +46,9 @@ grundtone-tokens import <projectId> --file tokens.json [--dark dark.json] [--dry
 `set` without `--file` starts from the current draft, so `--set` tweaks one slot without resending
 the whole object. Tokens are validated server-side against the Studio token schema (400 with the
 field error on invalid input).
+
+`publish` publishes the current draft. `--note` is shown in the version list, at most 500
+characters. With `--accept-poor-contrast` the version stores which text was hard to read.
 
 `export` writes DTCG 2025.10 files: `<slug>.tokens.json`, plus `<slug>.dark.tokens.json` and
 `<slug>.resolver.json` when the project has dark colors. `--source` has no default, so you always

@@ -26,6 +26,8 @@ export default defineEventHandler(async (event) => {
       publishedAt: configVersion.publishedAt,
       publishedBy: configVersion.publishedBy,
       publishedByEmail: configVersion.publishedByEmail,
+      note: configVersion.note,
+      acceptedWarnings: configVersion.acceptedWarnings,
       createdAt: configVersion.createdAt,
       // Full token payloads power the client-side version diff (R3b). Token
       // sets are small (~25 leaf values) and the caller already has viewer

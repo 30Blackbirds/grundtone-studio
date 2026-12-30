@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { generate } from '@grundtone-studio/palette'
 import { fakeEvent, mockH3, PROJECT, ORG } from '~~/tests/helpers/endpoint-fixtures'
 
 // First cells for the customer-facing release path (869fbuf68). It had none,
@@ -29,6 +30,9 @@ const log: string[] = []
 
 let draft: Record<string, unknown> | undefined
 let maxPublished: number | null = null
+/** What another person saved after the handler read the draft. */
+let savedMeanwhile: Record<string, unknown> | null = null
+let promoted: Record<string, unknown> | null = null
 const attestationSets: Array<Record<string, unknown>> = []
 
 vi.mock('~~/server/db', () => {
@@ -76,11 +80,18 @@ vi.mock('~~/server/db', () => {
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       log.push('A:promote')
       return fn({
+        select: () => ({
+          from: () => ({
+            where: () => ({ for: () => Promise.resolve([savedMeanwhile ?? draft]) }),
+          }),
+        }),
         update: () => ({
-          set: () => ({
+          set: (vals: Record<string, unknown>) => ({
             where: () => ({
-              returning: () =>
-                Promise.resolve([{ id: 'cv-1', version: 4, publishedAt: new Date('2026-10-05') }]),
+              returning: () => {
+                promoted = { id: 'cv-1', ...vals, version: 4 }
+                return Promise.resolve([promoted])
+              },
             }),
           }),
         }),
@@ -187,13 +198,14 @@ vi.mock('~~/server/lib/audit', () => ({
   },
 }))
 
+const { revisionOf } = await import('~~/server/lib/promote-draft')
 const handler = (await import('./publish.post')).default as unknown as (
   e: unknown,
 ) => Promise<Record<string, unknown>>
 
 // Measured against the real tokensSchema: `colors`, not `color`.
 const TOKENS = { colors: { primary: '#0a7cff' } }
-const publish = () => handler(fakeEvent({ params: { projectId: PROJECT.id } }))
+const publish = (body?: unknown) => handler(fakeEvent({ params: { projectId: PROJECT.id }, body }))
 
 beforeEach(() => {
   log.length = 0
@@ -201,6 +213,8 @@ beforeEach(() => {
   attestationSets.length = 0
   draft = { id: 'cv-1', tokensJson: TOKENS }
   maxPublished = 3
+  savedMeanwhile = null
+  promoted = null
   putThrowsOn = null
   brandClaim = null
   capacityThrows = null
@@ -245,6 +259,69 @@ describe('publishing a draft', () => {
     await expect(publish()).rejects.toMatchObject({ statusCode: 400 })
     expect(log).toEqual([])
     expect(auditEvents).toEqual([])
+  })
+})
+
+describe('what is sent along', () => {
+  const POOR = { colors: { text: '#cccccc', background: '#ffffff' } }
+
+  it('stores the note without spaces around it, and none when it is empty', async () => {
+    await publish({ note: '  New colour for spring ' })
+    expect(promoted!.note).toBe('New colour for spring')
+    await publish({ note: '   ' })
+    expect(promoted!.note).toBeNull()
+  })
+
+  it('refuses a note of 501 characters, and publishes nothing', async () => {
+    await expect(publish({ note: 'a'.repeat(501) })).rejects.toMatchObject({ statusCode: 400 })
+    expect(log).toEqual([])
+    await expect(publish({ note: 'a'.repeat(500) })).resolves.toMatchObject({ version: 4 })
+  })
+
+  it('never puts the note in the activity log', async () => {
+    await publish({ note: 'secret plan' })
+    expect(JSON.stringify(auditEvents)).not.toContain('secret plan')
+  })
+
+  it('stores which text was hard to read, only when it was accepted', async () => {
+    draft = { id: 'cv-1', tokensJson: POOR }
+    await publish()
+    expect(promoted!.acceptedWarnings).toBeNull()
+    await publish({ acceptPoorContrast: true })
+    expect(promoted!.acceptedWarnings).toContainEqual({
+      fg: 'text',
+      bg: 'background',
+      needs: 4.5,
+      mode: 'base',
+      ratio: 1.6,
+    })
+    const count = (promoted!.acceptedWarnings as unknown[]).length
+    expect(auditEvents.at(-1)!.after).toEqual({ version: 4, acceptedWarnings: count })
+  })
+
+  it('stores nothing when there was nothing to accept', async () => {
+    draft = { id: 'cv-1', tokensJson: { colors: generate({ primary: '#0059b3' }, 'light') } }
+    await publish({ acceptPoorContrast: true })
+    expect(promoted!.acceptedWarnings).toBeNull()
+  })
+
+  it('refuses a draft that is not the one that was looked at', async () => {
+    const seen = revisionOf(draft as never)
+    draft = { id: 'cv-1', tokensJson: { colors: { primary: '#aa0033' } } }
+    await expect(publish({ revision: seen })).rejects.toMatchObject({
+      statusCode: 409,
+      data: { code: 'draft_changed' },
+    })
+    expect(log).toEqual([])
+    await expect(publish({ revision: revisionOf(draft as never) })).resolves.toMatchObject({
+      version: 4,
+    })
+  })
+
+  it('stores no files when somebody saved after the draft was read', async () => {
+    savedMeanwhile = { id: 'cv-1', tokensJson: { colors: { primary: '#aa0033' } } }
+    await expect(publish()).rejects.toMatchObject({ statusCode: 409 })
+    expect(log).toEqual(['A:promote'])
   })
 })
 
