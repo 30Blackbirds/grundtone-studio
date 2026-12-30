@@ -299,7 +299,8 @@
       "versions": "Versioner",
       "keys": "API-nøgler",
       "people": "Personer",
-      "publish": "Publicér"
+      "publish": "Publicér",
+      "try": "Prøv kladden"
     },
     "partsLabel": "Dele af {name}",
     "draftWaiting": "Kladde, der ikke er publiceret",
@@ -1399,5 +1400,34 @@
     "noDraft": "Der er ingen kladde at publicere",
     "noDraftBody": "Ret noget i temaet, og gem det først.",
     "toTheme": "Gå til temaet"
+  },
+  "tryDraft": {
+    "open": "Prøv i din app",
+    "title": "Prøv kladden i din app",
+    "intro": "En testnøgle viser arbejde, der ikke er publiceret. Brug den kun i en udgave af appen, som andre ikke ser.",
+    "noDraft": "Der er ingen kladde lige nu, så testnøglen viser version {version}, som er live. Gem en ændring, og den vises ved næste genindlæsning.",
+    "nothing": "Der er ikke noget at vise endnu. Gem temaet først.",
+    "unsaved": "Du har ændringer, der ikke er gemt. Din app ser dem først, når de er gemt.",
+    "toTheme": "Gå til temaet",
+    "keyTitle": "Testnøglen",
+    "choose": "Vælg en testnøgle",
+    "make": "Lav en ny testnøgle",
+    "noKeys": "Ingen testnøgle endnu",
+    "noKeysBody": "Din app henter kladden med en testnøgle. Du ser hele nøglen én gang, når du laver den.",
+    "worksOn": "Virker på",
+    "codeTitle": "Sæt koden ind i din app",
+    "codeKey": "Din nye nøgle står allerede i koden. Læg den i head på siden.",
+    "codeOld": "Sæt din egen nøgle ind, hvor der står {place}. Har du den ikke, så lav en ny.",
+    "keyPlace": "din-nøgle-her",
+    "seenTitle": "Har din app spurgt?",
+    "checking": "Tjekker …",
+    "waiting": "Venter på din app",
+    "waitingBody": "Åbn eller genindlæs din app med koden i. Så kan du se det her.",
+    "asked": "Din app har hentet temaet",
+    "atFrom": "{time} fra {domain}",
+    "refused": "Din app spurgte, men {domain} er ikke tilladt",
+    "refusedBody": "{time}. Domænet er ikke på nøglens liste. Lav en ny testnøgle, der må bruges dér.",
+    "failing": "Kan ikke tjekke lige nu",
+    "failingBody": "Vi prøver igen af os selv. Nøglen og koden virker stadig."
   }
 }

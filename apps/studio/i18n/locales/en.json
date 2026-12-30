@@ -299,7 +299,8 @@
       "versions": "Versions",
       "keys": "API keys",
       "people": "People",
-      "publish": "Publish"
+      "publish": "Publish",
+      "try": "Try the draft"
     },
     "partsLabel": "Parts of {name}",
     "draftWaiting": "Unpublished draft",
@@ -1399,5 +1400,34 @@
     "noDraft": "There is no draft to publish",
     "noDraftBody": "Change something in the theme and save it first.",
     "toTheme": "Go to the theme"
+  },
+  "tryDraft": {
+    "open": "Try in your app",
+    "title": "Try the draft in your app",
+    "intro": "A test key shows work that is not published. Use it only in a copy of the app that others do not see.",
+    "noDraft": "There is no draft right now, so the test key shows version {version}, which is live. Save a change and it shows at the next reload.",
+    "nothing": "There is nothing to show yet. Save the theme first.",
+    "unsaved": "You have changes that are not saved. Your app gets them when they are saved.",
+    "toTheme": "Go to the theme",
+    "keyTitle": "The test key",
+    "choose": "Choose a test key",
+    "make": "Make a new test key",
+    "noKeys": "No test key yet",
+    "noKeysBody": "Your app gets the draft with a test key. You see the whole key once, when you make it.",
+    "worksOn": "Works on",
+    "codeTitle": "Put the code in your app",
+    "codeKey": "Your new key is already in the code. Put it in the head of the page.",
+    "codeOld": "Put your own key where it says {place}. If you do not have it, make a new one.",
+    "keyPlace": "paste-your-key-here",
+    "seenTitle": "Has your app asked?",
+    "checking": "Checking …",
+    "waiting": "Waiting for your app",
+    "waitingBody": "Open or reload your app with the code in it. Then you see it here.",
+    "asked": "Your app asked for the theme",
+    "atFrom": "{time} from {domain}",
+    "refused": "Your app asked, but {domain} is not allowed",
+    "refusedBody": "{time}. The domain is not on the key's list. Make a new test key that may be used there.",
+    "failing": "Cannot check right now",
+    "failingBody": "We try again on our own. The key and the code still work."
   }
 }

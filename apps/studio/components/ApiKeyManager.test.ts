@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Suspense, defineComponent, h, ref } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
+import { useApiKeys } from '../composables/useApiKeys'
 import ApiKeyManager from './ApiKeyManager.vue'
+import KeyCreateDialog from './KeyCreateDialog.vue'
+import NewKeyNotice from './NewKeyNotice.vue'
 
 const request = vi.fn()
 vi.stubGlobal('$fetch', (...args: unknown[]) => request(...args))
@@ -12,6 +15,7 @@ vi.stubGlobal('useAsyncData', async (_key: unknown, fn: () => Promise<unknown>) 
   const data = ref(await fn())
   return { data, refresh: async () => void (data.value = await fn()) }
 })
+vi.stubGlobal('useApiKeys', useApiKeys)
 vi.stubGlobal('useRequestHeaders', () => ({}))
 vi.stubGlobal('useI18n', () => ({
   t: (key: string, params?: object) => (params ? `${key} ${JSON.stringify(params)}` : key),
@@ -50,7 +54,7 @@ async function open(canManage = true) {
           default: () => h(ApiKeyManager, { projectId: 'p1', canManage }),
         }),
     },
-    { global: { components: { ...uiStubs, InstallSnippet } } },
+    { global: { components: { ...uiStubs, KeyCreateDialog, NewKeyNotice, InstallSnippet } } },
   )
   await flushPromises()
   const press = async (label: string) => {
@@ -77,7 +81,7 @@ async function open(canManage = true) {
 
 beforeEach(() => {
   keys = [key()]
-  onWrite = () => ({ plaintext: 'pk_live_abc_full', keyPrefix: 'pk_live_abc' })
+  onWrite = () => ({ keyType: 'publishable', plaintext: 'pk_live_abc_full' })
   request.mockReset()
   request.mockImplementation(async (_url: string, opts?: { method?: string }) =>
     opts?.method ? onWrite() : keys,
@@ -197,7 +201,7 @@ describe('making a key', () => {
   })
 
   it('a server key has no domains and is never put in code for an app', async () => {
-    onWrite = () => ({ plaintext: 'sk_live_full' })
+    onWrite = () => ({ keyType: 'secret', plaintext: 'sk_live_full' })
     const { w, set, submit, create } = await open()
     await create()
     await set('GTTextarea', 'not a domain/')

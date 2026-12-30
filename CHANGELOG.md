@@ -18,6 +18,9 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **"Try in your app"** on a brand with a draft: choose or make a test key, copy one line of code,
+  and see it on the screen when your app has asked, from which site, and whether that site is
+  refused. The screen asks again every 3 seconds while it is in view.
 - **A test key says when it was used and from where.**
   `GET /api/projects/{id}/api-keys/{keyId}/activity` answers `lastUsedAt`, `domain` and `refused` a
   few seconds after the call. Only test keys keep a domain, only the latest one, and never an
