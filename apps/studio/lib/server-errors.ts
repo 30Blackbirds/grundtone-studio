@@ -2,6 +2,7 @@
 // are `errors.<code>`. The server's own words are English and for the log.
 const KNOWN = [
   'slug_taken',
+  'name_taken',
   'last_owner',
   'org_not_empty',
   'org_role_rule',

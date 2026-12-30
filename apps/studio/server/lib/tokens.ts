@@ -297,14 +297,17 @@ export const tokensSchema = tokensShape.superRefine(capFontFiles)
 
 const seed = z.string().regex(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, 'Write a colour like #1a2b3c')
 
+/** The one to three colours a whole theme is made from. */
+export const seedsSchema = z
+  .object({ primary: seed, secondary: seed.optional(), neutral: seed.optional() })
+  .strict()
+
 // What a person chose, in place of the finished colours. `colors` and `dark` are
 // refused here: Studio makes them itself, whatever the browser worked out.
 export const themeDraftSchema = tokensShape
   .omit({ colors: true, dark: true })
   .extend({
-    seeds: z
-      .object({ primary: seed, secondary: seed.optional(), neutral: seed.optional() })
-      .strict(),
+    seeds: seedsSchema,
     overrides: z
       .object({
         light: colorGroup.strict().default({}),

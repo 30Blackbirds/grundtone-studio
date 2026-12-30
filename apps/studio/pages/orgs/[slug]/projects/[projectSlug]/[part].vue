@@ -5,9 +5,6 @@
   import { themeBody, type StoredTheme, type ThemeChoices } from '~~/utils/theme-source'
   import { fieldStyle } from '~~/utils/tones'
 
-  // Set by a layer that sells higher limits (app.config.ts); unset on self-host.
-  const upgradePath = useAppConfig().studio.upgradePath
-
   // One key for all parts of a brand: changing part must not mount the page
   // again, or unsaved changes to the theme are lost.
   definePageMeta({
@@ -108,7 +105,7 @@
   const publishing = ref(false)
   const error = ref<string | null>(null)
   // Active-brand cap (riff bfxmm7xktk6xkfanh5eennva): a plan limit, not a
-  // failure — rendered like the project quota on the org page, not as an error.
+  // failure — shown as information, not as an error.
   const brandLimit = ref<number | null>(null)
   const toast = useToast()
 
@@ -287,22 +284,13 @@
       </div>
 
       <GTAlert v-if="error" variant="error" :heading="error" class="mb-4" />
-      <GTAlert
+      <BrandLimit
         v-if="brandLimit !== null"
-        variant="info"
-        :heading="t('quota.brandHeading')"
+        kind="live"
+        :limit="brandLimit"
+        :team="slug"
         class="mb-4"
-      >
-        <p class="m-0 mb-3">{{ t('quota.brandBody', { limit: brandLimit }) }}</p>
-        <div class="flex gap-3 items-center">
-          <GTButton v-if="upgradePath" size="sm" @click="navigateTo(`${upgradePath}?org=${slug}`)">
-            {{ t('quota.cta') }}
-          </GTButton>
-          <GTButton variant="unstyled" size="sm" @click="brandLimit = null">
-            {{ t('quota.later') }}
-          </GTButton>
-        </div>
-      </GTAlert>
+      />
 
       <template v-if="part === 'theme'">
         <!-- In-app-hjælp v1 (launch-krav: self-serve-support): publicerings-

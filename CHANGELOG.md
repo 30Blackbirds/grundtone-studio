@@ -8,6 +8,15 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A new brand starts with a whole theme.** "New brand" is a page of its own: a name and one to
+  three colours, with the theme shown in light and dark while you choose. The brand and its first
+  draft are stored in one step, and nothing is live until you publish. Studio makes the address from
+  the name. Two brands in a team cannot have the same name. `POST /api/projects` takes `seeds`, no
+  longer needs `slug`, and answers `409` with `name_taken` or `slug_taken`.
+- **The first visit asks for the name of your team, and nothing else.** The team's page then shows
+  the three steps to a live theme. The old four-step guide is gone. It published by itself and made
+  a live key.
+- **The limits on brands say the real number.** The texts name no plan and no price.
 - **Choose one to three brand colours, and Studio makes the rest.** The Theme page starts with your
   brand colours. Every other colour says "Generated" or "Set by you", in light and dark apart, and
   one press puts a colour back. If text cannot be read on your main colour, the page says which

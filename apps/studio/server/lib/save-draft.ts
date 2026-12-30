@@ -62,13 +62,13 @@ export async function saveDraft(
           .where(eq(configVersion.id, existing.id))
           .returning()
       )[0]!
-    : await insertDraft(projectId, theme, access.userId)
+    : await insertDraft(db, projectId, theme, access.userId)
 
-  await audit(event, access, projectId, {
+  await recordDraftSaved(event, access, projectId, {
     version: row.version,
     created: !existing,
-    previous: existing ? chosen(asTheme(existing)) : {},
-    next: chosen(theme),
+    previous: existing ? asTheme(existing) : null,
+    next: theme,
     ...(options.source ? { source: options.source } : {}),
   })
   return row
@@ -81,13 +81,21 @@ function chosen(theme: StoredTheme): Record<string, unknown> {
   return { ...theme.tokens, colors: overrides.light, dark: { colors: overrides.dark }, seeds }
 }
 
-async function insertDraft(projectId: string, theme: StoredTheme, userId: string) {
-  const [{ value: maxVersion }] = await db
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** Also used in the transaction that makes a brand, so the two are stored together. */
+export async function insertDraft(
+  conn: typeof db | Tx,
+  projectId: string,
+  theme: StoredTheme,
+  userId: string,
+) {
+  const [{ value: maxVersion }] = await conn
     .select({ value: max(configVersion.version) })
     .from(configVersion)
     .where(eq(configVersion.projectId, projectId))
 
-  const [created] = await db
+  const [created] = await conn
     .insert(configVersion)
     .values({
       projectId,
@@ -106,19 +114,21 @@ async function insertDraft(projectId: string, theme: StoredTheme, userId: string
  * tokens, 403 role) never produces an event. The actor comes from the request:
  * a user session or `machine:{keyId}` for the token CLI.
  */
-async function audit(
+export async function recordDraftSaved(
   event: Parameters<typeof recordAuditEvent>[0],
   access: DraftAccess,
   projectId: string,
   change: {
     version: number
     created: boolean
-    previous: Record<string, unknown>
-    next: Record<string, unknown>
+    previous: StoredTheme | null
+    next: StoredTheme
     source?: DraftSource
   },
 ) {
-  const paths = diffTokens(change.previous, change.next).map((c) => c.path)
+  const paths = diffTokens(change.previous ? chosen(change.previous) : {}, chosen(change.next)).map(
+    (c) => c.path,
+  )
   await recordAuditEvent(event, {
     organizationId: access.organization.id,
     action: 'config.draft_saved',

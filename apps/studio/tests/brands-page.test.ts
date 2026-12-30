@@ -10,6 +10,7 @@ import Brands from '../pages/orgs/[slug]/index.vue'
 // i18n keys here. The colours and the layout are not visible to this test.
 
 let answer: BrandsPayload | Error
+const navigateTo = vi.fn()
 const brand = (over: Partial<BrandSummary>): BrandSummary => ({
   id: over.slug ?? 'b',
   slug: 'shop',
@@ -30,7 +31,6 @@ const team = (over: Partial<BrandsPayload> = {}): BrandsPayload => ({
 
 beforeEach(() => {
   vi.stubGlobal('definePageMeta', vi.fn())
-  vi.stubGlobal('useAppConfig', () => ({ studio: {} }))
   vi.stubGlobal('useRoute', () => ({ params: { slug: 'acme' }, query: {} }))
   vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }))
   vi.stubGlobal('useToast', () => ({ success: vi.fn() }))
@@ -69,7 +69,7 @@ async function open(payload: BrandsPayload | Error) {
     {
       global: {
         mocks: {
-          $t: (k: string) => k,
+          navigateTo,
           auditActionKey: (a: string) => a,
           relativeTime: () => 'then',
           absoluteDate: () => 'date',
@@ -78,8 +78,6 @@ async function open(payload: BrandsPayload | Error) {
           NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
           GTButton: { template: '<button><slot /></button>' },
           GTAlert: { props: ['heading'], template: '<p role="alert">{{ heading }}<slot /></p>' },
-          GTModal: true,
-          GTInput: true,
           ToneBars: true,
         },
       },
@@ -133,7 +131,10 @@ describe('the list', () => {
   })
 
   it('without brands offers to create one, or tells a viewer who can', async () => {
-    expect((await open(team())).text()).toContain('brands.firstCta')
+    const first = await open(team())
+    expect(first.text()).toContain('brands.firstCta')
+    await first.find('button').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/orgs/acme/new-brand')
     const viewer = await open(team({ canCreate: false }))
     expect(viewer.text()).toContain('brands.firstViewer')
     expect(viewer.find('button').exists()).toBe(false)

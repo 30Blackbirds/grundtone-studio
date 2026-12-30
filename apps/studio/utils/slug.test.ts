@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { slugify } from './useOnboardingState'
+import { freeSlug, slugify } from './slug'
 
 describe('slugify', () => {
   it('lowercases and kebab-cases', () => {
@@ -26,5 +26,17 @@ describe('slugify', () => {
   it('returns empty string for input that yields no chars', () => {
     expect(slugify('!!!')).toBe('')
     expect(slugify('')).toBe('')
+  })
+})
+
+describe('freeSlug', () => {
+  it('keeps a free one, and counts up past the taken ones', () => {
+    expect(freeSlug('shop', ['other'])).toBe('shop')
+    expect(freeSlug('shop', ['shop', 'shop-2'])).toBe('shop-3')
+  })
+
+  it('stays within the longest address', () => {
+    const long = 'a'.repeat(64)
+    expect(freeSlug(long, [long])).toBe(`${'a'.repeat(62)}-2`)
   })
 })
