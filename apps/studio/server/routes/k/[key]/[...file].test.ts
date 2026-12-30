@@ -98,7 +98,7 @@ vi.mock('~~/server/lib/storage', () => ({
   },
 }))
 
-const { clearBrand, clearKey } = await import('~~/server/lib/served')
+const { clearBrand, clearKey, forgetBrand } = await import('~~/server/lib/served')
 const { hashApiKey } = await import('~~/server/lib/api-keys')
 const handler = (await import('./[...file].get')).default as unknown as (
   event: FakeEvent,
@@ -532,6 +532,14 @@ describe('clearing', () => {
     }
     expect(await css(key)).toBe('new')
     expect(await css(key)).toBe('new')
+  })
+
+  it('refuses the keys of a deleted brand at the next request', async () => {
+    const { key, projectId } = brand()
+    expect(await css(key)).toBe('old')
+    forgetBrand(projectId, [hashApiKey(key)])
+    nextDbRows = []
+    await expect(css(key)).rejects.toMatchObject({ statusCode: 401 })
   })
 
   it('leaves other brands alone', async () => {

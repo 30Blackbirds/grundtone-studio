@@ -132,6 +132,8 @@ export async function getObjectAsString(key: string): Promise<string | null> {
 export function paths(projectId: string, version?: number) {
   const root = `p/${projectId}`
   return {
+    /** Where everything of the brand starts. */
+    all: `${root}/`,
     versionedJson: (v: number) => `${root}/v${v}/tokens.json`,
     versionedCss: (v: number) => `${root}/v${v}/tokens.css`,
     currentJson: `${root}/current.json`,

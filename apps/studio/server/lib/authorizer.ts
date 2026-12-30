@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import * as pdp from './pdp'
 import type { OrgRelation, PdpVerdict, ProjectAction } from './pdp'
+import type { ProjectLink } from './project-link'
 import { localAuthorizer } from './local-authorizer'
 import { authorizerKind } from './runtime-flags'
 
@@ -51,6 +52,8 @@ export interface Authorizer {
     role: ProjectRole,
   ): Promise<void>
   linkProjectToOrg(event: H3Event, projectId: string, orgId: string): Promise<void>
+  /** For a deleted brand, also from a job without a request. Fine when the link is gone. */
+  removeProjectLink(projectId: string, link: ProjectLink): Promise<void>
 }
 
 // Read through the module namespace on every call, not copied at load time: a
@@ -64,6 +67,7 @@ export const pdpAuthorizer: Authorizer = {
   grantMachineProjectRole: (...a) => pdp.grantMachineProjectRole(...a),
   revokeMachineProjectRole: (...a) => pdp.revokeMachineProjectRole(...a),
   linkProjectToOrg: (...a) => pdp.linkProjectToOrg(...a),
+  removeProjectLink: (...a) => pdp.removeProjectLink(...a),
 }
 
 /**
@@ -89,3 +93,5 @@ export const revokeMachineProjectRole: Authorizer['revokeMachineProjectRole'] = 
   authorizer().revokeMachineProjectRole(...a)
 export const linkProjectToOrg: Authorizer['linkProjectToOrg'] = (...a) =>
   authorizer().linkProjectToOrg(...a)
+export const removeProjectLink: Authorizer['removeProjectLink'] = (...a) =>
+  authorizer().removeProjectLink(...a)

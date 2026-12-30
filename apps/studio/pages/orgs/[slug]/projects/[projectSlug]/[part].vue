@@ -53,6 +53,11 @@
     await navigateTo(to)
     mayLeave = false
   }
+  /** Changes that are not saved have nowhere to go, so nothing is asked. */
+  async function leaveDeleted() {
+    mayLeave = true
+    await navigateTo(`/orgs/${slug.value}`)
+  }
   const projectSlug = computed(() => route.params.projectSlug as string)
 
   interface ProjectRow {
@@ -282,7 +287,13 @@
           }}</span>
           <span v-if="isDirty || hasDraft">{{ t('project.draftWaiting') }}</span>
         </p>
-        <BrandMenu v-if="canEdit" :brand="project" @renamed="refreshProject()" />
+        <BrandMenu
+          v-if="canEdit"
+          :brand="project"
+          :can-delete="canManage"
+          @renamed="refreshProject()"
+          @deleted="leaveDeleted"
+        />
       </div>
       <nav class="brand-nav" :aria-label="t('project.partsLabel', { name: project.name })">
         <NuxtLink

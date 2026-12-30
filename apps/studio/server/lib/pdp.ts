@@ -7,6 +7,7 @@ import { createError } from 'h3'
 import { Code, ConnectError, createPromiseClient } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-node'
 import { PermissionsService } from '../vendor/permissions-client/src/connect'
+import type { ProjectLink } from './project-link'
 import { recordPdpUnavailable } from './metrics'
 import { isDevBypassSubject } from './dev-auth-bypass'
 
@@ -379,4 +380,24 @@ export async function linkProjectToOrg(
     relation: 'parent',
     object: projectResource(projectId),
   })
+}
+
+/**
+ * Removes one link of a deleted project. One that is not there is what was asked
+ * for: the service answers NotFound then, and a second try must not fail on it.
+ */
+export async function removeProjectLink(projectId: string, link: ProjectLink): Promise<void> {
+  const client = serviceClient()
+  const resource = projectResource(projectId)
+  try {
+    if (link.kind === 'org') {
+      await client.deleteTuple({ user: orgResource(link.id), relation: 'parent', object: resource })
+    } else {
+      const subject = link.kind === 'user' ? userSubject(link.id) : machineSubject(link.id)
+      await client.revokeRole({ subject, role: link.role, resource })
+    }
+  } catch (err) {
+    if (err instanceof ConnectError && err.code === Code.NotFound) return
+    throw err
+  }
 }

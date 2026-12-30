@@ -246,4 +246,8 @@ export const localAuthorizer: Authorizer = {
   async linkProjectToOrg() {
     // project.organizationId already is the link; there is nothing to write.
   },
+
+  async removeProjectLink() {
+    // The rows went with the project (on delete cascade).
+  },
 }

@@ -16,6 +16,7 @@ let checkImpl: () => Promise<{ allow: boolean }> = async () => ({ allow: true })
 let batchImpl: () => Promise<{ results: Array<{ allow: boolean }> }> = async () => ({
   results: [{ allow: true }],
 })
+let removeImpl: (req: object) => Promise<object> = async () => ({})
 const unavailableReasons: string[] = []
 
 vi.mock('@connectrpc/connect-node', () => ({
@@ -44,7 +45,8 @@ vi.mock('@connectrpc/connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@connectrpc/connect')>()),
   createPromiseClient: () => ({
     grantRole: vi.fn(async () => ({})),
-    revokeRole: vi.fn(async () => ({})),
+    revokeRole: vi.fn((req: object) => removeImpl(req)),
+    deleteTuple: vi.fn((req: object) => removeImpl(req)),
     writeTuple: vi.fn(async () => ({})),
     check: vi.fn(async (req: { subject: string }) => {
       lastCheckSubject = req.subject
@@ -214,5 +216,36 @@ describe('read helpers distinguish an outage from a denial (riff iub38z651y7nr21
     expect(classifyPdpFailure({ statusCode: 401 })).toBe('denied')
     expect(classifyPdpFailure({ status: 403 })).toBe('denied')
     expect(classifyPdpFailure({ statusCode: 502 })).toBe('unavailable')
+  })
+})
+
+describe('the links of a deleted project', () => {
+  beforeEach(() => {
+    process.env.PERMISSIONS_URL = 'http://pdp.test'
+    process.env.PDP_S2S_TOKEN = 'SERVICE_TOKEN'
+  })
+
+  it('are removed as they were written, with the service token', async () => {
+    const asked: object[] = []
+    removeImpl = async (req) => (asked.push(req), {})
+    const { removeProjectLink } = await import('./pdp')
+    await removeProjectLink('p1', { kind: 'user', id: 'u1', role: 'admin' })
+    await removeProjectLink('p1', { kind: 'machine', id: 'k1', role: 'editor' })
+    await removeProjectLink('p1', { kind: 'org', id: 'o1' })
+    expect(asked).toEqual([
+      { subject: 'user:u1', role: 'admin', resource: 'project:p1' },
+      { subject: 'machine:k1', role: 'editor', resource: 'project:p1' },
+      { user: 'organization:o1', relation: 'parent', object: 'project:p1' },
+    ])
+    expect(created.at(-1)?.token).toBe('Bearer SERVICE_TOKEN')
+  })
+
+  it('may be gone already, but an outage is said', async () => {
+    const { removeProjectLink } = await import('./pdp')
+    const link = { kind: 'user', id: 'u1', role: 'admin' } as const
+    removeImpl = () => Promise.reject(new ConnectError('gone', Code.NotFound))
+    await expect(removeProjectLink('p1', link)).resolves.toBeUndefined()
+    removeImpl = () => Promise.reject(new ConnectError('down', Code.Unavailable))
+    await expect(removeProjectLink('p1', link)).rejects.toThrow('down')
   })
 })

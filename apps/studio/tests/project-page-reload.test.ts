@@ -155,7 +155,7 @@ async function open() {
           GTDetails: slot('GTDetails'),
           ClientOnly: slot('ClientOnly'),
           BrandPreview: leaf('BrandPreview', ['tokens', 'mode', 'name', 'projectId']),
-          BrandMenu: leaf('BrandMenu', ['brand'], ['renamed']),
+          BrandMenu: leaf('BrandMenu', ['brand', 'canDelete'], ['renamed', 'deleted']),
           BrandAssetsSection: leaf('BrandAssetsSection', ['modelValue', 'projectId', 'canEdit']),
           ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage', 'base', 'published']),
           TryDraft: leaf('TryDraft', ['base', 'hasDraft', 'unsaved', 'liveVersion']),
@@ -216,6 +216,25 @@ describe('the menu of the brand', () => {
     await flushPromises()
     expect(page.find('h1').text()).toBe('Volbeat')
     expect(shown()).toEqual(colors('#333333'))
+  })
+
+  it('can only delete for people who manage the brand', async () => {
+    canManage.value = false
+    const { page } = await open()
+    expect(page.findComponent({ name: 'BrandMenu' }).props('canDelete')).toBe(false)
+  })
+
+  it('goes to the list when the brand is deleted, and does not ask about changes', async () => {
+    const { page, edit } = await open()
+    edit(colors('#333333'))
+    await flushPromises()
+    const from = { name: 'brand', params: { slug: 'org', projectSlug: 'main' } }
+    const to = { name: 'team', params: { slug: 'org' }, fullPath: '/orgs/org' }
+    expect(leaveGuard(to, from)).toBe(false)
+    page.findComponent({ name: 'BrandMenu' }).vm.$emit('deleted')
+    await flushPromises()
+    expect(goingTo).toEqual(['/orgs/org'])
+    expect(leaveGuard(to, from)).toBe(true)
   })
 })
 

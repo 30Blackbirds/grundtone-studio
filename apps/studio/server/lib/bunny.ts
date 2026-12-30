@@ -31,6 +31,44 @@ interface BunnyPurgeOptions {
   keyPrefixes?: string[]
 }
 
+function cdn() {
+  const apiToken = process.env.BUNNY_PURGE_API_KEY
+  const base = process.env.NUXT_PUBLIC_CDN_BASE?.replace(/\/$/, '')
+  return apiToken && base ? { apiToken, base } : null
+}
+
+/**
+ * Clears what the CDN keeps for these keys. False when it did not for one of
+ * them; true also when there is no CDN to clear. Never throws.
+ *
+ * Bunny does not get the whole key (we only store the prefix). The prefix is
+ * enough: /k/{prefix}* matches every cached URL for that key. `async=true`
+ * returns at once and lets Bunny process the purge in the background.
+ */
+export async function purgeKeys(prefixes: string[]): Promise<boolean> {
+  const to = cdn()
+  if (!to) return true
+  const cleared = await Promise.all(
+    prefixes.map(async (prefix) => {
+      const url = `${to.base}/k/${prefix}*`
+      const target = `${PURGE_ENDPOINT}?url=${encodeURIComponent(url)}&async=true`
+      try {
+        const res = await fetch(target, { method: 'POST', headers: { AccessKey: to.apiToken } })
+        if (res.ok) return true
+        const body = await res.text().catch(() => '')
+        console.warn(
+          `[bunny] purge returned ${res.status} for ${url}${body ? `: ${body.slice(0, 200)}` : ''}`,
+        )
+      } catch (err) {
+        console.warn(`[bunny] purge failed for ${url}: ${(err as Error)?.message ?? String(err)}`)
+      }
+      recordCdnPurgeFailed()
+      return false
+    }),
+  )
+  return cleared.every(Boolean)
+}
+
 /**
  * Purge Bunny.net's cache for every non-revoked API key on a project. Returns
  * the number of URLs purged. Truly fire-and-forget — wraps the whole body
@@ -44,10 +82,7 @@ export async function purgeProjectCdn(
   opts: BunnyPurgeOptions = {},
 ): Promise<number> {
   try {
-    const apiToken = process.env.BUNNY_PURGE_API_KEY
-    const cdnBase = process.env.NUXT_PUBLIC_CDN_BASE
-
-    if (!apiToken || !cdnBase) {
+    if (!cdn()) {
       console.info(
         `[bunny] purge skipped for project ${projectId} — BUNNY_PURGE_API_KEY or NUXT_PUBLIC_CDN_BASE unset (dev/test env)`,
       )
@@ -69,33 +104,7 @@ export async function purgeProjectCdn(
       return 0
     }
 
-    // Bunny's purge API doesn't actually expose the full plaintext key (we
-    // only store the prefix). The prefix is enough: /k/{prefix}* matches every
-    // cached URL for that key. The `async=true` flag returns immediately and
-    // lets Bunny process the purge in the background.
-    const base = cdnBase.replace(/\/$/, '')
-    const purges = prefixes.map(async (prefix) => {
-      const url = `${base}/k/${prefix}*`
-      const target = `${PURGE_ENDPOINT}?url=${encodeURIComponent(url)}&async=true`
-      try {
-        const res = await fetch(target, {
-          method: 'POST',
-          headers: { AccessKey: apiToken },
-        })
-        if (!res.ok) {
-          recordCdnPurgeFailed()
-          const body = await res.text().catch(() => '')
-          console.warn(
-            `[bunny] purge returned ${res.status} for ${url}${body ? `: ${body.slice(0, 200)}` : ''}`,
-          )
-        }
-      } catch (err) {
-        recordCdnPurgeFailed()
-        console.warn(`[bunny] purge failed for ${url}: ${(err as Error)?.message ?? String(err)}`)
-      }
-    })
-
-    await Promise.all(purges)
+    await purgeKeys(prefixes)
     return prefixes.length
   } catch (err) {
     recordCdnPurgeFailed()

@@ -92,6 +92,7 @@ export default defineNuxtConfig({
     // A layer adds its own entries here; Nuxt merges them with these.
     scheduledTasks: {
       '17 * * * *': ['audit:retention'],
+      '*/10 * * * *': ['brand:clean-up'],
     },
     // Jura-fund 2026-08-03 (consent-spec §1a) + CTO-ruling: /_swagger +
     // /_scalar var OFFENTLIGE i prod (loadede cdn.jsdelivr.net = consent-

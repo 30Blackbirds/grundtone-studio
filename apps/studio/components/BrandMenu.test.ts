@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import BrandMenu from './BrandMenu.vue'
+import DeleteBrand from './DeleteBrand.vue'
 import RenameBrand from './RenameBrand.vue'
 
 const GTOverflowMenu = defineComponent({
@@ -20,16 +21,18 @@ const success = vi.fn()
 beforeEach(() => {
   send.mockReset().mockResolvedValue({})
   success.mockReset()
-  vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }))
+  vi.stubGlobal('useI18n', () => ({
+    t: (k: string, p?: { name: string }) => (p ? `${k}(${p.name})` : k),
+  }))
   vi.stubGlobal('useToast', () => ({ success }))
   vi.stubGlobal('$fetch', send)
 })
 
-const open = () =>
+const open = (canDelete = true) =>
   mount(BrandMenu, {
-    props: { brand: { id: 'p1', name: 'Volbeat' } },
+    props: { brand: { id: 'p1', name: 'Volbeat' }, canDelete },
     global: {
-      components: { ...uiStubs, GTOverflowMenu, RenameBrand },
+      components: { ...uiStubs, GTOverflowMenu, RenameBrand, DeleteBrand },
       stubs: { GTIcon: true },
     },
   })
@@ -82,5 +85,59 @@ describe('rename in the menu of a brand', () => {
     expect(menu.find('[role=dialog]').text()).toContain(text)
     expect(field(menu).props('modelValue')).toBe('Sort Sol')
     expect(menu.emitted('renamed')).toBeUndefined()
+  })
+})
+
+describe('delete in the menu of a brand', () => {
+  const dialog = (menu: Menu) => menu.find('[role=alertdialog]')
+  const yes = (menu: Menu) => menu.find('[data-confirm]')
+  async function ask(typed = 'Volbeat') {
+    const menu = open()
+    await menu.find('[data-item=delete]').trigger('click')
+    field(menu).vm.$emit('update:modelValue', typed)
+    await flushPromises()
+    return menu
+  }
+
+  it('is only there for people who may', () => {
+    expect(open(false).find('[data-item=delete]').exists()).toBe(false)
+  })
+
+  it('needs the name of the brand', async () => {
+    expect(yes(await ask('volbeat')).attributes('disabled')).toBeDefined()
+    expect(yes(await ask(' Volbeat ')).attributes('disabled')).toBeUndefined()
+  })
+
+  it('says what is lost, deletes, and says that it is gone', async () => {
+    const menu = await ask()
+    expect(dialog(menu).text()).toContain('brandMenu.delete.apps')
+    await yes(menu).trigger('click')
+    await flushPromises()
+    expect(send).toHaveBeenCalledExactlyOnceWith('/api/projects/p1', {
+      method: 'DELETE',
+      body: { name: 'Volbeat' },
+    })
+    expect(success).toHaveBeenCalledWith('brandMenu.delete.done(Volbeat)')
+    expect(menu.emitted('deleted')).toHaveLength(1)
+  })
+
+  it('is done too when somebody else was faster', async () => {
+    send.mockRejectedValue({ statusCode: 404 })
+    const menu = await ask()
+    await yes(menu).trigger('click')
+    await flushPromises()
+    expect(menu.emitted('deleted')).toHaveLength(1)
+  })
+
+  it.each([
+    [{ statusCode: 400, data: { data: { code: 'wrong_name' } } }, 'errors.wrong_name'],
+    [new Error('down'), 'brandMenu.delete.failed'],
+  ])('stays open and says why it was not deleted', async (failure, text) => {
+    send.mockRejectedValue(failure)
+    const menu = await ask()
+    await yes(menu).trigger('click')
+    await flushPromises()
+    expect(dialog(menu).text()).toContain(text)
+    expect(menu.emitted('deleted')).toBeUndefined()
   })
 })

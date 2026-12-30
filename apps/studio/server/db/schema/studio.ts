@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { ProjectLink } from '../../lib/project-link'
 import type { ContrastWarning } from '../../../utils/contrast-pairs'
 import type { ThemeSource } from '../../../utils/theme-source'
 
@@ -207,6 +208,17 @@ export const activeVersion = pgTable('active_version', {
   activatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   activatedBy: text().notNull(),
   activatedByEmail: text(),
+})
+
+// What is left of a deleted brand outside the database: its files, what the CDN
+// keeps, and its links in the permissions service. Written in the transaction
+// that deletes the brand and read by server/lib/clean-up-brand.ts until all of it
+// is gone. No reference to the project: it does not exist any more.
+export const brandCleanup = pgTable('brand_cleanup', {
+  projectId: uuid().primaryKey(),
+  keyPrefixes: jsonb().$type<string[]>().notNull(),
+  links: jsonb().$type<ProjectLink[]>().notNull(),
+  deletedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 })
 
 // Per-project membership for users who shouldn't see the whole org but need

@@ -194,3 +194,21 @@ export function recordAuditRetentionRun(
     /* fire-and-forget */
   }
 }
+
+// One attempt to remove what a deleted brand left outside the database. A
+// `failed` that keeps coming means files or access of a deleted brand are still
+// there.
+let brandCleanups: Counter | undefined
+export function recordBrandCleanup(outcome: 'ok' | 'failed'): void {
+  try {
+    brandCleanups ??= metrics
+      .getMeter('grundtone-studio.brands')
+      .createCounter('klanghaus.studio.brand.cleanups', {
+        unit: '{run}',
+        description: 'Attempts to remove the files, CDN copies and access of a deleted brand',
+      })
+    brandCleanups.add(1, { outcome })
+  } catch {
+    /* fire-and-forget */
+  }
+}

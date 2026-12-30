@@ -914,7 +914,8 @@
       "account.email_changed": "Skiftede e-mailadresse",
       "account.deleted": "Slettede sin konto",
       "config.draft_deleted": "Slettede kladden",
-      "project.renamed": "Omdøbte brandet"
+      "project.renamed": "Omdøbte brandet",
+      "project.deleted": "Slettede brandet"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1352,7 +1353,8 @@
     "draft_files_missing": "Kladden bruger et logo eller en skrifttype, som brandet ikke har. Upload filen igen, og publicér.",
     "name_taken": "Et andet brand har dette navn",
     "contrast_not_acknowledged": "Noget af teksten er svær at læse. Sæt kryds for at publicere alligevel.",
-    "no_draft": "Der er ingen kladde længere."
+    "no_draft": "Der er ingen kladde længere.",
+    "wrong_name": "Navnet er ikke brandets. Det kan være omdøbt, så genindlæs siden."
   },
   "upload": {
     "max": "Højst {size}",
@@ -1381,6 +1383,15 @@
       "help": "Kun navnet ændres. Nøgler, filer og adresser er de samme, så apps og links virker videre.",
       "done": "Brandet er omdøbt. Nøgler og adresser er de samme.",
       "failed": "Brandet blev ikke omdøbt. Prøv igen."
+    },
+    "delete": {
+      "action": "Slet brandet",
+      "title": "Slet {name}?",
+      "apps": "Apps, der bruger brandet, mister deres tema.",
+      "body": "Nøgler, versioner, kladde, filer, invitationer og adgange forsvinder. Det kan ikke fortrydes.",
+      "confirm": "Skriv {name} for at bekræfte",
+      "done": "{name} er slettet",
+      "failed": "Brandet blev ikke slettet. Prøv igen."
     }
   },
   "limit": {
