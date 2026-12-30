@@ -23,6 +23,12 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A brand can be deleted.** "Delete brand" in the same menu, for admins of the brand, after typing
+  its name. The keys stop at once and everything else goes with them: versions, draft, files, what
+  the CDN keeps, invitations and access. What cannot be removed right away is tried again every 10
+  minutes by the new job `brand:clean-up`. The name, the address and the place in the team's limits
+  are free again. The activity and the confirmations of font licences stay for their set time.
+  `DELETE /api/projects/{id}` with `name`. Adds the table `brand_cleanup`.
 - **A brand can be renamed.** "Manage brand" at the top of a brand, for editors. Only the name
   changes: its address, keys and files stay, so links and apps keep working. A name another brand in
   the team has is refused. `PATCH /api/projects/{id}` with `name`; the activity keeps both names

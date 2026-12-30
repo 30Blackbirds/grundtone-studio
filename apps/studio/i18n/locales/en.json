@@ -914,7 +914,8 @@
       "account.email_changed": "Changed email address",
       "account.deleted": "Deleted their account",
       "config.draft_deleted": "Deleted the draft",
-      "project.renamed": "Renamed the brand"
+      "project.renamed": "Renamed the brand",
+      "project.deleted": "Deleted the brand"
     },
     "loadOlder": "Show older",
     "exportCsv": "Download CSV",
@@ -1352,7 +1353,8 @@
     "draft_files_missing": "The draft uses a logo or a font that this brand does not have. Upload the file again, then publish.",
     "name_taken": "Another brand has this name",
     "contrast_not_acknowledged": "Some text is hard to read. Tick the box to publish anyway.",
-    "no_draft": "There is no draft any more."
+    "no_draft": "There is no draft any more.",
+    "wrong_name": "That is not the name of the brand. It may have been renamed, so reload the page."
   },
   "upload": {
     "max": "At most {size}",
@@ -1381,6 +1383,15 @@
       "help": "Only the name changes. Keys, files and addresses stay, so apps and links keep working.",
       "done": "Brand renamed. Keys and addresses are unchanged.",
       "failed": "The brand was not renamed. Try again."
+    },
+    "delete": {
+      "action": "Delete brand",
+      "title": "Delete {name}?",
+      "apps": "Apps that use the brand lose their theme.",
+      "body": "Keys, versions, the draft, files, invitations and access are removed. This cannot be undone.",
+      "confirm": "Type {name} to confirm",
+      "done": "{name} is deleted",
+      "failed": "The brand was not deleted. Try again."
     }
   },
   "limit": {

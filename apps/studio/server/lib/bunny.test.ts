@@ -28,7 +28,7 @@ vi.mock('drizzle-orm', () => ({
 const failed = vi.fn()
 vi.mock('./metrics', () => ({ recordCdnPurgeFailed: () => failed() }))
 
-const { purgeProjectCdn } = await import('./bunny')
+const { purgeKeys, purgeProjectCdn } = await import('./bunny')
 
 const fetchMock = vi.fn<typeof globalThis.fetch>()
 beforeEach(() => {
@@ -147,5 +147,25 @@ describe('purgeProjectCdn', () => {
       ;(db as { select: typeof original }).select = original
       warnSpy.mockRestore()
     }
+  })
+})
+
+describe('purgeKeys', () => {
+  it('says whether the CDN cleared every key', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    fetchMock.mockImplementation(async () => new Response(null, { status: 200 }))
+    await expect(purgeKeys(['a', 'b'])).resolves.toBe(true)
+    fetchMock.mockImplementation(async (url) =>
+      String(url).includes('b*') ? new Response('no', { status: 500 }) : new Response(),
+    )
+    await expect(purgeKeys(['a', 'b'])).resolves.toBe(false)
+    fetchMock.mockRejectedValue(new Error('down'))
+    await expect(purgeKeys(['a'])).resolves.toBe(false)
+  })
+
+  it('has nothing to do without a CDN', async () => {
+    delete process.env.BUNNY_PURGE_API_KEY
+    await expect(purgeKeys(['a'])).resolves.toBe(true)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

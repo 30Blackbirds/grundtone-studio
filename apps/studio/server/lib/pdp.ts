@@ -7,6 +7,7 @@ import { createError } from 'h3'
 import { Code, ConnectError, createPromiseClient } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-node'
 import { PermissionsService } from '../vendor/permissions-client/src/connect'
+import type { ProjectLink } from './project-link'
 import { recordPdpUnavailable } from './metrics'
 import { isDevBypassSubject } from './dev-auth-bypass'
 
@@ -379,4 +380,29 @@ export async function linkProjectToOrg(
     relation: 'parent',
     object: projectResource(projectId),
   })
+}
+
+/**
+ * Removes one link of a deleted project. For a link that is gone already the
+ * service answers NotFound or Internal, the same as for a fault of its own, and
+ * asking again would never end. A link to a project that does not exist gives
+ * access to nothing, so both count as done. Not being reached does not.
+ */
+export async function removeProjectLink(projectId: string, link: ProjectLink): Promise<void> {
+  const client = serviceClient()
+  const resource = projectResource(projectId)
+  try {
+    if (link.kind === 'org') {
+      await client.deleteTuple({ user: orgResource(link.id), relation: 'parent', object: resource })
+    } else {
+      const subject = link.kind === 'user' ? userSubject(link.id) : machineSubject(link.id)
+      await client.revokeRole({ subject, role: link.role, resource })
+    }
+  } catch (err) {
+    if (!(err instanceof ConnectError)) throw err
+    if (err.code !== Code.NotFound && err.code !== Code.Internal) throw err
+    console.warn(
+      `[pdp] a ${link.kind} link of deleted project ${projectId} was not there to remove`,
+    )
+  }
 }
