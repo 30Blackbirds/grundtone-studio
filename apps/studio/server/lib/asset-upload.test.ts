@@ -1,7 +1,7 @@
+import { MAX_ASSET_BYTES } from '~~/lib/limits'
 import { describe, expect, it } from 'vitest'
 import {
   fontFileName,
-  MAX_ASSET_BYTES,
   referencedAssets,
   validateFontUpload,
   validateLogoUpload,

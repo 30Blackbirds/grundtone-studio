@@ -9,29 +9,26 @@
 
   const { t } = useI18n()
   const vendors = computed(() => legalProcessorKeys(useAppConfig().studio.legalProcessors))
+  const columns = computed(() => [
+    { key: 'name', label: t('processors.colVendor') },
+    { key: 'service', label: t('processors.colService') },
+    { key: 'established', label: t('processors.colEstablished') },
+    { key: 'location', label: t('processors.colLocation') },
+    { key: 'transfer', label: t('processors.colTransfer') },
+  ])
+  const rows = computed(() =>
+    vendors.value.map((v) =>
+      Object.fromEntries(columns.value.map(({ key }) => [key, t(`processors.rows.${v}.${key}`)])),
+    ),
+  )
 </script>
 
 <template>
-  <div class="legal-table-wrap">
-    <table class="legal-table">
-      <thead>
-        <tr>
-          <th>{{ t('processors.colVendor') }}</th>
-          <th>{{ t('processors.colService') }}</th>
-          <th>{{ t('processors.colEstablished') }}</th>
-          <th>{{ t('processors.colLocation') }}</th>
-          <th>{{ t('processors.colTransfer') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="v in vendors" :key="v">
-          <td>{{ t(`processors.rows.${v}.name`) }}</td>
-          <td>{{ t(`processors.rows.${v}.service`) }}</td>
-          <td>{{ t(`processors.rows.${v}.established`) }}</td>
-          <td>{{ t(`processors.rows.${v}.location`) }}</td>
-          <td>{{ t(`processors.rows.${v}.transfer`) }}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <GTTable
+    :caption="t('subProcessors.title')"
+    :columns="columns"
+    :rows="rows"
+    responsive
+    stack-below="lg"
+  />
 </template>

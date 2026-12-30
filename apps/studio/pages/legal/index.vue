@@ -7,6 +7,7 @@
   const { t } = useI18n()
 
   const pages = [
+    { to: '/legal/terms', key: 'terms' },
     { to: '/privacy', key: 'privacy' },
     { to: '/dpa', key: 'dpa' },
     { to: '/sub-processors', key: 'subProcessors' },
@@ -15,15 +16,10 @@
 </script>
 
 <template>
-  <article class="container-prose mx-auto p-6 flex flex-col gap-4">
-    <header>
-      <h1 class="font-heading text-3xl mt-0 mb-2">{{ t('legalIndex.title') }}</h1>
-      <p class="text-tertiary m-0">{{ t('legalIndex.intro') }}</p>
-    </header>
-
-    <ul class="list-reset grid gap-3 mt-4">
-      <li v-for="p in pages" :key="p.to" class="p-4 bg-surface-raised border rounded-lg">
-        <NuxtLink :to="p.to" class="text-primary font-medium">
+  <TextPage :title="t('legalIndex.title')" :lead="t('legalIndex.intro')">
+    <ul>
+      <li v-for="p in pages" :key="p.to">
+        <NuxtLink :to="p.to">
           {{ t(`legalIndex.pages.${p.key}`) }}
         </NuxtLink>
       </li>
@@ -35,7 +31,7 @@
          betød at et sandfærdigt ja stadig kunne være licensbrud. Ret ikke her;
          ret i juras dokument. OFL-påstanden er verificeret mod alle seks
          @fontsource-pakkers license-felt (alle OFL-1.1, 2026-08-04). -->
-    <h2 class="font-heading text-2xl mt-6 mb-3">{{ t('legalIndex.fontLicensesHeading') }}</h2>
+    <h2>{{ t('legalIndex.fontLicensesHeading') }}</h2>
     <p>{{ t('legalIndex.fontLicensesLibrary') }}</p>
     <p>{{ t('legalIndex.fontLicensesUpload') }}</p>
     <p>{{ t('legalIndex.fontLicensesWarranty') }}</p>
@@ -45,9 +41,7 @@
          aldrig opstaar igen. -->
     <p>
       {{ t('legalIndex.fontLicensesTermsRef') }}
-      <NuxtLink to="/legal/terms" class="text-primary">{{
-        t('legalIndex.fontLicensesTermsLink')
-      }}</NuxtLink>.
+      <NuxtLink to="/legal/terms">{{ t('legalIndex.fontLicensesTermsLink') }}</NuxtLink>.
     </p>
-  </article>
+  </TextPage>
 </template>

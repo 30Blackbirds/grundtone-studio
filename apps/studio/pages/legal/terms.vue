@@ -49,47 +49,42 @@
 </script>
 
 <template>
-  <article class="container-prose mx-auto p-6 flex flex-col gap-4">
-    <header>
-      <h1 class="font-heading text-3xl mt-0 mb-2">{{ t('terms.title') }}</h1>
-      <p class="text-tertiary m-0">{{ t('terms.versionLine') }}</p>
-    </header>
-
+  <TextPage :title="t('terms.title')" :lead="t('terms.versionLine')">
     <!-- Vises kun paa engelsk: dansk er aftalesproget, saa den danske laeser
          har ingen note at faa. Mail-adressen ligger i templaten, ikke i
          i18n-strengen — raa @ i en vue-i18n-message er linked-message-syntaks
          og knaekker builden. -->
-    <GTAlert v-if="langNotice" variant="info" class="my-2">
+    <GTAlert v-if="langNotice" variant="info" class="mb-6">
       {{ langNotice }}
-      <a href="mailto:privacy@30blackbirds.com" class="text-primary">privacy@30blackbirds.com</a>.
+      <a href="mailto:privacy@30blackbirds.com">privacy@30blackbirds.com</a>.
     </GTAlert>
 
-    <section v-for="s in SECTIONS" :key="s.n" class="flex flex-col gap-2">
-      <h2 class="font-heading text-2xl mt-6 mb-1">{{ s.n }}. {{ t(`terms.s${s.n}h`) }}</h2>
+    <section v-for="s in SECTIONS" :key="s.n">
+      <h2>{{ s.n }}. {{ t(`terms.s${s.n}h`) }}</h2>
 
-      <ul v-if="s.bullets.length" class="pl-6 flex flex-col gap-1">
+      <ul v-if="s.bullets.length">
         <li v-for="b in s.bullets" :key="b">
           <LegalText :text="t(`terms.s${s.n}b${b}`)" />
         </li>
       </ul>
 
       <template v-for="para in s.paras" :key="para.p">
-        <p class="m-0">
-          <span class="text-tertiary">{{ s.n }}.{{ para.p }}.</span>
+        <p>
+          <span class="text-tertiary">{{ s.n }}.{{ para.p }}.</span>{{ ' ' }}
           <LegalText :text="t(`terms.s${s.n}p${para.p}`)" />
           <!-- §12.4 henviser til databehandleraftalen; kildens repo-sti er
                erstattet af et link til den publicerede side. -->
           <template v-if="s.n === 12 && para.p === '4'">
-            Se <NuxtLink to="/dpa" class="text-primary">{{ t('terms.dpaLinkText') }}</NuxtLink>.
+            Se <NuxtLink to="/dpa">{{ t('terms.dpaLinkText') }}</NuxtLink>.
           </template>
         </p>
-        <ul v-if="para.subs" class="pl-6 flex flex-col gap-1">
+        <ul v-if="para.subs">
           <li v-for="sub in para.subs" :key="sub">
-            <span class="text-tertiary">{{ sub }})</span>
+            <span class="text-tertiary">{{ sub }})</span>{{ ' ' }}
             <LegalText :text="t(`terms.s${s.n}p${para.p}${sub}`)" />
           </li>
         </ul>
       </template>
     </section>
-  </article>
+  </TextPage>
 </template>

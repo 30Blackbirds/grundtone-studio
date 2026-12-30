@@ -31,13 +31,7 @@
     Manrope: [400, 500, 600, 700, 800],
     'Public Sans': [400, 500, 600, 700, 800],
   }
-  const WEIGHT_LABELS: Record<number, string> = {
-    400: '400 Regular',
-    500: '500 Medium',
-    600: '600 Semibold',
-    700: '700 Bold',
-    800: '800 Extrabold',
-  }
+  const WEIGHTS = [400, 500, 600, 700, 800]
   const FALLBACK_KEYS = Object.keys(FALLBACK_STACKS) as FallbackKey[]
 
   const mode = ref<'curated' | 'custom'>(model.value?.source ?? 'curated')
@@ -52,9 +46,9 @@
     model.value?.source === 'custom' ? { ...model.value.files } : {},
   )
   const customWeight = ref('400')
-  const licenseAccepted = ref(model.value?.source === 'custom')
-  // Tidspunktet for selve afkrydsningen er en del af beviset (§8c-mønstret) —
-  // ikke upload-tidspunktet, som kan ligge minutter senere.
+  // Always asked again: the moment of the tick is part of the proof for the files
+  // that follow it, so a tick from an earlier visit cannot stand for them.
+  const licenseAccepted = ref(false)
   const licenseAcceptedAt = ref<string | null>(null)
   watch(licenseAccepted, (accepted) => {
     licenseAcceptedAt.value = accepted ? new Date().toISOString() : null
@@ -63,14 +57,9 @@
   const fallback2 = ref<FallbackKey | ''>(model.value?.fallbacks[1] ?? '')
   const error = ref<string | null>(null)
   const uploading = ref(false)
-  const fileInput = ref<HTMLInputElement | null>(null)
 
   const availableWeights = computed(() => CURATED_WEIGHTS[curatedFamily.value] ?? [400])
-  const ownFileCount = computed(() =>
-    mode.value === 'custom' ? Object.keys(customFiles.value).length : curatedWeights.value.length,
-  )
-  const budgetLeft = computed(() => props.remainingBudget)
-  const budgetFull = computed(() => budgetLeft.value <= 0)
+  const budgetFull = computed(() => props.remainingBudget <= 0)
 
   function fallbacks(): FallbackKey[] {
     return fallback2.value ? [fallback1.value, fallback2.value] : [fallback1.value]
@@ -109,16 +98,20 @@
     } as FontSlot
   }
 
-  function toggleWeight(w: number) {
-    const set = new Set(curatedWeights.value)
-    if (set.has(w)) {
-      if (set.size === 1) return
-      set.delete(w)
-    } else {
-      if (budgetFull.value) return
-      set.add(w)
-    }
-    curatedWeights.value = [...set]
+  const weightOptions = computed(() =>
+    availableWeights.value.map((w) => {
+      const chosen = curatedWeights.value.includes(w)
+      return {
+        value: String(w),
+        label: t(`brandAssets.weight.${w}`),
+        // A font needs one thickness, and all files together have a limit.
+        disabled: chosen ? curatedWeights.value.length === 1 : budgetFull.value,
+      }
+    }),
+  )
+
+  function setWeights(values: string[]) {
+    curatedWeights.value = values.map(Number)
     emitCurated()
   }
 
@@ -169,7 +162,9 @@
           ? t('brandAssets.errTooLarge')
           : code === 'licence_attestation_required' || code === 'licence_version_mismatch'
             ? t('brandAssets.errLicenceRequired')
-            : t('brandAssets.errFontFormat')
+            : code
+              ? t('brandAssets.errFontFormat')
+              : t('brandAssets.errNotStored')
     } finally {
       uploading.value = false
     }
@@ -188,151 +183,102 @@
     else if (Object.keys(customFiles.value).length > 0) emitCustom()
     else model.value = null
   }
-
-  defineExpose({ ownFileCount })
 </script>
 
 <template>
-  <GTCard :title="t(`brandAssets.slot.${slotKey}.title`)">
-    <p class="text-tertiary text-sm mt-0 mb-4">{{ t(`brandAssets.slot.${slotKey}.role`) }}</p>
-
-    <div class="brand-font-mode" role="group" :aria-label="t('brandAssets.modeLabel')">
-      <button
-        type="button"
-        :class="{ on: mode === 'curated' }"
-        :aria-pressed="mode === 'curated'"
-        @click="switchMode('curated')"
-      >
-        {{ t('brandAssets.modeCurated') }}
-      </button>
-      <button
-        type="button"
-        :class="{ on: mode === 'custom' }"
-        :aria-pressed="mode === 'custom'"
-        @click="switchMode('custom')"
-      >
-        {{ t('brandAssets.modeCustom') }}
-      </button>
+  <section class="flex flex-col gap-4">
+    <div>
+      <h2 class="text-lg mt-0 mb-1">{{ t(`brandAssets.slot.${slotKey}.title`) }}</h2>
+      <p class="text-secondary text-sm m-0">{{ t(`brandAssets.slot.${slotKey}.role`) }}</p>
     </div>
+
+    <GTRadioGroup
+      :model-value="mode"
+      :label="t('brandAssets.modeLabel')"
+      :options="[
+        { value: 'curated', label: t('brandAssets.modeCurated') },
+        { value: 'custom', label: t('brandAssets.modeCustom') },
+      ]"
+      @update:model-value="(v) => switchMode(v as 'curated' | 'custom')"
+    />
 
     <template v-if="mode === 'curated'">
       <GTSelect
         v-model="curatedFamily"
+        block
         :label="t('brandAssets.familyLabel')"
         :options="Object.keys(CURATED_WEIGHTS).map((f) => ({ value: f, label: f }))"
       />
-      <div class="mt-4">
-        <p class="text-sm font-medium mb-2 mt-0">
-          {{ t('brandAssets.weightsLabel') }}
-          <span class="text-tertiary font-normal">{{ t('brandAssets.weightsHint') }}</span>
-        </p>
-        <div class="brand-weight-chips">
-          <label
-            v-for="w in availableWeights"
-            :key="w"
-            class="brand-weight-chip"
-            :class="{ on: curatedWeights.includes(w) }"
-          >
-            <input
-              type="checkbox"
-              :checked="curatedWeights.includes(w)"
-              :disabled="!curatedWeights.includes(w) && budgetFull"
-              @change="toggleWeight(w)"
-            />
-            {{ WEIGHT_LABELS[w] }}
-          </label>
-        </div>
-        <p v-if="budgetFull" class="text-tertiary text-xs mt-2 mb-0">
-          {{ t('brandAssets.budgetFull') }}
-        </p>
-      </div>
+      <GTCheckboxGroup
+        :model-value="curatedWeights.map(String)"
+        :label="t('brandAssets.weightsLabel')"
+        :help-text="budgetFull ? t('brandAssets.budgetFull') : t('brandAssets.weightsHint')"
+        :options="weightOptions"
+        @update:model-value="setWeights"
+      />
     </template>
 
     <template v-else>
-      <GTInput v-model="customFamily" :label="t('brandAssets.customFamilyLabel')" class="mb-3" />
-      <!-- [jura]-låst form (§5a, 69ec051): selve ERKLÆRINGEN står alene i
-           labelen — hjælpetekst og link ligger UDENFOR, fordi en lang
-           afkrydsningstekst ikke bliver læst og dermed svækker erklæringen.
-           🔴 De to led i license-strengen ("ret til at bruge" OG "lade
-           Grundtone distribuere den til brugerne") må ALDRIG slås sammen
-           eller forkortes: første led alene er præcis hvad en desktop-licens
-           giver, så det er ANDET led der bærer hele erklæringen. -->
-      <div class="brand-license mb-1">
-        <input :id="`font-license-${slotKey}`" v-model="licenseAccepted" type="checkbox" />
-        <label :for="`font-license-${slotKey}`" class="text-sm">
-          {{ t('brandAssets.license') }}
-        </label>
-      </div>
-      <p class="text-tertiary text-xs mt-0 mb-3">
+      <GTInput v-model="customFamily" block :label="t('brandAssets.customFamilyLabel')" />
+      <!-- 🔴 The words of the declaration are fixed by legal, and stand alone in the
+           label: help and link are outside it, because a long text at a checkbox is
+           not read. Its two parts, the right to use the font AND to let it be sent to
+           visitors, must never be merged or shortened. A desktop licence gives the
+           first, so the second carries the declaration. -->
+      <GTCheckbox v-model="licenseAccepted" :label="t('brandAssets.license')" />
+      <p class="text-secondary text-sm m-0">
         {{ t('brandAssets.licenseHelp') }}
-        <NuxtLink to="/legal" class="text-primary">{{ t('brandAssets.licenseMore') }}</NuxtLink>
+        <NuxtLink to="/legal">{{ t('brandAssets.licenseMore') }}</NuxtLink>
       </p>
-      <template v-if="!budgetFull">
+      <p v-if="budgetFull" class="m-0">{{ t('brandAssets.budgetFull') }}</p>
+      <template v-else-if="licenseAccepted">
         <GTSelect
           v-model="customWeight"
+          block
           :label="t('brandAssets.weightForFile')"
-          :options="
-            Object.keys(WEIGHT_LABELS).map((w) => ({ value: w, label: WEIGHT_LABELS[Number(w)] }))
-          "
-          :disabled="!licenseAccepted"
-          class="mb-2"
+          :options="WEIGHTS.map((w) => ({ value: String(w), label: t(`brandAssets.weight.${w}`) }))"
         />
-        <button
-          type="button"
-          class="brand-dropzone"
-          :disabled="uploading || !licenseAccepted"
-          @click="fileInput?.click()"
-          @dragover.prevent
-          @drop.prevent="
-            (e: DragEvent) => e.dataTransfer?.files[0] && uploadFont(e.dataTransfer.files[0])
-          "
-        >
-          {{ uploading ? t('brandAssets.uploading') : t('brandAssets.fontDropzone') }}
-        </button>
-        <input
-          ref="fileInput"
-          type="file"
-          :aria-label="t(`brandAssets.slot.${slotKey}.title`)"
+        <p v-if="uploading" class="m-0" role="status">{{ t('brandAssets.uploading') }}</p>
+        <AssetUpload
+          v-else
+          :label="t('brandAssets.fontFile')"
           accept=".woff2,font/woff2"
-          class="visually-hidden"
-          @change="
-            (e: Event) => {
-              const f = (e.target as HTMLInputElement).files?.[0]
-              if (f) uploadFont(f)
-            }
-          "
+          :help="t('brandAssets.fontRules')"
+          :error="error"
+          @file="uploadFont"
+          @too-large="error = t('brandAssets.errTooLarge')"
         />
-        <p class="text-tertiary text-xs mt-2 mb-0">{{ t('brandAssets.fontRules') }}</p>
       </template>
-      <p v-else class="text-tertiary text-sm">{{ t('brandAssets.budgetFull') }}</p>
-      <GTAlert v-if="error" variant="error" :heading="error" class="mt-2" />
-      <ul v-if="Object.keys(customFiles).length > 0" class="list-reset mt-3 flex flex-col gap-1">
-        <li
-          v-for="(file, w) in customFiles"
-          :key="w"
-          class="flex items-center justify-between text-sm"
-        >
-          <span
-            >{{ WEIGHT_LABELS[Number(w)] }} · <code>{{ file }}</code></span
+      <ul v-if="Object.keys(customFiles).length > 0" class="brand-lines list-reset">
+        <li v-for="(file, w) in customFiles" :key="w">
+          <span>
+            {{ t(`brandAssets.weight.${w}`) }}
+            <code class="text-sm">{{ file }}</code>
+          </span>
+          <GTButton
+            variant="secondary"
+            size="sm"
+            :aria-label="t('brandAssets.removeWeight', { weight: t(`brandAssets.weight.${w}`) })"
+            @click="removeWeight(String(w))"
           >
-          <GTButton variant="outlined" size="sm" @click="removeWeight(String(w))">
             {{ t('brandAssets.remove') }}
           </GTButton>
         </li>
       </ul>
     </template>
 
-    <div class="brand-fallback">
-      <p class="brand-fallback__label">{{ t('brandAssets.fallbackTitle') }}</p>
-      <p class="brand-fallback__expl">{{ t(`brandAssets.slot.${slotKey}.fallbackExpl`) }}</p>
-      <div class="brand-fallback__row">
+    <GTDetails :summary="t('brandAssets.fallbackTitle')" variant="subtle">
+      <div class="flex flex-col gap-4">
+        <p class="m-0">{{ t(`brandAssets.slot.${slotKey}.fallbackExpl`) }}</p>
         <GTSelect
           v-model="fallback1"
+          block
           :label="t('brandAssets.fallback1')"
           :options="FALLBACK_KEYS.map((k) => ({ value: k, label: t(`brandAssets.stacks.${k}`) }))"
         />
         <GTSelect
           v-model="fallback2"
+          block
           :label="t('brandAssets.fallback2')"
           :options="[
             { value: '', label: t('brandAssets.fallbackNone') },
@@ -342,10 +288,8 @@
             })),
           ]"
         />
+        <code v-if="chain" class="text-sm">font-family: {{ chain }};</code>
       </div>
-      <div v-if="chain" class="brand-fallback__chain" tabindex="0">
-        <b>font-family:</b> {{ chain }};
-      </div>
-    </div>
-  </GTCard>
+    </GTDetails>
+  </section>
 </template>

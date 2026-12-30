@@ -8,3 +8,6 @@
 // the pricing page, which is the agreement source, and deliberately not in the
 // terms.
 export const MAX_FONT_FILES_TOTAL = 4
+
+/** One logo or font file. The browser checks it too, so a file that would be refused is never sent. */
+export const MAX_ASSET_BYTES = 512 * 1024

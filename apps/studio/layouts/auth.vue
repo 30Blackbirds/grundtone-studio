@@ -35,8 +35,9 @@
         <LanguageSwitch />
       </header>
       <main id="main" class="auth-shell__main" tabindex="-1">
-        <NuxtLink v-if="reading" to="/login" class="auth-shell__back">
-          {{ t('auth.backToSignIn') }}
+        <!-- One address for both: whoever is not signed in is sent on to sign in. -->
+        <NuxtLink v-if="reading" to="/dashboard" class="auth-shell__back">
+          {{ t('app.toStudio') }}
         </NuxtLink>
         <slot />
       </main>

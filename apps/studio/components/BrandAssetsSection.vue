@@ -22,7 +22,6 @@
   const logoUrl = computed(() =>
     logo.value ? brandFileUrl(props.projectId, logo.value.file, revision.value) : null,
   )
-  const logoInput = ref<HTMLInputElement | null>(null)
 
   async function uploadLogo(file: File) {
     logoError.value = null
@@ -37,7 +36,11 @@
     } catch (err) {
       const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
       logoError.value =
-        code === 'too_large' ? t('brandAssets.errTooLarge') : t('brandAssets.errLogoFormat')
+        code === 'too_large'
+          ? t('brandAssets.errTooLarge')
+          : code
+            ? t('brandAssets.errLogoFormat')
+            : t('brandAssets.errNotStored')
     } finally {
       logoUploading.value = false
     }
@@ -80,78 +83,47 @@
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <GTCard v-show="part === 'logo'" :title="t('brandAssets.logoTitle')">
-      <p class="text-tertiary text-sm mt-0 mb-4">{{ t('brandAssets.logoSub') }}</p>
-      <div class="flex gap-4 items-start">
-        <div class="brand-logo-preview" aria-hidden="true">
-          <img v-if="logoUrl" :src="logoUrl" alt="" />
-          <span v-else class="text-tertiary">—</span>
+  <div>
+    <section v-show="part === 'logo'" class="flex flex-col gap-4">
+      <h2 class="text-lg m-0">{{ t('brandAssets.logoTitle') }}</h2>
+      <div v-if="logoUrl" class="flex flex-wrap items-center gap-4">
+        <div class="logo-now">
+          <img :src="logoUrl" :alt="t('brandAssets.logoNow')" />
         </div>
-        <div class="flex-1 flex flex-col gap-2">
-          <button
-            type="button"
-            class="brand-dropzone"
-            :disabled="logoUploading"
-            @click="logoInput?.click()"
-            @dragover.prevent
-            @drop.prevent="
-              (e: DragEvent) => e.dataTransfer?.files[0] && uploadLogo(e.dataTransfer.files[0])
-            "
-          >
-            {{ logoUploading ? t('brandAssets.uploading') : t('brandAssets.dropzone') }}
-          </button>
-          <input
-            ref="logoInput"
-            type="file"
-            :aria-label="t('brandAssets.logoTitle')"
-            accept=".svg,.png,image/svg+xml,image/png"
-            class="visually-hidden"
-            @change="
-              (e: Event) => {
-                const f = (e.target as HTMLInputElement).files?.[0]
-                if (f) uploadLogo(f)
-              }
-            "
-          />
-          <p class="text-tertiary text-xs m-0">{{ t('brandAssets.logoRules') }}</p>
-          <GTAlert v-if="logoError" variant="error" :heading="logoError" />
-          <GTButton v-if="logo" variant="secondary" size="sm" @click="removeLogo">
-            {{ t('brandAssets.removeLogo') }}
-          </GTButton>
-        </div>
+        <GTButton variant="secondary" size="sm" @click="removeLogo">
+          {{ t('brandAssets.removeLogo') }}
+        </GTButton>
       </div>
-    </GTCard>
+      <p v-if="logoUploading" class="m-0" role="status">{{ t('brandAssets.uploading') }}</p>
+      <AssetUpload
+        v-else
+        :label="logo ? t('brandAssets.logoReplace') : t('brandAssets.logoChoose')"
+        accept=".svg,.png,image/svg+xml,image/png"
+        :help="t('brandAssets.logoRules')"
+        :error="logoError"
+        @file="uploadLogo"
+        @too-large="logoError = t('brandAssets.errTooLarge')"
+      />
+    </section>
 
-    <!-- Fælles fil-tæller (designer-forlæg: strip over begge font-kort) -->
-    <div v-show="part === 'fonts'" class="brand-file-budget">
-      <span>{{
-        t('brandAssets.budgetCounter', { used: usedFiles, max: MAX_FONT_FILES_TOTAL })
-      }}</span>
-      <div class="brand-file-budget__bar" aria-hidden="true">
-        <span
-          v-for="i in MAX_FONT_FILES_TOTAL"
-          :key="i"
-          class="brand-file-budget__seg"
-          :class="{ on: i <= usedFiles }"
-        />
-      </div>
+    <div v-show="part === 'fonts'" class="flex flex-col gap-8">
+      <p class="m-0 text-secondary">
+        {{ t('brandAssets.budgetCounter', { used: usedFiles, max: MAX_FONT_FILES_TOTAL }) }}
+      </p>
+      <FontSlotEditor
+        v-model="headingSlot"
+        slot-key="heading"
+        :project-id="projectId"
+        :remaining-budget="remainingBudget"
+        @uploaded="revision++"
+      />
+      <FontSlotEditor
+        v-model="bodySlot"
+        slot-key="body"
+        :project-id="projectId"
+        :remaining-budget="remainingBudget"
+        @uploaded="revision++"
+      />
     </div>
-    <FontSlotEditor
-      v-show="part === 'fonts'"
-      v-model="headingSlot"
-      slot-key="heading"
-      :project-id="projectId"
-      :remaining-budget="remainingBudget"
-      @uploaded="revision++"
-    />
-    <FontSlotEditor
-      v-show="part === 'fonts'"
-      v-model="bodySlot"
-      slot-key="body"
-      :project-id="projectId"
-      :remaining-budget="remainingBudget"
-      @uploaded="revision++"
-    />
   </div>
 </template>

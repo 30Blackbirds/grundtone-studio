@@ -9,6 +9,7 @@ import {
   orgInviteEmail,
   projectInviteEmail,
   resetPasswordEmail,
+  changeEmailConfirmationEmail,
 } from './email-templates'
 
 describe('localeFromCookieHeader', () => {
@@ -96,19 +97,30 @@ describe('orgInviteEmail', () => {
 })
 
 describe('resetPasswordEmail', () => {
-  const args = { url: 'https://studio.grundtone.com/reset-password?token=abc' }
+  const url = 'https://studio.example.com/reset-password#token=abc'
 
-  it('renders Danish by default', () => {
-    const m = resetPasswordEmail({ ...args, name: 'Allan' })
-    expect(m.subject).toBe('Nulstil din adgangskode til Grundtone Studio')
-    expect(m.text).toContain('Hej Allan,')
-    expect(m.html).toContain(`href="${args.url}"`)
+  it('has the link, how long it works, and that ignoring it is safe', () => {
+    for (const [locale, time, safe] of [
+      ['da', '1 time', 'er ikke ændret'],
+      ['en', '1 hour', 'has not changed'],
+    ] as const) {
+      const m = resetPasswordEmail({ url }, locale)
+      expect(m.html).toContain(`href="${url}"`)
+      expect(m.text).toContain(time)
+      expect(m.text).toContain(safe)
+    }
   })
+})
 
-  it('renders English when locale is en', () => {
-    const m = resetPasswordEmail(args, 'en')
-    expect(m.subject).toBe('Reset your Grundtone Studio password')
-    expect(m.text).toContain('1 hour')
+describe('changeEmailConfirmationEmail', () => {
+  it('names the new address and what to do when it was someone else', () => {
+    const m = changeEmailConfirmationEmail(
+      { url: 'https://x.test/a', newEmail: '<b>@x.test' },
+      'en',
+    )
+    expect(m.text).toContain('<b>@x.test')
+    expect(m.html).toContain('&lt;b&gt;@x.test')
+    expect(m.text).toContain('choose a new password')
   })
 })
 
