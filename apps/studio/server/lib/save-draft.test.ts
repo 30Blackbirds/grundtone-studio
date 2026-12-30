@@ -72,6 +72,9 @@ vi.mock('~~/server/lib/token-source', () => ({
   }),
 }))
 
+const dropIfLive = vi.fn()
+vi.mock('~~/server/lib/delete-draft', () => ({ dropIfLive: (id: string) => dropIfLive(id) }))
+
 const auditEvents: Array<Record<string, unknown>> = []
 vi.mock('~~/server/lib/audit', () => ({
   recordAuditEvent: (_e: unknown, payload: Record<string, unknown>) => {
@@ -96,6 +99,7 @@ beforeEach(() => {
   auditEvents.length = 0
   active.mockReset()
   active.mockResolvedValue(null)
+  dropIfLive.mockReset().mockResolvedValue(false)
 })
 
 describe('saving a draft writes the audit event', () => {

@@ -7,6 +7,11 @@ import VersionHistory from './VersionHistory.vue'
 import TokenChangeList from './TokenChangeList.vue'
 import { REDACTED_EMAIL } from '../lib/deleted-person'
 
+const listMembers = vi.hoisted(() => vi.fn())
+vi.mock('~~/lib/auth-client', () => ({ organization: { listMembers } }))
+vi.stubGlobal('useOrgContext', () => ({ activeOrg: ref({ id: 'org-1' }) }))
+vi.stubGlobal('navigateTo', vi.fn())
+
 // Stub Nuxt auto-imports the SFC reaches for. useAsyncData mirrors Nuxt's
 // shape: calls the fetcher once at setup time, exposes a reactive `data`
 // ref and a refresh() that re-runs the fetcher. Safe to define after the SFC
@@ -147,6 +152,9 @@ const Wrapper = defineComponent({
 
 beforeEach(() => {
   fetchMock.mockReset()
+  listMembers.mockReset().mockResolvedValue({
+    data: { members: [{ userId: 'u2', user: { name: 'Joan Jett', email: 'joan@example.com' } }] },
+  })
 })
 
 async function open(versions: unknown[], activeVersionId: string | null = null, canManage = true) {
@@ -183,11 +191,42 @@ describe('VersionHistory', () => {
   it.each([
     [{ publishedBy: 'u1', publishedByEmail: 'joan@example.com' }, 'joan@example.com'],
     [{ publishedBy: 'u1', publishedByEmail: REDACTED_EMAIL }, 'versions.formerMember'],
+    [{ publishedBy: 'u2', publishedByEmail: 'joan@example.com' }, 'Joan Jett'],
     [{ publishedBy: 'machine:k1', publishedByEmail: null }, 'versions.byKey'],
+    [
+      { publishedBy: 'machine:k1', publishedByEmail: null, publishedByKey: 'sk_ab12' },
+      'versions.byKeyName {"key":"sk_ab12…"}',
+    ],
   ])('says who published: %o', async (over, text) => {
     const w = await open([v('p1', 1, 'published', over)], 'p1')
     expect(w.find('ol > li').text()).toContain(text)
     expect(w.text()).not.toContain(REDACTED_EMAIL)
+  })
+
+  it('shows the address when the team cannot be read', async () => {
+    listMembers.mockRejectedValue(new Error('403'))
+    const over = { publishedBy: 'u2', publishedByEmail: 'joan@example.com' }
+    const w = await open([v('p1', 1, 'published', over)], 'p1')
+    expect(w.find('ol > li').text()).toContain('joan@example.com')
+  })
+
+  it('shows the note as it was written, or that there is none', async () => {
+    const note = '<b>New</b> colour for spring'
+    const w = await open([v('p2', 2, 'published', { note }), v('p1', 1, 'published')], 'p2')
+    const rows = w.findAll('ol > li')
+    expect(rows[0]!.text()).toContain(note)
+    expect(rows[0]!.text()).not.toContain('versions.noNote')
+    expect(rows[1]!.text()).toContain('versions.noNote')
+  })
+
+  it('says that text that is hard to read was accepted, only when it was', async () => {
+    const w = await open(
+      [v('p2', 2, 'published', { acceptedWarnings: [{}, {}] }), v('p1', 1, 'published')],
+      'p2',
+    )
+    const rows = w.findAll('ol > li')
+    expect(rows[0]!.text()).toContain('versions.accepted {"n":2}')
+    expect(rows[1]!.text()).not.toContain('versions.accepted')
   })
 
   it('asks first, then makes the version live and says so to the page', async () => {

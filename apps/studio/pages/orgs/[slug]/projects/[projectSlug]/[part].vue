@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import type { RouteLocationNormalized } from 'vue-router'
   import { serverErrorText } from '~~/lib/server-errors'
   import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
   import { COLOR_SLOT_GROUPS } from '~~/utils/color-slot-groups'
@@ -21,6 +22,37 @@
   const { t } = useI18n()
   const route = useRoute()
   const slug = computed(() => route.params.slug as string)
+
+  // Changes that are not saved live in this page only. Its own parts keep them.
+  const leavingTo = ref<string | null>(null)
+  let mayLeave = false
+  function askBeforeLeaving(to: RouteLocationNormalized, from: RouteLocationNormalized) {
+    const sameBrand =
+      to.name === from.name &&
+      ['slug', 'projectSlug'].every(
+        (k) => Reflect.get(to.params, k) === Reflect.get(from.params, k),
+      )
+    if (mayLeave || sameBrand || !isDirty.value || !canEdit.value) return true
+    leavingTo.value = to.fullPath
+    return false
+  }
+  onBeforeRouteLeave(askBeforeLeaving)
+  onBeforeRouteUpdate(askBeforeLeaving)
+  // The browser shows its own words here.
+  function askBeforeClosing(event: BeforeUnloadEvent) {
+    if (isDirty.value && canEdit.value) event.preventDefault()
+  }
+  onMounted(() => window.addEventListener('beforeunload', askBeforeClosing))
+  onBeforeUnmount(() => window.removeEventListener('beforeunload', askBeforeClosing))
+  async function leave(save: boolean) {
+    const to = leavingTo.value
+    if (save) await saveDraft({ silent: true })
+    leavingTo.value = null
+    if (!to || (save && error.value)) return
+    mayLeave = true
+    await navigateTo(to)
+    mayLeave = false
+  }
   const projectSlug = computed(() => route.params.projectSlug as string)
 
   interface ProjectRow {
@@ -113,14 +145,14 @@
     saving.value = true
     error.value = null
     try {
-      await $fetch(`/api/projects/${project.value.id}/config`, {
-        method: 'POST',
-        body: themeBody(theme.value),
-      })
+      const { sameAsLive } = await $fetch<{ sameAsLive: boolean }>(
+        `/api/projects/${project.value.id}/config`,
+        { method: 'POST', body: themeBody(theme.value) },
+      )
       initialTokens.value = choices.value
       await refreshConfig()
       // Silent on the way to publishing: the next page says what is stored.
-      if (!opts.silent) toast.success(t('toasts.draftSaved'))
+      if (!opts.silent) toast.success(t(sameAsLive ? 'toasts.sameAsLive' : 'toasts.draftSaved'))
     } catch (err) {
       error.value = serverErrorText(t, err, 'project.saveFailed')
     } finally {
@@ -150,6 +182,33 @@
       return
     }
     discardChanges()
+  }
+
+  const askDelete = ref(false)
+  const deleting = ref(false)
+  const brandName = useTemplateRef<HTMLElement>('brandName')
+  async function deleteDraft() {
+    if (!project.value?.id) return
+    deleting.value = true
+    error.value = null
+    let gone = 'toasts.draftDeleted'
+    try {
+      await $fetch(`/api/projects/${project.value.id}/config`, { method: 'DELETE' })
+    } catch (err) {
+      // Somebody was faster: the draft is gone, which is what was asked for.
+      if ((err as { data?: { data?: { code?: string } } }).data?.data?.code === 'no_draft') {
+        gone = 'toasts.draftAlreadyGone'
+      } else {
+        error.value = serverErrorText(t, err, 'project.deleteDraft.failed')
+      }
+    }
+    deleting.value = false
+    askDelete.value = false
+    if (error.value) return
+    await reloadEditor()
+    toast.success(t(gone))
+    // The button that had the focus is gone.
+    brandName.value?.focus()
   }
 
   const editorKey = ref(0)
@@ -210,7 +269,7 @@
       <ToneBars class="field__tones" :color="fieldColor" on-field />
       <div class="field__in">
         <PageBackLink :to="`/orgs/${slug}`" :label="t('project.all')" />
-        <h1 class="field__name">{{ project.name }}</h1>
+        <h1 ref="brandName" class="field__name" tabindex="-1">{{ project.name }}</h1>
         <p class="field__state">
           <span>{{
             config?.active
@@ -258,6 +317,13 @@
           @click="toPublish"
         >
           {{ t('publish.open') }}
+        </GTButton>
+        <GTButton
+          v-if="canEdit && hasDraft && config?.active && !isDirty && part !== 'publish'"
+          variant="secondary"
+          @click="askDelete = true"
+        >
+          {{ t('project.deleteDraft.action') }}
         </GTButton>
         <!-- Export is open to everyone who can see the brand: the tokens are theirs. -->
         <template v-if="part === 'theme'">
@@ -340,6 +406,7 @@
         <VersionHistory
           :project-id="project.id"
           :can-manage="canEdit && !isDirty"
+          :publish-path="canEdit && hasDraft ? `${base}/publish` : undefined"
           @activated="reloadEditor"
         />
       </template>
@@ -347,6 +414,36 @@
       <template v-else>
         <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
       </template>
+
+      <GTConfirmDialog
+        :open="askDelete"
+        :title="t('project.deleteDraft.title')"
+        :message="t('project.deleteDraft.body', { version: config?.active?.version ?? '' })"
+        :confirm-label="t('project.deleteDraft.action')"
+        :cancel-label="t('app.cancel')"
+        :close-label="t('app.close')"
+        :loading="deleting"
+        @confirm="deleteDraft"
+        @update:open="askDelete = $event"
+      />
+
+      <GTModal
+        :open="leavingTo !== null"
+        :title="t('project.leave.title')"
+        :close-label="t('app.close')"
+        @update:open="(v: boolean) => !v && (leavingTo = null)"
+      >
+        <p class="mt-0">{{ t('project.leave.body') }}</p>
+        <div class="flex flex-wrap gap-3">
+          <GTButton :loading="saving" @click="leave(true)">{{ t('project.leave.save') }}</GTButton>
+          <GTButton variant="secondary" :disabled="saving" @click="leavingTo = null">
+            {{ t('project.leave.stay') }}
+          </GTButton>
+          <GTButton variant="secondary" :disabled="saving" @click="leave(false)">
+            {{ t('project.leave.discard') }}
+          </GTButton>
+        </div>
+      </GTModal>
 
       <!-- Import: upload → report → save as draft, in a modal for the same reason
          as export — the report is the point, and it is read without leaving the

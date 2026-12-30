@@ -1,11 +1,17 @@
 <script setup lang="ts">
+  import { organization } from '~~/lib/auth-client'
   import { serverErrorText } from '~~/lib/server-errors'
   import { REDACTED_EMAIL } from '~~/lib/deleted-person'
   import { absoluteDate } from '~~/utils/relative-time'
   import { diffTokens } from '~~/utils/token-diff'
   import { fieldStyle } from '~~/utils/tones'
 
-  const props = defineProps<{ projectId: string; canManage: boolean }>()
+  const props = defineProps<{
+    projectId: string
+    canManage: boolean
+    /** The address to publish from; only for a person who may. */
+    publishPath?: string
+  }>()
   const emit = defineEmits<{ activated: [] }>()
   const { t, locale } = useI18n()
 
@@ -16,6 +22,9 @@
     publishedAt: string | null
     publishedBy: string | null
     publishedByEmail: string | null
+    publishedByKey: string | null
+    note: string | null
+    acceptedWarnings: unknown[] | null
     createdAt: string
     tokensJson: Record<string, unknown> & { colors?: { primary?: string } }
   }
@@ -32,6 +41,21 @@
         headers: useRequestHeaders(['cookie']),
       }),
     { default: () => ({ versions: [], activeVersionId: null }) },
+  )
+
+  // Names instead of addresses, as on the activity page. A person with access to
+  // this brand only cannot see the team, and gets the address.
+  const { activeOrg } = useOrgContext()
+  const { data: names } = await useAsyncData<Record<string, string>>(
+    () => `version-names-${activeOrg.value?.id ?? 'none'}`,
+    async () => {
+      if (!activeOrg.value?.id) return {}
+      const res = await organization.listMembers({ query: { organizationId: activeOrg.value.id } })
+      return Object.fromEntries(
+        (res.data?.members ?? []).flatMap((m) => (m.user?.name ? [[m.userId, m.user.name]] : [])),
+      )
+    },
+    { default: () => ({}), watch: [activeOrg] },
   )
 
   const toast = useToast()
@@ -86,7 +110,9 @@
 
   function publisherOf(v: VersionRow): string | null {
     if (v.publishedByEmail === REDACTED_EMAIL) return t('versions.formerMember')
-    if (v.publishedByEmail) return v.publishedByEmail
+    const name = v.publishedBy && names.value?.[v.publishedBy]
+    if (name || v.publishedByEmail) return name || v.publishedByEmail
+    if (v.publishedByKey) return t('versions.byKeyName', { key: `${v.publishedByKey}…` })
     return v.publishedBy?.startsWith('machine:') ? t('versions.byKey') : null
   }
 
@@ -121,7 +147,11 @@
       :title="t('versions.empty')"
       :text="t('versions.emptyBody')"
       :heading-level="3"
-    />
+    >
+      <GTButton v-if="publishPath" size="sm" @click="navigateTo(publishPath)">
+        {{ t('publish.open') }}
+      </GTButton>
+    </GTEmptyState>
 
     <ol v-else class="history list-reset">
       <li v-for="(v, index) in published" :key="v.id">
@@ -139,6 +169,13 @@
           <p class="m-0">
             <template v-if="publisherOf(v)">{{ publisherOf(v) }}, </template>
             <time :datetime="v.publishedAt!">{{ dateOf(v.publishedAt!) }}</time>
+          </p>
+          <p v-if="v.note" class="history__note">{{ v.note }}</p>
+          <p v-else class="m-0 text-secondary">{{ t('versions.noNote') }}</p>
+          <p v-if="v.acceptedWarnings" class="m-0 text-secondary">
+            {{
+              t('versions.accepted', { n: v.acceptedWarnings.length }, v.acceptedWarnings.length)
+            }}
           </p>
           <GTDetails
             v-if="changesByIndex[index]!.length"
@@ -242,6 +279,12 @@
     min-width: 0;
     padding: 1rem 0;
     overflow-wrap: anywhere;
+  }
+
+  /* The line breaks the person wrote. */
+  .history__note {
+    margin: 0;
+    white-space: pre-line;
   }
 
   .history__live {

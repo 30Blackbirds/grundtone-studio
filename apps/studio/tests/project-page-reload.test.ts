@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { Suspense, defineComponent, h, reactive, ref } from 'vue'
 import { finishTheme, setHandSet, setSeeds, type StoredTheme } from '../utils/theme-source'
 import ProjectPage from '../pages/orgs/[slug]/projects/[projectSlug]/[part].vue'
@@ -28,10 +28,18 @@ let server: Config
 let projectsError: Error | null = null
 const saved: unknown[] = []
 let saveFails = false
+const deleted: string[] = []
+let deleteFails: string | null = null
 
 vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unknown }) => {
   if (url === '/api/projects' && projectsError) throw projectsError
   if (url === '/api/projects') return [{ id: 'p1', slug: 'main', name: 'Main' }]
+  if (opts?.method === 'DELETE') {
+    deleted.push(url)
+    if (deleteFails) throw { data: { data: { code: deleteFails } } }
+    server.draft = null
+    return null
+  }
   if (opts?.method === 'POST') {
     if (saveFails && url.endsWith('/config')) throw new Error('[POST] 500 Server Error')
     saved.push(opts.body)
@@ -73,6 +81,10 @@ const goTo = async (part: string) => {
   route.params.part = part
   await flushPromises()
 }
+type Guard = (to: object, from: object) => boolean
+let leaveGuard: Guard
+vi.stubGlobal('onBeforeRouteLeave', (g: Guard) => (leaveGuard = g))
+vi.stubGlobal('onBeforeRouteUpdate', () => {})
 vi.stubGlobal('useRequestHeaders', () => ({}))
 const role = ref<string | null>('admin')
 const canManage = ref(true)
@@ -105,6 +117,11 @@ const GTModal = defineComponent({
     () =>
       p.open ? h('div', slots.default?.()) : null,
 })
+const GTConfirmDialog = leaf(
+  'GTConfirmDialog',
+  ['open', 'title', 'message'],
+  ['confirm', 'update:open'],
+)
 const PublishReview = leaf('PublishReview', ['live', 'draft'], ['published', 'reload'])
 const TokenEditor = leaf('TokenEditor', ['modelValue', 'mode', 'showColor'], ['update:modelValue'])
 const VersionHistory = leaf('VersionHistory', ['projectId', 'canManage'], ['activated'])
@@ -112,6 +129,8 @@ const DtcgImport = leaf('DtcgImport', ['projectId', 'canEdit'], ['saved'])
 
 // Components built from a list of names have no typed props.
 const propsOf = (c: { props: () => unknown }) => c.props() as Record<string, unknown>
+
+enableAutoUnmount(afterEach)
 
 async function open() {
   const page = mount(
@@ -121,6 +140,7 @@ async function open() {
         components: {
           GTButton,
           GTModal,
+          GTConfirmDialog,
           PublishReview,
           TokenEditor,
           VersionHistory,
@@ -162,6 +182,8 @@ beforeEach(() => {
   goingTo.length = 0
   route.query = {}
   saveFails = false
+  deleted.length = 0
+  deleteFails = null
   Object.assign(route.params, { projectSlug: 'main', part: 'theme' })
   role.value = 'admin'
   canManage.value = true
@@ -316,6 +338,123 @@ describe('the page to publish from', () => {
     const { page } = await open()
     const props = propsOf(page.findComponent(TokenEditor))
     expect([props.showColor, props.mode]).toEqual([undefined, 'base'])
+  })
+})
+
+describe('deleting the draft', () => {
+  const ask = (page: ReturnType<typeof mount>) => page.findComponent(GTConfirmDialog)
+  beforeEach(() => {
+    server.draft = { id: 'd2', version: 2, tokens: colors('#222222'), seeds: null }
+  })
+
+  it('asks first, and then shows what is live', async () => {
+    const { page, button, shown } = await open()
+    await button('project.deleteDraft.action')!.trigger('click')
+    expect(propsOf(ask(page)).open).toBe(true)
+    expect(deleted).toEqual([])
+
+    ask(page).vm.$emit('confirm')
+    await flushPromises()
+    expect(deleted).toEqual(['/api/projects/p1/config'])
+    expect(shown()).toEqual(colors('#111111'))
+    expect(button('project.deleteDraft.action')).toBeUndefined()
+  })
+
+  it('is fine when somebody was faster', async () => {
+    const { page, shown, alerts } = await open()
+    deleteFails = 'no_draft'
+    server.draft = null
+    ask(page).vm.$emit('confirm')
+    await flushPromises()
+    expect(shown()).toEqual(colors('#111111'))
+    expect(alerts()).toEqual([])
+  })
+
+  it('keeps the draft on screen when it fails', async () => {
+    const { page, shown, alerts } = await open()
+    deleteFails = 'other'
+    ask(page).vm.$emit('confirm')
+    await flushPromises()
+    expect(alerts()).toContain('project.deleteDraft.failed')
+    expect(shown()).toEqual(colors('#222222'))
+  })
+
+  it('is not there with nothing live, or with changes that are not saved', async () => {
+    const { button, edit } = await open()
+    edit(colors('#333333'))
+    await flushPromises()
+    expect(button('project.deleteDraft.action')).toBeUndefined()
+    server.active = null
+    expect((await open()).button('project.deleteDraft.action')).toBeUndefined()
+  })
+})
+
+describe('leaving the brand', () => {
+  const at = (projectSlug: string, name = 'brand') => ({
+    name,
+    params: { slug: 'org', projectSlug },
+    fullPath: `/orgs/org/projects/${projectSlug}/theme`,
+  })
+  const go = (to: object) => leaveGuard(to, at('main'))
+
+  it('asks only when something is not saved, and not for a part of the brand', async () => {
+    const { edit } = await open()
+    expect(go(at('other'))).toBe(true)
+    edit(colors('#333333'))
+    await flushPromises()
+    expect(go(at('main'))).toBe(true)
+    expect(go(at('other'))).toBe(false)
+    expect(go(at('main', 'people'))).toBe(false)
+  })
+
+  it('can stay, leave, or save and continue', async () => {
+    const { button, edit } = await open()
+    edit(colors('#333333'))
+    await flushPromises()
+    go(at('other'))
+    await flushPromises()
+    await button('project.leave.stay')!.trigger('click')
+    expect(button('project.leave.stay')).toBeUndefined()
+    expect(goingTo).toEqual([])
+
+    go(at('other'))
+    await flushPromises()
+    await button('project.leave.discard')!.trigger('click')
+    await flushPromises()
+    expect([goingTo, saved]).toEqual([['/orgs/org/projects/other/theme'], []])
+
+    go(at('other'))
+    await flushPromises()
+    await button('project.leave.save')!.trigger('click')
+    await flushPromises()
+    expect(saved).toEqual([colors('#333333')])
+    expect(goingTo).toHaveLength(2)
+  })
+
+  it('stays when it cannot be saved', async () => {
+    const { button, edit, alerts } = await open()
+    edit(colors('#333333'))
+    await flushPromises()
+    saveFails = true
+    go(at('other'))
+    await flushPromises()
+    await button('project.leave.save')!.trigger('click')
+    await flushPromises()
+    expect(goingTo).toEqual([])
+    expect(alerts()).toContain('project.saveFailed')
+  })
+
+  it('asks before the tab is closed too', async () => {
+    const { edit } = await open()
+    const close = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const before = close()
+    edit(colors('#333333'))
+    await flushPromises()
+    expect([before, close()]).toEqual([false, true])
   })
 })
 

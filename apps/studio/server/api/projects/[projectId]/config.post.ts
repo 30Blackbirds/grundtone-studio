@@ -7,7 +7,7 @@ defineRouteMeta({
   openAPI: {
     summary: 'Gemmer tokens som draft-version (upsert af eksisterende draft); kræver editor.',
     description:
-      "Gemmer tokens som draft config-version og upsert'er en eksisterende draft, hvis der findes en. Med `seeds` (1-3 brandfarver) og `overrides` (egne farver i lys og mørk) laver serveren selv alle farver; `colors` og `dark` afvises så. Kræver editor.",
+      "Gemmer tokens som draft config-version og upsert'er en eksisterende draft, hvis der findes en. Med `seeds` (1-3 brandfarver) og `overrides` (egne farver i lys og mørk) laver serveren selv alle farver; `colors` og `dark` afvises så. Er temaet det samme som det, der er live, bliver der ingen kladde tilbage, og svaret har `sameAsLive: true`. Kræver editor.",
     tags: ['Config'],
   },
 })
