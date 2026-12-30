@@ -54,19 +54,20 @@ export async function saveDraft(
   const previous = existing ? asTheme(existing) : await loadTokenSource(projectId, 'active')
   const theme = 'seeds' in input ? finishTheme(input) : keepSource(input, previous)
 
-  const row = existing
-    ? (
-        await db
-          .update(configVersion)
-          .set({ tokensJson: theme.tokens, themeSource: theme.source })
-          .where(eq(configVersion.id, existing.id))
-          .returning()
-      )[0]!
-    : await insertDraft(db, projectId, theme, access.userId)
+  // Published since it was read: then it is a version, which never changes, and
+  // this becomes a new draft.
+  const [updated] = existing
+    ? await db
+        .update(configVersion)
+        .set({ tokensJson: theme.tokens, themeSource: theme.source })
+        .where(and(eq(configVersion.id, existing.id), eq(configVersion.status, 'draft')))
+        .returning()
+    : []
+  const row = updated ?? (await insertDraft(db, projectId, theme, access.userId))
 
   await recordDraftSaved(event, access, projectId, {
     version: row.version,
-    created: !existing,
+    created: !updated,
     previous: existing ? asTheme(existing) : null,
     next: theme,
     ...(options.source ? { source: options.source } : {}),

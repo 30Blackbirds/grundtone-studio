@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { ContrastWarning } from '../../../utils/contrast-pairs'
 import type { ThemeSource } from '../../../utils/theme-source'
 
 // Identity (user / organization / member / invitation) lives in the CENTRAL
@@ -181,6 +182,10 @@ export const configVersion = pgTable(
     publishedAt: timestamp({ withTimezone: true }),
     publishedBy: text(),
     publishedByEmail: text(),
+    note: text(),
+    // The text that was hard to read when the publisher chose to go on. Null when
+    // there was none, or when nobody was asked.
+    acceptedWarnings: jsonb().$type<ContrastWarning[]>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('config_version_project_version_idx').on(t.projectId, t.version)],

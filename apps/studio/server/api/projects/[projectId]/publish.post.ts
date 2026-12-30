@@ -1,4 +1,5 @@
-import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
+import { z } from 'zod'
 import { and, desc, eq, max } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { configVersion } from '~~/server/db/schema'
@@ -6,12 +7,21 @@ import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
 import { goLive, missingUploads } from '~~/server/lib/live-files'
+import { draftChanged, promoteDraft, revisionOf } from '~~/server/lib/promote-draft'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { copyObject, paths, putObject } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
 import { referencedAssets } from '~~/server/lib/asset-upload'
 import { curatedFontFiles, readCuratedFont } from '~~/server/lib/curated-fonts'
 import { tokensSchema, type Tokens } from '~~/server/lib/tokens'
+import { NOTE_MAX } from '~~/lib/limits'
+import { poorPairs } from '~~/utils/contrast-pairs'
+
+const bodySchema = z.object({
+  note: z.string().trim().max(NOTE_MAX, `A note can be at most ${NOTE_MAX} characters`).optional(),
+  revision: z.string().optional(),
+  acceptPoorContrast: z.boolean().optional(),
+})
 
 // Publish ordering — four phases, each recoverable if the next one fails.
 //
@@ -40,7 +50,7 @@ defineRouteMeta({
     summary:
       'Publicerer draft → ny version (DB → versioned blobs → current blobs → active-pointer → CDN-purge); kræver editor.',
     description:
-      'Publicerer den aktuelle draft som en ny version: reserverer version i DB, skriver versioned blobs, overskriver current blobs, flytter active-pointer og purger CDN. Kræver editor.',
+      'Publicerer den aktuelle draft som en ny version: reserverer version i DB, skriver versioned blobs, overskriver current blobs, flytter active-pointer og purger CDN. Alle felter er valgfri: `note` (højst 500 tegn) gemmes på versionen, `revision` fra config-endpointet giver 409 (draft_changed), hvis kladden er ændret siden, og med `acceptPoorContrast` gemmes de farvepar, der er svære at læse. Kræver editor.',
     tags: ['Publishing'],
   },
 })
@@ -50,6 +60,13 @@ export default defineEventHandler(async (event) => {
   if (!projectId) throw createError({ statusCode: 400, statusMessage: 'projectId required' })
 
   const access = await requireProjectAccess(event, projectId, 'editor')
+
+  // No body at all is fine: that is how it was before there was anything to send.
+  const parsed = bodySchema.safeParse((await readBody(event)) || {})
+  if (!parsed.success) {
+    throw createError({ statusCode: 400, statusMessage: parsed.error.issues[0]?.message })
+  }
+  const { note, revision, acceptPoorContrast } = parsed.data
 
   const [draft] = await db
     .select()
@@ -61,6 +78,8 @@ export default defineEventHandler(async (event) => {
   if (!draft) {
     throw createError({ statusCode: 400, statusMessage: 'No draft to publish' })
   }
+
+  if (revision && revision !== revisionOf(draft)) throw draftChanged()
 
   // Active-brand cap: a project's first publish creates a brand. This unlocked
   // check refuses early; Phase A repeats it under the lock (null = already a brand).
@@ -81,6 +100,8 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const warnings = poorPairs(tokens)
+
   const json = JSON.stringify(tokens, null, 2)
   const css = renderTokensCss(tokens)
 
@@ -94,17 +115,14 @@ export default defineEventHandler(async (event) => {
 
   // ─── Phase A — promote draft → published, reserving the version number ──
   const promoted = await db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(configVersion)
-      .set({
-        version: nextVersion,
-        status: 'published',
-        publishedAt: new Date(),
-        publishedBy: access.userId,
-        publishedByEmail: event.context.auth?.email ?? null,
-      })
-      .where(eq(configVersion.id, draft.id))
-      .returning()
+    const updated = await promoteDraft(tx, draft, {
+      version: nextVersion,
+      publishedAt: new Date(),
+      publishedBy: access.userId,
+      publishedByEmail: event.context.auth?.email ?? null,
+      note: note || null,
+      acceptedWarnings: acceptPoorContrast && warnings.length ? warnings : null,
+    })
     if (brandClaim) {
       await claimBrandSlot(tx, brandClaim, {
         projectId,
@@ -180,7 +198,10 @@ export default defineEventHandler(async (event) => {
     targetType: 'project',
     targetId: projectId,
     targetLabel: access.project.name,
-    after: { version: promoted.version },
+    after: {
+      version: promoted.version,
+      ...(promoted.acceptedWarnings ? { acceptedWarnings: promoted.acceptedWarnings.length } : {}),
+    },
   })
 
   return {

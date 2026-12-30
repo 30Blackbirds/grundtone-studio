@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Command } from 'commander'
+import { publishBody } from './publish.js'
 import {
   applySets,
   pickTokensBase,
@@ -113,9 +114,11 @@ program
 program
   .command('publish <projectId>')
   .description('publish the current draft to the CDN')
-  .action(async (projectId: string) => {
+  .option('--note <text>', 'what changed and why, shown in the version list')
+  .option('--accept-poor-contrast', 'go on when some text is hard to read')
+  .action(async (projectId: string, opts: { note?: string; acceptPoorContrast?: boolean }) => {
     const cfg = configFor(projectId, program.opts())
-    const res = await api(cfg, 'POST', `/api/projects/${projectId}/publish`, {})
+    const res = await api(cfg, 'POST', `/api/projects/${projectId}/publish`, publishBody(opts))
     console.log(`✓ published version ${res?.version ?? '?'} for project ${projectId}`)
   })
 

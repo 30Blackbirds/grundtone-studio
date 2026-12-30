@@ -8,6 +8,11 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A version can have a note.** `POST /api/projects/{id}/publish` takes `note`, at most 500
+  characters, and `acceptPoorContrast`, which stores the text that was hard to read. With `revision`
+  from `GET .../config`, a draft that was changed since then is not published (`409`
+  `draft_changed`). All three are optional. The versions list returns the note and what was
+  accepted. The command line has `publish --note` and `--accept-poor-contrast`.
 - **A new brand starts with a whole theme.** "New brand" is a page of its own: a name and one to
   three colours, with the theme shown in light and dark while you choose. The brand and its first
   draft are stored in one step, and nothing is live until you publish. Studio makes the address from
