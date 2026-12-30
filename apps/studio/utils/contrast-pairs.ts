@@ -1,6 +1,6 @@
 import { createTheme } from '@grundtone/core'
 import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
-import { evaluatePair, type WcagLevel } from './contrast'
+import { evaluatePair, type WcagLevel } from '@grundtone-studio/palette'
 
 interface ContrastPair {
   fg: ColorSlot

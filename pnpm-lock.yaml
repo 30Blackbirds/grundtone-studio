@@ -103,6 +103,9 @@ importers:
       '@grundtone-studio/dtcg':
         specifier: workspace:*
         version: link:../../packages/dtcg
+      '@grundtone-studio/palette':
+        specifier: workspace:*
+        version: link:../../packages/palette
       '@grundtone/core':
         specifier: ^3.23.0
         version: 3.23.0(vue@3.5.45(typescript@6.0.3))
@@ -233,6 +236,18 @@ importers:
       ajv-formats:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@22.20.2)(@vitest/coverage-v8@5.1.0)(happy-dom@21.0.4)(vite@8.3.8(@types/node@22.20.2)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/palette:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.17
+        version: 22.20.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

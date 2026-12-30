@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseColor, relativeLuminance } from './contrast'
+import { parseColor, relativeLuminance } from '@grundtone-studio/palette'
 import { fieldStyle, tones } from './tones'
 
 const luminance = (hex: string) => relativeLuminance(parseColor(hex)!)

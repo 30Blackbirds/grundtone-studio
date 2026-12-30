@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, parseColor } from '../utils/contrast'
+import { contrastRatio, parseColor } from '@grundtone-studio/palette'
 
 // Studio's own colours on top of the design system's, as the browser gets them.
 // It reads the files, so it cannot see a rule that uses the wrong pair of tokens.

@@ -1,0 +1,20 @@
+{
+  "name": "@grundtone-studio/palette",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "A whole light and dark theme from one to three brand colours, with no app dependencies",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.17",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.0"
+  }
+}
