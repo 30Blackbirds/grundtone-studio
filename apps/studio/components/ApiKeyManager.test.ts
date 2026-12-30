@@ -6,7 +6,7 @@ import { Suspense, defineComponent, h, ref } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import { useApiKeys } from '../composables/useApiKeys'
 import ApiKeyManager from './ApiKeyManager.vue'
-import KeyCreateDialog from './KeyCreateDialog.vue'
+import KeyDialog from './KeyDialog.vue'
 import NewKeyNotice from './NewKeyNotice.vue'
 
 const request = vi.fn()
@@ -16,6 +16,8 @@ vi.stubGlobal('useAsyncData', async (_key: unknown, fn: () => Promise<unknown>) 
   return { data, refresh: async () => void (data.value = await fn()) }
 })
 vi.stubGlobal('useApiKeys', useApiKeys)
+const said: string[] = []
+vi.stubGlobal('useToast', () => ({ success: (text: string) => said.push(text) }))
 vi.stubGlobal('useRequestHeaders', () => ({}))
 vi.stubGlobal('useI18n', () => ({
   t: (key: string, params?: object) => (params ? `${key} ${JSON.stringify(params)}` : key),
@@ -24,8 +26,8 @@ vi.stubGlobal('useI18n', () => ({
 
 const InstallSnippet = defineComponent({
   name: 'InstallSnippet',
-  props: ['apiKey'],
-  template: `<div data-snippet>{{ apiKey }}</div>`,
+  props: ['apiKey', 'publishPath'],
+  template: `<div data-snippet :data-publish="publishPath">{{ apiKey }}</div>`,
 })
 
 const key = (over: object = {}) => ({
@@ -46,15 +48,15 @@ let keys: unknown[]
 let onWrite: () => unknown
 const writes = () => request.mock.calls.filter(([, o]) => o?.method)
 
-async function open(canManage = true) {
+async function open(canManage = true, published = true) {
   const w = mount(
     {
       render: () =>
         h(Suspense, null, {
-          default: () => h(ApiKeyManager, { projectId: 'p1', canManage }),
+          default: () => h(ApiKeyManager, { projectId: 'p1', canManage, base: '/b', published }),
         }),
     },
-    { global: { components: { ...uiStubs, KeyCreateDialog, NewKeyNotice, InstallSnippet } } },
+    { global: { components: { ...uiStubs, KeyDialog, NewKeyNotice, InstallSnippet } } },
   )
   await flushPromises()
   const press = async (label: string) => {
@@ -245,6 +247,100 @@ describe('making a key', () => {
   })
 })
 
+describe('last used', () => {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+  it.each([
+    ['live', 0.5, 'apiKeys.usedLastHour'],
+    ['live', 3, 'apiKeys.usedAbout {"when":"3 hr. ago"}'],
+    ['test', 0.5, '30 min. ago'],
+  ])('a %s key %s hours ago: %s', async (environment, hours, text) => {
+    keys = [key({ environment, lastUsedAt: ago(hours) })]
+    const { w } = await open()
+    expect(w.find('[data-col="lastUsed"]').text()).toBe(text)
+  })
+})
+
+describe('changing a key', () => {
+  const edit = async (over: object = {}) => {
+    keys = [key({ name: 'Black Dog shop', ...over })]
+    const page = await open()
+    await page.press('apiKeys.edit')
+    return page
+  }
+
+  it('starts with what the key has, and sends only the name and the domains', async () => {
+    const { w, set, submit } = await edit()
+    const value = (name: string) => w.findComponent({ name }).props('modelValue')
+    expect([value('GTInput'), value('GTTextarea')]).toEqual(['Black Dog shop', 'acme.com'])
+    expect(w.findComponent({ name: 'GTRadioGroup' }).exists()).toBe(false)
+    expect(w.findComponent({ name: 'GTSelect' }).exists()).toBe(false)
+    expect(w.findAllComponents({ name: 'GTInput' })).toHaveLength(1)
+
+    await set('GTInput', 'Second shop')
+    await set('GTTextarea', 'acme.com\n*.acme.com')
+    await submit()
+    expect(writes()).toEqual([
+      [
+        '/api/projects/p1/api-keys/k1',
+        {
+          method: 'PATCH',
+          body: { name: 'Second shop', allowedOrigins: ['acme.com', '*.acme.com'] },
+        },
+      ],
+    ])
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('a server key has a name only, and an old key gets one', async () => {
+    const { w, set, submit } = await edit({ name: null, keyType: 'secret' })
+    expect(w.findComponent({ name: 'GTTextarea' }).exists()).toBe(false)
+    await submit()
+    expect(w.text()).toContain('apiKeys.nameNeeded')
+    await set('GTInput', 'Nightly build')
+    await submit()
+    expect(writes()[0]![1].body).toEqual({ name: 'Nightly build' })
+  })
+
+  it('says it when it was not changed, and keeps the form', async () => {
+    onWrite = () => {
+      throw new Error('down')
+    }
+    const { w, submit } = await edit()
+    await submit()
+    expect(w.find('[role="dialog"]').text()).toContain('apiKeys.editFailed')
+  })
+
+  it('making a key afterwards starts empty', async () => {
+    const { w, press } = await edit()
+    await press('app.cancel')
+    await press('apiKeys.create')
+    expect(w.findComponent({ name: 'GTInput' }).props('modelValue')).toBe('')
+    expect(w.findComponent({ name: 'GTRadioGroup' }).exists()).toBe(true)
+  })
+})
+
+describe('before anything is live', () => {
+  const publish = (w: Awaited<ReturnType<typeof open>>['w']) =>
+    w.find('[data-snippet]').attributes('data-publish')
+
+  it('the code leads to publishing', async () => {
+    expect(publish((await open(true, false)).w)).toBe('/b/publish')
+    expect(publish((await open(true, true)).w)).toBeUndefined()
+  })
+
+  it('but not for a new test key, which gets the draft', async () => {
+    onWrite = () => {
+      keys = [key({ id: 'k9', environment: 'test' })]
+      return { id: 'k9', keyType: 'publishable', plaintext: 'pk_test_full' }
+    }
+    const { w, create, submit } = await open(true, false)
+    await create()
+    await submit()
+    expect(w.find('[data-snippet]').text()).toBe('pk_test_full')
+    expect(publish(w)).toBeUndefined()
+  })
+})
+
 it('never puts the start of a stored key in the code, which would look ready and fail', async () => {
   const { w } = await open()
   expect(w.find('[data-snippet]').text()).toBe('')
@@ -257,6 +353,7 @@ describe('stopping a key', () => {
     const dialog = w.find('[role="alertdialog"]').text()
     expect(dialog).toContain('pk_live_abc')
     expect(dialog).toContain('apiKeys.neverUsed')
+    expect(dialog).toContain('apiKeys.confirmRevokeCopies')
     await w.find('[data-cancel]').trigger('click')
     expect(writes()).toHaveLength(0)
 

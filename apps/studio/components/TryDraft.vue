@@ -22,7 +22,12 @@
     () => testKeys.value.find((k) => k.id === chosenId.value) ?? testKeys.value[0] ?? null,
   )
 
-  const showCreate = ref(false)
+  const showForm = ref(false)
+  const editing = ref<ApiKeyRow | null>(null)
+  function openForm(key: ApiKeyRow | null) {
+    editing.value = key
+    showForm.value = true
+  }
   const created = ref<NewApiKey | null>(null)
   async function onCreated(key: NewApiKey) {
     created.value = key
@@ -38,7 +43,7 @@
   const code = computed(() =>
     stylesheetLink({
       cdnBase: cdnBase.value,
-      sampleKey: wholeKey.value ?? t('tryDraft.keyPlace'),
+      sampleKey: wholeKey.value ?? t('install.keyPlace'),
     }),
   )
 
@@ -112,7 +117,7 @@
       :text="t('tryDraft.noKeysBody')"
       :heading-level="3"
     >
-      <GTButton @click="showCreate = true">{{ t('tryDraft.make') }}</GTButton>
+      <GTButton @click="openForm(null)">{{ t('tryDraft.make') }}</GTButton>
     </GTEmptyState>
 
     <template v-else>
@@ -144,9 +149,12 @@
           {{ t('tryDraft.worksOn') }}:
           {{ chosen.allowedOrigins.join(', ') || t('apiKeys.anyOrigin').toLowerCase() }}
         </p>
-        <!-- Not while a new key is open: making another would hide it for good. -->
-        <div v-if="!created">
-          <GTButton variant="secondary" @click="showCreate = true">
+        <div class="flex flex-wrap gap-3">
+          <GTButton variant="secondary" @click="openForm(chosen)">
+            {{ t('tryDraft.edit') }}
+          </GTButton>
+          <!-- Not while a new key is open: making another would hide it for good. -->
+          <GTButton v-if="!created" variant="secondary" @click="openForm(null)">
             {{ t('tryDraft.make') }}
           </GTButton>
         </div>
@@ -158,7 +166,7 @@
           {{
             wholeKey
               ? t('tryDraft.codeKey')
-              : t('tryDraft.codeOld', { place: t('tryDraft.keyPlace') })
+              : t('tryDraft.codeOld', { place: t('install.keyPlace') })
           }}
         </p>
         <CodeBlock :code="code" language="html" label="index.html" />
@@ -181,11 +189,13 @@
       </section>
     </template>
 
-    <KeyCreateDialog
-      v-model:open="showCreate"
+    <KeyDialog
+      v-model:open="showForm"
       :project-id="projectId"
       :can-manage="false"
+      :editing="editing"
       @created="onCreated"
+      @changed="refresh"
     />
   </div>
 </template>

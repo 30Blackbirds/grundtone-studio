@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { installSnippets, SPA_ONLY_MARKER } from './install-snippets'
+import { appSnippets, installSnippets, NEEDS_PACKAGE, SPA_ONLY_MARKER } from './install-snippets'
 
 const snippets = installSnippets({
   cdnBase: 'https://cdn.example.test',
@@ -52,4 +52,27 @@ describe('integration guide: SSR frameworks get the brand in the server-rendered
       expect(snippets[id]).not.toContain('<style')
     }
   })
+})
+
+describe('the code next to a key', () => {
+  const code = appSnippets({ cdnBase: 'https://studio.example', sampleKey: 'pk_live_whole' })
+
+  it('has the stylesheet first, and the key and the address of this Studio in each', () => {
+    expect(Object.keys(code)[0]).toBe('html')
+    expect(code.html).toMatch(/^<link rel="stylesheet"/)
+    for (const text of Object.values(code)) {
+      expect(text).toContain('https://studio.example/k/pk_live_whole/tokens.')
+    }
+  })
+
+  it('never needs the client package, which cannot be installed yet', () => {
+    expect(Object.values(code).join()).not.toContain('@grundtone/')
+  })
+})
+
+it('marks exactly the guide snippets that import the package', () => {
+  const ids = ['scriptTag', 'vue', 'nuxt', 'next', 'react', 'svelte'] as const
+  expect(ids.filter((id) => snippets[id].includes("from '@grundtone/saas-client'"))).toEqual([
+    ...NEEDS_PACKAGE,
+  ])
 })

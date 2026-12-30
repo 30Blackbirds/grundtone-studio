@@ -182,7 +182,9 @@
     "modeHeading": "Lys og mørk",
     "modeBody": "Vælg light, dark eller auto. Auto følger den besøgendes enhed.",
     "ssrHeading": "Bliver din app bygget op på en server?",
-    "ssrBody": "Så link til tokens.css i head, som koden til Nuxt og Next.js gør. Brandet er der fra første øjeblik, også uden JavaScript. Pluginet sætter det på, når JavaScript har kørt, så det passer til single-page apps."
+    "ssrBody": "Så link til tokens.css i head, som koden til Nuxt og Next.js gør. Brandet er der fra første øjeblik, også uden JavaScript. Pluginet sætter det på, når JavaScript har kørt, så det passer til single-page apps.",
+    "packageHeading": "Pakken kan ikke installeres endnu",
+    "packageBody": "Pakken til JavaScript er ikke på npm endnu. Brug linket til tokens.css under Almindelig HTML; det virker i alle apps."
   },
   "auth": {
     "email": "E-mail",
@@ -379,12 +381,14 @@
   },
   "install": {
     "title": "Forbind din app",
-    "intro": "Vælg det, der passer til din app. Sæt din egen nøgle ind, hvor der står pk_live. Hele nøglen vises kun, når du laver den.",
-    "scriptTag": "HTML",
-    "vuePlugin": "Vue og Nuxt",
-    "programmatic": "React, Svelte og andre",
+    "intro": "Sæt din egen nøgle ind, hvor der står {place}. Hele nøglen vises kun, når du laver den.",
     "curl": "Prøv med curl",
-    "introKey": "Din nye nøgle står allerede i koden. Vælg det, der passer til din app."
+    "introKey": "Din nye nøgle står allerede i koden. Vælg det, der passer til din app.",
+    "keyPlace": "din-nøgle-her",
+    "html": "HTML",
+    "nuxt": "Nuxt",
+    "next": "Next.js",
+    "notPublished": "Koden virker, når temaet er publiceret første gang."
   },
   "versions": {
     "title": "Versioner",
@@ -719,7 +723,7 @@
     "copied": "Kopieret",
     "dismiss": "Færdig",
     "revoke": "Stop nøgle",
-    "confirmRevoke": "Apps, der bruger den, får ikke længere temaet. Det kan ikke fortrydes.",
+    "confirmRevoke": "Appen, der bruger den, får ikke længere temaet. Nøglen kan ikke startes igen.",
     "envTooltip": "Live får den publicerede version. Test får kladden, så du kan se den i din app, før du publicerer.",
     "neverUsed": "Aldrig brugt",
     "colKey": "Nøgle",
@@ -754,7 +758,14 @@
     "keepOpen": "Behold den åben",
     "confirmRevokeTitle": "Stop nøglen {key}?",
     "confirmLastUsed": "Sidst brugt: {when}",
-    "revokeFailed": "Nøglen blev ikke stoppet. Prøv igen."
+    "revokeFailed": "Nøglen blev ikke stoppet og virker stadig. Prøv igen.",
+    "edit": "Ret",
+    "editTitle": "Ret nøglen {key}",
+    "save": "Gem",
+    "editFailed": "Nøglen blev ikke ændret. Prøv igen.",
+    "usedLastHour": "Inden for den seneste time",
+    "usedAbout": "Ca. {when}",
+    "confirmRevokeCopies": "En browser, der allerede har hentet temaet, kan vise det, til dens egen kopi er for gammel."
   },
   "members": {
     "title": "Personer",
@@ -1105,7 +1116,8 @@
     "roleChanged": "Rolle gemt",
     "draftDeleted": "Kladden er slettet. Du ser det, der er live.",
     "draftAlreadyGone": "Kladden var allerede slettet. Du ser det, der er live.",
-    "sameAsLive": "Temaet er nu det samme som det, der er live. Der er ingen kladde."
+    "sameAsLive": "Temaet er nu det samme som det, der er live. Der er ingen kladde.",
+    "keyChanged": "Nøglen er ændret. Den virker videre."
   },
   "validation": {
     "cssColor": "Skriv en farve, for eksempel #0059b3",
@@ -1130,7 +1142,8 @@
       "summary": "Hvad er forskellen på en nøgle til en app og en til en server?",
       "pk": "Til en app (pk_): læser det publicerede tema. Den er lavet til at kunne ses i din kode og i webadresser, og den kan ikke ændre noget.",
       "test": "En testnøgle til en app viser kladden, så snart den er gemt. Uden en kladde viser den det publicerede tema. Brug den aldrig i den app, andre bruger.",
-      "sk": "Til en server (sk_): kan ændre temaet gennem API’et, fx fra et build. Gem den sammen med dine andre hemmeligheder, aldrig i koden."
+      "sk": "Til en server (sk_): kan ændre temaet gennem API’et, fx fra et build. Gem den sammen med dine andre hemmeligheder, aldrig i koden.",
+      "domains": "Domæner holder andre sites fra at bruge nøglen i en browser. De tjekkes kun, når browseren sender sin adresse. Det gør den for skrifttyper og scripts, men ikke for et link til et stylesheet. Nøglen er derfor ikke hemmelig."
     }
   },
   "legalCookies": {
@@ -1418,7 +1431,6 @@
     "codeTitle": "Sæt koden ind i din app",
     "codeKey": "Din nye nøgle står allerede i koden. Læg den i head på siden.",
     "codeOld": "Sæt din egen nøgle ind, hvor der står {place}. Har du den ikke, så lav en ny.",
-    "keyPlace": "din-nøgle-her",
     "seenTitle": "Har din app spurgt?",
     "checking": "Tjekker …",
     "waiting": "Venter på din app",
@@ -1426,8 +1438,9 @@
     "asked": "Din app har hentet temaet",
     "atFrom": "{time} fra {domain}",
     "refused": "Din app spurgte, men {domain} er ikke tilladt",
-    "refusedBody": "{time}. Domænet er ikke på nøglens liste. Lav en ny testnøgle, der må bruges dér.",
+    "refusedBody": "{time}. Domænet er ikke på nøglens liste. Er det din app, så føj det til med Ret nøglen.",
     "failing": "Kan ikke tjekke lige nu",
-    "failingBody": "Vi prøver igen af os selv. Nøglen og koden virker stadig."
+    "failingBody": "Vi prøver igen af os selv. Nøglen og koden virker stadig.",
+    "edit": "Ret nøglen"
   }
 }

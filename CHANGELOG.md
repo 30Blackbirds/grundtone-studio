@@ -15,6 +15,11 @@ user-facing change rather than a single release tag. The companion SDK
 - **A new key needs a name**, 1 to 60 characters: `POST /api/projects/{id}/api-keys` takes `name`
   and answers `400` without it. For keys made with a provisioning key it is optional. Older keys
   show how they start until they get a name.
+- **The code next to a key starts with a stylesheet link,** which works without JavaScript, then
+  Nuxt, Next.js and curl, all with the key in it. Code that needs `@grundtone/saas-client` is gone
+  from there, and the guide says that the package cannot be installed yet.
+- **The list of keys says "about"** for a time that can be up to an hour too old, and stopping a key
+  says that browsers can show the theme until their own copy is too old.
 
 ### Added
 
@@ -30,7 +35,7 @@ user-facing change rather than a single release tag. The companion SDK
   API key can never handle keys.
 - **A key can change.** `PATCH /api/projects/{id}/api-keys/{keyId}` takes `name` and
   `allowedOrigins`; the key itself stays the same. The activity says what changed
-  (`api_key.updated`). There is no screen for it yet.
+  (`api_key.updated`). In Studio it is "Edit" in the list of keys.
 - **A draft can be deleted.** "Delete draft" asks first, and the editor then shows what is live.
   Apps do not notice. Files that only the draft used are removed. `DELETE /api/projects/{id}/config`
   answers `204`, `404` with `no_draft`, or `409` with `never_published`. Saving a theme that is the
