@@ -422,7 +422,7 @@
     "active": "Live now",
     "activate": "Make version {version} live",
     "empty": "No versions yet",
-    "confirmActivate": "Colours, fonts, corners and spacing change to version {version}. Apps get it within about a minute. No version is deleted, and your draft is kept.",
+    "confirmActivate": "Colours, logo, fonts, corners and spacing change to version {version}. Apps get it within about a minute. No version is deleted, and your draft is kept.",
     "diffSummary": "{n} change from the version before | {n} changes from the version before",
     "diffFirst": "The first version, {n} values set",
     "diff": {
@@ -443,7 +443,8 @@
     "compare": "Compare two versions",
     "compareFrom": "From",
     "compareTo": "To",
-    "compareSame": "The two versions are the same."
+    "compareSame": "The two versions are the same.",
+    "activateError": "The version was not made live. Try again."
   },
   "dtcgExport": {
     "title": "Export (DTCG)",
@@ -1317,7 +1318,8 @@
     "slug_taken": "That address is taken. Choose another.",
     "last_owner": "A team must have an owner. Make someone else owner first.",
     "org_not_empty": "Delete the brands of the team first.",
-    "org_role_rule": "Your role does not allow this."
+    "org_role_rule": "Your role does not allow this.",
+    "version_files_missing": "The logo or a font of that version no longer exists. Nothing has changed."
   },
   "upload": {
     "max": "At most {size}",

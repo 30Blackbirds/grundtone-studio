@@ -77,7 +77,9 @@ const colorGroup = z
 // redesign-brand-assets.html). Referencer er RELATIVE filnavne resolvet mod
 // /k/{key}/ af konsumenten — stramme mønstre så en reference aldrig kan bære
 // path-traversal eller absolutte URL'er ind i delivery-laget.
-const logoFile = z.string().regex(/^logo\.(svg|png)$/, 'must be logo.svg or logo.png')
+const logoFile = z
+  .string()
+  .regex(/^logo(?:-[0-9a-f]{16})?\.(?:svg|png)$/, 'must be logo.svg, logo.png or one with a hash')
 const fontFile = z.string().regex(/^fonts\/[a-z0-9-]+\.woff2$/, 'must be fonts/<slug>.woff2')
 
 // v1-listen af kuraterede fonte (OFL, SELF-hostede — aldrig Google Fonts CDN).

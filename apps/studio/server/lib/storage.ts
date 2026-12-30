@@ -1,4 +1,12 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, CopyObjectCommand } from '@aws-sdk/client-s3'
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 
 let _client: S3Client | null = null
 
@@ -70,6 +78,35 @@ export async function copyObject(
   )
 }
 
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await client().send(new HeadObjectCommand({ Bucket: bucket(), Key: key }))
+    return true
+  } catch (err) {
+    // A HEAD has no body, so storages name it NotFound and not NoSuchKey.
+    if (['NotFound', 'NoSuchKey'].includes((err as { name?: string })?.name ?? '')) return false
+    throw err
+  }
+}
+
+/** Every key that starts with `prefix`. */
+export async function listObjects(prefix: string): Promise<string[]> {
+  const keys: string[] = []
+  let ContinuationToken: string | undefined
+  do {
+    const page = await client().send(
+      new ListObjectsV2Command({ Bucket: bucket(), Prefix: prefix, ContinuationToken }),
+    )
+    for (const object of page.Contents ?? []) if (object.Key) keys.push(object.Key)
+    ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined
+  } while (ContinuationToken)
+  return keys
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  await client().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }))
+}
+
 export async function getObjectAsBuffer(key: string): Promise<Buffer | null> {
   try {
     const res = await client().send(new GetObjectCommand({ Bucket: bucket(), Key: key }))
@@ -101,7 +138,8 @@ export function paths(projectId: string, version?: number) {
     currentCss: `${root}/current.css`,
     // Brand-assets: uploads lander i draft/-præfikset og promoveres af
     // publish til v{n}/ (immutabelt arkiv) + current/ (det /k serverer).
-    // `name` er allerede schema-valideret relativt (logo.svg / fonts/x.woff2).
+    // `name` er allerede schema-valideret relativt, og for uploads bærer det
+    // filens hash (logo-<hash>.svg), så en ny fil aldrig overskriver en gammel.
     draftAsset: (name: string) => `${root}/draft/${name}`,
     versionedAsset: (v: number, name: string) => `${root}/v${v}/${name}`,
     currentAsset: (name: string) => `${root}/current/${name}`,

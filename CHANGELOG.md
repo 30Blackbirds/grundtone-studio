@@ -8,6 +8,13 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Going back to an older version brings back all of it.** Until now only colours, corners and
+  spacing changed; the logo and the fonts stayed those of the newest version. If a file of the old
+  version is gone, nothing changes and the page says so. Each logo and font now has a mark of its
+  content in its name (`logo-<hash>.svg`), so an upload never replaces a file that a published
+  version uses, and a new logo shows when versions are compared. `/k/{key}/logo.svg` and
+  `/k/{key}/logo.png` still give the live logo. A logo or font that the live version does not use is
+  no longer served.
 - **Public pages, logo and fonts in the new look.** The guide, the changelog and the legal pages
   share one layout that is made for reading, and the link at the top leads to Studio for everybody.
   On a phone their tables become cards. Logo and fonts are chosen with the same fields as the rest

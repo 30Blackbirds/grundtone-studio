@@ -19,6 +19,7 @@ vi.mock('~~/server/lib/asset-upload', () => ({
     valid
       ? { ok: true, type: 'png', contentType: 'image/png', body }
       : { ok: false, error: 'unsupported_format' },
+  hashedName: (name: string) => name.replace('.', '-hash.'),
 }))
 
 const requireProjectAccess = vi.fn()
@@ -63,16 +64,16 @@ beforeEach(() => {
 
 describe('POST assets/logo — audit (riff mfhvuk8515gubxh30puab9ch)', () => {
   it('audits exactly one asset.logo_uploaded after the file is stored — never the bytes', async () => {
-    await expect(upload()).resolves.toEqual({ file: 'logo.png', type: 'png' })
+    await expect(upload()).resolves.toEqual({ file: 'logo-hash.png', type: 'png' })
 
-    expect(stored).toEqual([`p/${PROJECT.id}/draft/logo.png`])
+    expect(stored).toEqual([`p/${PROJECT.id}/draft/logo-hash.png`])
     expect(auditEvents).toHaveLength(1)
     expect(auditEvents[0].payload).toMatchObject({
       organizationId: ORG.id,
       action: 'asset.logo_uploaded',
       targetId: PROJECT.id,
       targetLabel: PROJECT.name,
-      after: { file: 'logo.png', type: 'png' },
+      after: { file: 'logo-hash.png', type: 'png' },
     })
     expect(JSON.stringify(auditEvents[0].payload)).not.toContain('PNG')
   })

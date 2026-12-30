@@ -74,6 +74,9 @@ vi.mock('~~/server/lib/storage', () => {
     putObject: (key: string) => write(key),
     copyObject: (_source: string, dest: string) => write(dest),
     getObjectAsString: () => Promise.resolve(null),
+    listObjects: () => Promise.resolve([]),
+    deleteObject: () => Promise.resolve(),
+    objectExists: () => Promise.resolve(true),
   }
 })
 vi.mock('~~/server/lib/bunny', () => ({ purgeProjectCdn: () => Promise.resolve(0) }))

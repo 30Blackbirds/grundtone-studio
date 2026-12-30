@@ -106,16 +106,17 @@ describe('the preview of a brand', () => {
     expect(inPage.size).toBe(0)
   })
 
-  it('loads the font again after an upload with the same name', async () => {
+  it('loads the new file after an upload', async () => {
     missing = true
-    const { preview, alerts, style } = await show(withFont, { fileRevision: 0 })
+    const { preview, alerts, style } = await show(withFont)
     missing = false
-    await preview.setProps({ fileRevision: 1 })
+    const heading = { ...rock, files: { 700: 'fonts/heading-rock-700-b.woff2' } }
+    await preview.setProps({ tokens: { typography: { slots: { heading } } } as unknown as Tokens })
     await flushPromises()
     expect(alerts()).toEqual([])
     expect(asked).toEqual([
-      'url("/api/projects/p1/assets/fonts/heading-rock-700.woff2?r=0")',
-      'url("/api/projects/p1/assets/fonts/heading-rock-700.woff2?r=1")',
+      'url("/api/projects/p1/assets/fonts/heading-rock-700.woff2")',
+      'url("/api/projects/p1/assets/fonts/heading-rock-700-b.woff2")',
     ])
     expect(style()).toContain('brand-preview-heading')
   })

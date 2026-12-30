@@ -15,7 +15,6 @@
   }>()
   const model = defineModel<FontSlot | null>({ required: true })
   /** A file was stored. Its name can be the same as before. */
-  const emit = defineEmits<{ uploaded: [] }>()
 
   const { t } = useI18n()
 
@@ -154,7 +153,6 @@
       )
       customFiles.value = { ...customFiles.value, [String(res.weight)]: res.file }
       emitCustom()
-      emit('uploaded')
     } catch (err) {
       const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
       error.value =

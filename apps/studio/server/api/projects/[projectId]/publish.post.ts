@@ -1,11 +1,12 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
-import { and, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
+import { and, desc, eq, max } from 'drizzle-orm'
 import { db } from '~~/server/db'
-import { activeVersion, configVersion, fontLicenceAttestation } from '~~/server/db/schema'
+import { activeVersion, configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
 import { purgeProjectCdn } from '~~/server/lib/bunny'
+import { makeLive } from '~~/server/lib/live-files'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { copyObject, paths, putObject } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
@@ -22,7 +23,8 @@ import { tokensSchema, type Tokens } from '~~/server/lib/tokens'
 //      re-checked under a per-organization lock and the active_version row is
 //      written here, so a refused publish rolls back with nothing reserved.
 //   B. Upload versioned archive blobs (immutable, long-cache).
-//   C. Overwrite current.* pointer blobs (what customers' CDN reads).
+//   C. Copy the archived files to current/, overwrite current.* and remove what
+//      the version does not use (what customers' CDN reads; lib/live-files.ts).
 //   D. Flip active_version pointer (what Studio's UI reads).
 //
 // Failure between phases leaves an "orphaned" published row + no pointer
@@ -152,79 +154,10 @@ export default defineEventHandler(async (event) => {
     ),
   ])
 
-  // ─── Phase C — overwrite "current" pointer blobs (what the CDN reads) ───
+  // ─── Phase C — make it what the CDN reads ───────────────────────────────
   // Must happen before active_version flips: customers and Studio UI stay
   // in sync, never the other way around (UI says new active, CDN serves old).
-  await Promise.all([
-    putObject(p.currentJson, json, {
-      contentType: 'application/json',
-      cacheControl: 'public, max-age=60, must-revalidate',
-    }),
-    putObject(p.currentCss, css, {
-      contentType: 'text/css',
-      cacheControl: 'public, max-age=60, must-revalidate',
-    }),
-    ...assets.map((a) =>
-      copyObject(p.versionedAsset(nextVersion, a.name), p.currentAsset(a.name), {
-        contentType: a.contentType,
-        cacheControl: 'public, max-age=60, must-revalidate',
-      }),
-    ),
-    ...curated.map((f) =>
-      copyObject(p.versionedAsset(nextVersion, f.name), p.currentAsset(f.name), {
-        contentType: 'font/woff2',
-        cacheControl: 'public, max-age=60, must-revalidate',
-      }),
-    ),
-  ])
-
-  // ─── Retention-uret (jura §16a) ─────────────────────────────────────────
-  // Fase C har netop skiftet hvad /k serverer, så DETTE er øjeblikket hvor
-  // leverancen af de gamle filer ophører og de nye begynder. Ét felt bærer
-  // begge retninger: filer der ikke længere er refereret får uret startet,
-  // og filer der er tilbage (rollback til en tidligere font) får det ryddet.
-  // Vi rører kun rækker hvis tilstand faktisk ændrer sig — isNull/notNull i
-  // where-klausulerne gør begge opdateringer idempotente, så en gentaget
-  // publish uden font-ændringer ikke forskyder uret.
-  const servedFiles = [...assets.map((a) => a.name), ...curated.map((f) => f.name)].filter((n) =>
-    n.startsWith('fonts/'),
-  )
-  const now = new Date()
-  if (servedFiles.length > 0) {
-    // Genoptaget levering → nulstil uret.
-    await db
-      .update(fontLicenceAttestation)
-      .set({ servingEndedAt: null })
-      .where(
-        and(
-          eq(fontLicenceAttestation.projectId, projectId),
-          inArray(fontLicenceAttestation.file, servedFiles),
-        ),
-      )
-    // Alt andet i projektet serveres ikke længere → start uret (kun hvis det
-    // ikke allerede løber, ellers ville hver publish udskyde sletningen).
-    await db
-      .update(fontLicenceAttestation)
-      .set({ servingEndedAt: now })
-      .where(
-        and(
-          eq(fontLicenceAttestation.projectId, projectId),
-          isNull(fontLicenceAttestation.servingEndedAt),
-          notInArray(fontLicenceAttestation.file, servedFiles),
-        ),
-      )
-  } else {
-    // Ingen custom/kuraterede fontfiler i den nye version → alt ophører.
-    await db
-      .update(fontLicenceAttestation)
-      .set({ servingEndedAt: now })
-      .where(
-        and(
-          eq(fontLicenceAttestation.projectId, projectId),
-          isNull(fontLicenceAttestation.servingEndedAt),
-        ),
-      )
-  }
+  await makeLive(projectId, nextVersion, { tokens, json, css })
 
   // ─── Phase D — flip active_version pointer (atomic in DB) ───────────────
   await db

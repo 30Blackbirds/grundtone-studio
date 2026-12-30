@@ -1,11 +1,14 @@
 import { MAX_ASSET_BYTES } from '~~/lib/limits'
 import { describe, expect, it } from 'vitest'
 import {
+  assetContentType,
   fontFileName,
+  hashedName,
   referencedAssets,
   validateFontUpload,
   validateLogoUpload,
 } from './asset-upload'
+import { tokensSchema } from './tokens'
 
 const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])
 const WOFF2_HEADER = Buffer.concat([Buffer.from('wOF2', 'ascii'), Buffer.alloc(16)])
@@ -76,6 +79,45 @@ describe('fontFileName', () => {
     const pattern = /^fonts\/[a-z0-9-]+\.woff2$/
     for (const name of ['---', '!!!', '日本語フォント', 'x'.repeat(200)]) {
       expect(fontFileName(name, 400)).toMatch(pattern)
+    }
+  })
+})
+
+describe('hashedName', () => {
+  it('gives another file another name, and the same file the same name', () => {
+    expect(hashedName('logo.svg', 'A')).toBe('logo-559aead08264d579.svg')
+    expect(hashedName('logo.svg', 'A')).toBe(hashedName('logo.svg', Buffer.from('A')))
+    expect(hashedName('logo.svg', 'A')).not.toBe(hashedName('logo.svg', 'B'))
+  })
+
+  it.each([
+    ['logo.svg', 'image/svg+xml'],
+    ['logo.png', 'image/png'],
+    [fontFileName('x'.repeat(200), 700, 'heading'), 'font/woff2'],
+  ])('is a name the theme accepts and Studio serves: %s', (name, type) => {
+    const file = hashedName(name, 'content')
+    expect(assetContentType(file)).toBe(type)
+    const tokens = file.startsWith('logo')
+      ? { assets: { logo: { file, type: file.slice(-3) } } }
+      : {
+          typography: {
+            slots: {
+              heading: {
+                source: 'custom',
+                family: 'X',
+                weights: [700],
+                files: { '700': file },
+                fallbacks: ['humanist'],
+              },
+            },
+          },
+        }
+    expect(tokensSchema.safeParse(tokens).success).toBe(true)
+  })
+
+  it('takes no other name for a logo', () => {
+    for (const file of ['logo-abc.svg', 'logo-.svg', 'logo-0123456789ABCDEF.svg', 'logo.gif']) {
+      expect(assetContentType(file)).toBeNull()
     }
   })
 })

@@ -18,8 +18,6 @@
     mode: 'base' | 'dark'
     name: string
     projectId: string
-    /** Goes up when a file is uploaded; the new one can have the same name. */
-    fileRevision?: number
   }>()
   const { t } = useI18n()
 
@@ -36,7 +34,7 @@
   const logoFailed = ref(false)
   const logoUrl = computed(() => {
     const logo = props.tokens.assets?.logo
-    return logo ? brandFileUrl(props.projectId, logo.file, props.fileRevision) : null
+    return logo ? brandFileUrl(props.projectId, logo.file) : null
   })
   watch(logoUrl, () => (logoFailed.value = false))
 
@@ -89,7 +87,7 @@
           continue
         }
         for (const [weight, file] of Object.entries(slot.files)) {
-          const url = brandFileUrl(props.projectId, file, props.fileRevision)
+          const url = brandFileUrl(props.projectId, file)
           loaded.push(await new FontFace(previewFamily(role), `url("${url}")`, { weight }).load())
         }
       } catch {
@@ -102,7 +100,7 @@
     for (const face of loaded) document.fonts.add(face)
     missingFonts.value = missing
   }
-  watch(() => [JSON.stringify(slots.value), props.fileRevision], loadFonts)
+  watch(() => JSON.stringify(slots.value), loadFonts)
 
   onMounted(() => {
     apply()

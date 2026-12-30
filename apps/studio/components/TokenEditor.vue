@@ -10,7 +10,6 @@
   const tokens = defineModel<Tokens>({ required: true })
   // Dark is a layer of colours on top of light: only the ones that differ.
   const mode = defineModel<Mode>('mode', { default: 'base' })
-  const revision = defineModel<number>('revision', { default: 0 })
   const { t } = useI18n()
 
   const MODES = ['base', 'dark'] as const
@@ -188,7 +187,6 @@
       <BrandAssetsSection
         v-show="part === 'logo' || part === 'fonts'"
         v-model="tokens"
-        v-model:revision="revision"
         :project-id="projectId"
         :part="part === 'logo' ? 'logo' : 'fonts'"
       />

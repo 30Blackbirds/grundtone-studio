@@ -15,6 +15,9 @@ vi.stubGlobal('defineRouteMeta', () => {})
 vi.mock('drizzle-orm', () => ({
   and: (...p: unknown[]) => ({ op: 'and', p }),
   eq: (c: unknown, v: unknown) => ({ op: 'eq', c, v }),
+  inArray: () => null,
+  isNull: () => null,
+  notInArray: () => null,
 }))
 
 const log: string[] = []
@@ -31,6 +34,7 @@ vi.mock('~~/server/db', () => ({
         },
       }),
     }),
+    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
     insert: () => ({
       values: () => ({
         onConflictDoUpdate: () => {
@@ -47,6 +51,7 @@ vi.mock('~~/server/db', () => ({
 }))
 vi.mock('~~/server/db/schema', () => ({
   activeVersion: 'activeVersion',
+  fontLicenceAttestation: {},
   configVersion: { id: 'id', projectId: 'projectId', status: 'status', version: 'version' },
 }))
 
@@ -56,11 +61,13 @@ vi.mock('~~/server/lib/storage', () => ({
     versionedCss: (v: number) => `p/${pid}/v${v}/tokens.css`,
     currentJson: `p/${pid}/current.json`,
     currentCss: `p/${pid}/current.css`,
+    currentAsset: (n: string) => `p/${pid}/current/${n}`,
   }),
   getObjectAsString: async () => {
     await new Promise((r) => setTimeout(r, 1))
     return archivedCss
   },
+  listObjects: () => Promise.resolve([]),
   putObject: async (key: string, body: string) => {
     await new Promise((r) => setTimeout(r, 1))
     log.push(`put:${key}`)

@@ -10,8 +10,6 @@
 
   const props = defineProps<{ projectId: string; part: 'logo' | 'fonts' }>()
   const tokens = defineModel<Tokens>({ required: true })
-  /** Counts uploads: a new file can have the name of the old one. */
-  const revision = defineModel<number>('revision', { default: 0 })
 
   const { t } = useI18n()
 
@@ -20,7 +18,7 @@
   const logoError = ref<string | null>(null)
   const logoUploading = ref(false)
   const logoUrl = computed(() =>
-    logo.value ? brandFileUrl(props.projectId, logo.value.file, revision.value) : null,
+    logo.value ? brandFileUrl(props.projectId, logo.value.file) : null,
   )
 
   async function uploadLogo(file: File) {
@@ -32,7 +30,6 @@
         { method: 'POST', body: file },
       )
       tokens.value = { ...tokens.value, assets: { logo: res } }
-      revision.value++
     } catch (err) {
       const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
       logoError.value =
@@ -115,14 +112,12 @@
         slot-key="heading"
         :project-id="projectId"
         :remaining-budget="remainingBudget"
-        @uploaded="revision++"
       />
       <FontSlotEditor
         v-model="bodySlot"
         slot-key="body"
         :project-id="projectId"
         :remaining-budget="remainingBudget"
-        @uploaded="revision++"
       />
     </div>
   </div>
