@@ -383,8 +383,10 @@ export async function linkProjectToOrg(
 }
 
 /**
- * Removes one link of a deleted project. One that is not there is what was asked
- * for: the service answers NotFound then, and a second try must not fail on it.
+ * Removes one link of a deleted project. For a link that is gone already the
+ * service answers NotFound or Internal, the same as for a fault of its own, and
+ * asking again would never end. A link to a project that does not exist gives
+ * access to nothing, so both count as done. Not being reached does not.
  */
 export async function removeProjectLink(projectId: string, link: ProjectLink): Promise<void> {
   const client = serviceClient()
@@ -397,7 +399,10 @@ export async function removeProjectLink(projectId: string, link: ProjectLink): P
       await client.revokeRole({ subject, role: link.role, resource })
     }
   } catch (err) {
-    if (err instanceof ConnectError && err.code === Code.NotFound) return
-    throw err
+    if (!(err instanceof ConnectError)) throw err
+    if (err.code !== Code.NotFound && err.code !== Code.Internal) throw err
+    console.warn(
+      `[pdp] a ${link.kind} link of deleted project ${projectId} was not there to remove`,
+    )
   }
 }

@@ -243,9 +243,14 @@ describe('the links of a deleted project', () => {
   it('may be gone already, but an outage is said', async () => {
     const { removeProjectLink } = await import('./pdp')
     const link = { kind: 'user', id: 'u1', role: 'admin' } as const
-    removeImpl = () => Promise.reject(new ConnectError('gone', Code.NotFound))
-    await expect(removeProjectLink('p1', link)).resolves.toBeUndefined()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const code of [Code.NotFound, Code.Internal]) {
+      removeImpl = () => Promise.reject(new ConnectError('gone', code))
+      await expect(removeProjectLink('p1', link)).resolves.toBeUndefined()
+    }
     removeImpl = () => Promise.reject(new ConnectError('down', Code.Unavailable))
     await expect(removeProjectLink('p1', link)).rejects.toThrow('down')
+    removeImpl = () => Promise.reject(new Error('no address'))
+    await expect(removeProjectLink('p1', link)).rejects.toThrow('no address')
   })
 })
