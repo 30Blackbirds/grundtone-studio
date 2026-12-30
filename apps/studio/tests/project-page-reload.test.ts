@@ -25,6 +25,7 @@ interface Config {
 
 const colors = (primary: string) => ({ colors: { primary } })
 let server: Config
+let brandName: string
 let projectsError: Error | null = null
 const saved: unknown[] = []
 let saveFails = false
@@ -33,7 +34,7 @@ let deleteFails: string | null = null
 
 vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string; body?: unknown }) => {
   if (url === '/api/projects' && projectsError) throw projectsError
-  if (url === '/api/projects') return [{ id: 'p1', slug: 'main', name: 'Main' }]
+  if (url === '/api/projects') return [{ id: 'p1', slug: 'main', name: brandName }]
   if (opts?.method === 'DELETE') {
     deleted.push(url)
     if (deleteFails) throw { data: { data: { code: deleteFails } } }
@@ -154,6 +155,7 @@ async function open() {
           GTDetails: slot('GTDetails'),
           ClientOnly: slot('ClientOnly'),
           BrandPreview: leaf('BrandPreview', ['tokens', 'mode', 'name', 'projectId']),
+          BrandMenu: leaf('BrandMenu', ['brand'], ['renamed']),
           BrandAssetsSection: leaf('BrandAssetsSection', ['modelValue', 'projectId', 'canEdit']),
           ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage', 'base', 'published']),
           TryDraft: leaf('TryDraft', ['base', 'hasDraft', 'unsaved', 'liveVersion']),
@@ -191,11 +193,30 @@ beforeEach(() => {
   canEdit.value = true
   canManage.value = true
   projectsError = null
+  brandName = 'Main'
   server = {
     draft: null,
     active: { id: 'v1', version: 1, tokens: colors('#111111'), seeds: null },
     defaults: {},
   }
+})
+
+describe('the menu of the brand', () => {
+  it('is only for people who can edit', async () => {
+    canEdit.value = false
+    const { page } = await open()
+    expect(page.findComponent({ name: 'BrandMenu' }).exists()).toBe(false)
+  })
+
+  it('shows a new name at once, and keeps what is not saved', async () => {
+    const { page, edit, shown } = await open()
+    edit(colors('#333333'))
+    brandName = 'Volbeat'
+    page.findComponent({ name: 'BrandMenu' }).vm.$emit('renamed')
+    await flushPromises()
+    expect(page.find('h1').text()).toBe('Volbeat')
+    expect(shown()).toEqual(colors('#333333'))
+  })
 })
 
 describe('after an import', () => {

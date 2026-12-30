@@ -913,7 +913,8 @@
       "account.link_created": "Account link made by the operator",
       "account.email_changed": "Changed email address",
       "account.deleted": "Deleted their account",
-      "config.draft_deleted": "Deleted the draft"
+      "config.draft_deleted": "Deleted the draft",
+      "project.renamed": "Renamed the brand"
     },
     "loadOlder": "Show older",
     "exportCsv": "Download CSV",
@@ -1370,6 +1371,17 @@
     "saved": "Saved as a draft. Nothing is live until you publish.",
     "failed": "The brand could not be created. What you chose is still here.",
     "notAllowed": "You cannot create brands in this team. Ask an owner or an administrator."
+  },
+  "brandMenu": {
+    "open": "Manage brand",
+    "gone": "The brand no longer exists.",
+    "rename": {
+      "action": "Rename",
+      "title": "Rename {name}",
+      "help": "Only the name changes. Keys, files and addresses stay, so apps and links keep working.",
+      "done": "Brand renamed. Keys and addresses are unchanged.",
+      "failed": "The brand was not renamed. Try again."
+    }
   },
   "limit": {
     "brands": "This team can have one brand, and has it | This team can have {count} brands, and has them all",

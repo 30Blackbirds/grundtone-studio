@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { BRAND_NAME_MAX } from '~~/lib/limits'
   import { serverErrorText } from '~~/lib/server-errors'
   import type { BrandsPayload } from '~~/server/lib/brands'
   import { setSeeds } from '~~/utils/theme-source'
@@ -100,7 +101,7 @@
             name="brand-name"
             :label="t('newBrand.name')"
             :error-text="nameError"
-            :maxlength="120"
+            :maxlength="BRAND_NAME_MAX"
             autocomplete="off"
             required
             block

@@ -12,6 +12,9 @@ export const MAX_FONT_FILES_TOTAL = 4
 /** One logo or font file. The browser checks it too, so a file that would be refused is never sent. */
 export const MAX_ASSET_BYTES = 512 * 1024
 
+/** Longest name of a brand. */
+export const BRAND_NAME_MAX = 120
+
 /** The note on a published version. */
 export const NOTE_MAX = 500
 

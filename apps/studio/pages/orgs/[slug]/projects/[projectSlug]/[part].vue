@@ -61,7 +61,11 @@
     name: string
   }
 
-  const { data: project, error: projectError } = await useAsyncData<ProjectRow | null>(
+  const {
+    data: project,
+    error: projectError,
+    refresh: refreshProject,
+  } = await useAsyncData<ProjectRow | null>(
     () => `project-${slug.value}-${projectSlug.value}`,
     async () => {
       const projects = await $fetch<ProjectRow[]>('/api/projects', {
@@ -278,6 +282,7 @@
           }}</span>
           <span v-if="isDirty || hasDraft">{{ t('project.draftWaiting') }}</span>
         </p>
+        <BrandMenu v-if="canEdit" :brand="project" @renamed="refreshProject()" />
       </div>
       <nav class="brand-nav" :aria-label="t('project.partsLabel', { name: project.name })">
         <NuxtLink

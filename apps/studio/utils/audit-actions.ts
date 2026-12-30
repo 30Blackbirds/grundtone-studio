@@ -39,6 +39,7 @@ export const AUDIT_ACTIONS = [
   'account.deleted',
   'config.draft_deleted',
   'api_key.updated',
+  'project.renamed',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
