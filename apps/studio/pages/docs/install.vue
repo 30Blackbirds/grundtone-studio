@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { installSnippets, type InstallSnippetId } from '~~/utils/install-snippets'
+  import { installSnippets, NEEDS_PACKAGE, type InstallSnippetId } from '~~/utils/install-snippets'
 
   definePageMeta({ layout: 'auth' })
   const { t } = useI18n()
@@ -39,6 +39,14 @@
 
     <GTTabs :tabs="tabs.map((tab) => ({ id: tab.id, label: tab.label }))">
       <GTTabPanel v-for="tab in tabs" :id="tab.id" :key="tab.id">
+        <GTAlert
+          v-if="NEEDS_PACKAGE.includes(tab.id)"
+          variant="warning"
+          :heading="t('integrationGuide.packageHeading')"
+          class="mb-4"
+        >
+          {{ t('integrationGuide.packageBody') }}
+        </GTAlert>
         <CodeBlock :code="snippets[tab.id]" :language="tab.language" />
       </GTTabPanel>
     </GTTabs>
@@ -51,7 +59,7 @@
 
     <section>
       <h2>{{ t('integrationGuide.modeHeading') }}</h2>
-      <p>{{ t('integrationGuide.modeBody') }}</p>
+      <p>{{ t('integrationGuide.modeBody') }} {{ t('integrationGuide.packageBody') }}</p>
       <CodeBlock :code="snippets.mode" language="ts" />
     </section>
   </TextPage>

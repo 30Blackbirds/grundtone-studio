@@ -155,7 +155,7 @@ async function open() {
           ClientOnly: slot('ClientOnly'),
           BrandPreview: leaf('BrandPreview', ['tokens', 'mode', 'name', 'projectId']),
           BrandAssetsSection: leaf('BrandAssetsSection', ['modelValue', 'projectId', 'canEdit']),
-          ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage']),
+          ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage', 'base', 'published']),
           TryDraft: leaf('TryDraft', ['base', 'hasDraft', 'unsaved', 'liveVersion']),
           ProjectMembersManager: leaf('ProjectMembersManager', ['projectId', 'canManage']),
           DtcgExport: leaf('DtcgExport', ['projectId', 'hasDraft', 'hasActive', 'revision']),

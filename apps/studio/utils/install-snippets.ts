@@ -29,6 +29,38 @@ export const stylesheetLink = ({ cdnBase, sampleKey }: InstallSnippetInput) =>
   `<link rel="stylesheet"
       href="${cdnBase}/k/${sampleKey}/tokens.css" />`
 
+export type AppSnippetId = 'html' | 'nuxt' | 'next' | 'curl'
+
+/**
+ * The code next to a key in Studio: the key is already in it, and nothing needs
+ * the client package, which cannot be installed from npm yet.
+ */
+export function appSnippets(input: InstallSnippetInput): Record<AppSnippetId, string> {
+  const css = `${input.cdnBase}/k/${input.sampleKey}/tokens.css`
+  return {
+    html: stylesheetLink(input),
+    nuxt: `<script setup lang="ts">
+useHead({
+  link: [{ rel: 'stylesheet', href: '${css}' }],
+})
+</script>`,
+    next: `export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <link rel="stylesheet" href="${css}" />
+      </head>
+      <body>{children}</body>
+    </html>
+  )
+}`,
+    curl: `curl ${input.cdnBase}/k/${input.sampleKey}/tokens.json`,
+  }
+}
+
+/** Guide snippets that import the client package. */
+export const NEEDS_PACKAGE: readonly InstallSnippetId[] = ['vue', 'react', 'svelte']
+
 export function installSnippets({
   cdnBase,
   sampleKey,

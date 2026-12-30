@@ -6,7 +6,7 @@ import { Suspense, computed, defineComponent, h, ref } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import { useApiKeys } from '../composables/useApiKeys'
 import { CHECK_EVERY_MS, useKeyActivity } from '../composables/useKeyActivity'
-import KeyCreateDialog from './KeyCreateDialog.vue'
+import KeyDialog from './KeyDialog.vue'
 import NewKeyNotice from './NewKeyNotice.vue'
 import TryDraft from './TryDraft.vue'
 
@@ -43,6 +43,10 @@ let keys: ReturnType<typeof key>[]
 let activity: (id: string) => unknown
 const asked: string[] = []
 vi.stubGlobal('$fetch', async (url: string, opts?: { method?: string }) => {
+  if (opts?.method === 'PATCH') {
+    keys = [key((opts as { body: object }).body)]
+    return keys[0]
+  }
   if (opts?.method === 'POST') {
     keys = [key({ id: 'k9', name: 'New' }), ...keys]
     return { id: 'k9', keyType: 'publishable', plaintext: 'pk_test_whole' }
@@ -76,7 +80,7 @@ async function open(props: object = {}) {
             }),
         }),
     },
-    { global: { components: { ...uiStubs, KeyCreateDialog, NewKeyNotice, CodeBlock } } },
+    { global: { components: { ...uiStubs, KeyDialog, NewKeyNotice, CodeBlock } } },
   )
   await flushPromises()
   return {
@@ -132,9 +136,21 @@ describe('the key and the code', () => {
 
   it('says where the key goes when it is not known in full', async () => {
     const { w, code } = await open()
-    expect(code()).toContain('/k/tryDraft.keyPlace/tokens.css')
+    expect(code()).toContain('/k/install.keyPlace/tokens.css')
     expect(code()).not.toContain('pk_test_abc')
     expect(w.text()).toContain('acme.com')
+  })
+
+  it('can add the site that was refused', async () => {
+    const { w } = await open()
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'tryDraft.edit')!
+      .trigger('click')
+    w.findComponent({ name: 'GTTextarea' }).vm.$emit('update:modelValue', 'acme.com\nacme.dk')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('acme.com, acme.dk')
   })
 
   it('goes back to the place for a key when another key is chosen', async () => {

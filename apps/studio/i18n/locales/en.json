@@ -182,7 +182,9 @@
     "modeHeading": "Light and dark",
     "modeBody": "Choose light, dark or auto. Auto follows the visitor's device.",
     "ssrHeading": "Is your app rendered on a server?",
-    "ssrBody": "Then link tokens.css in the head, as the code for Nuxt and Next.js does. The brand is there from the first moment, also without JavaScript. The plugin puts it on after JavaScript has run, so it suits single-page apps."
+    "ssrBody": "Then link tokens.css in the head, as the code for Nuxt and Next.js does. The brand is there from the first moment, also without JavaScript. The plugin puts it on after JavaScript has run, so it suits single-page apps.",
+    "packageHeading": "The package cannot be installed yet",
+    "packageBody": "The JavaScript package is not on npm yet. Use the link to tokens.css under Plain HTML; it works in every app."
   },
   "auth": {
     "email": "Email",
@@ -379,12 +381,14 @@
   },
   "install": {
     "title": "Connect your app",
-    "intro": "Choose what fits your app. Put your own key where it says pk_live. The full key is only shown when you make it.",
-    "scriptTag": "HTML",
-    "vuePlugin": "Vue and Nuxt",
-    "programmatic": "React, Svelte and others",
+    "intro": "Put your own key where it says {place}. The whole key is only shown when you make it.",
     "curl": "Try it with curl",
-    "introKey": "Your new key is already in the code. Choose what fits your app."
+    "introKey": "Your new key is already in the code. Choose what fits your app.",
+    "keyPlace": "paste-your-key-here",
+    "html": "HTML",
+    "nuxt": "Nuxt",
+    "next": "Next.js",
+    "notPublished": "The code works when the theme has been published for the first time."
   },
   "versions": {
     "title": "Versions",
@@ -719,7 +723,7 @@
     "copied": "Copied",
     "dismiss": "Done",
     "revoke": "Stop key",
-    "confirmRevoke": "Apps that use it no longer get the theme. This cannot be undone.",
+    "confirmRevoke": "The app that uses it no longer gets the theme. The key cannot be started again.",
     "envTooltip": "Live gets the published version. Test gets the draft, so you can see it in your app before you publish.",
     "neverUsed": "Never used",
     "colKey": "Key",
@@ -754,7 +758,14 @@
     "keepOpen": "Keep it open",
     "confirmRevokeTitle": "Stop the key {key}?",
     "confirmLastUsed": "Last used: {when}",
-    "revokeFailed": "The key was not stopped. Try again."
+    "revokeFailed": "The key was not stopped and still works. Try again.",
+    "edit": "Edit",
+    "editTitle": "Edit the key {key}",
+    "save": "Save",
+    "editFailed": "The key was not changed. Try again.",
+    "usedLastHour": "Within the last hour",
+    "usedAbout": "About {when}",
+    "confirmRevokeCopies": "A browser that already has the theme can show it until its own copy is too old."
   },
   "members": {
     "title": "People",
@@ -1105,7 +1116,8 @@
     "roleChanged": "Role saved",
     "draftDeleted": "Draft deleted. You see the live version.",
     "draftAlreadyGone": "The draft was already deleted. You see the live version.",
-    "sameAsLive": "The theme is now the same as what is live. There is no draft."
+    "sameAsLive": "The theme is now the same as what is live. There is no draft.",
+    "keyChanged": "The key is changed. It keeps working."
   },
   "validation": {
     "cssColor": "Write a colour, such as #0059b3",
@@ -1130,7 +1142,8 @@
       "summary": "What is the difference between a key for an app and one for a server?",
       "pk": "For an app (pk_): reads the published theme. It is made to be seen in your code and in web addresses, and it cannot change anything.",
       "test": "A test key for an app shows the draft as soon as it is saved. With no draft it shows the published theme. Never use it in the app other people use.",
-      "sk": "For a server (sk_): can change the theme through the API, for example from a build. Keep it with your other secrets, never in the code."
+      "sk": "For a server (sk_): can change the theme through the API, for example from a build. Keep it with your other secrets, never in the code.",
+      "domains": "Domains keep other sites from using the key in a browser. They are checked only when the browser sends its address. It does for fonts and scripts, but not for a stylesheet link. So the key is not a secret."
     }
   },
   "legalCookies": {
@@ -1418,7 +1431,6 @@
     "codeTitle": "Put the code in your app",
     "codeKey": "Your new key is already in the code. Put it in the head of the page.",
     "codeOld": "Put your own key where it says {place}. If you do not have it, make a new one.",
-    "keyPlace": "paste-your-key-here",
     "seenTitle": "Has your app asked?",
     "checking": "Checking …",
     "waiting": "Waiting for your app",
@@ -1426,8 +1438,9 @@
     "asked": "Your app asked for the theme",
     "atFrom": "{time} from {domain}",
     "refused": "Your app asked, but {domain} is not allowed",
-    "refusedBody": "{time}. The domain is not on the key's list. Make a new test key that may be used there.",
+    "refusedBody": "{time}. The domain is not on the key's list. If it is your app, add it with Edit the key.",
     "failing": "Cannot check right now",
-    "failingBody": "We try again on our own. The key and the code still work."
+    "failingBody": "We try again on our own. The key and the code still work.",
+    "edit": "Edit the key"
   }
 }

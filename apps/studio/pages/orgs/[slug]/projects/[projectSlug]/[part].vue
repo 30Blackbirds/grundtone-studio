@@ -408,7 +408,13 @@
           :unsaved="isDirty"
           :live-version="config?.active?.version ?? null"
         />
-        <ApiKeyManager v-else-if="role" :project-id="project.id" :can-manage="canManage" />
+        <ApiKeyManager
+          v-else-if="role"
+          :project-id="project.id"
+          :can-manage="canManage"
+          :base="base"
+          :published="Boolean(config?.active)"
+        />
       </template>
 
       <template v-else-if="part === 'versions'">

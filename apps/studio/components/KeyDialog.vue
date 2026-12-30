@@ -1,10 +1,21 @@
 <script setup lang="ts">
   import { KEY_NAME_MAX } from '~~/lib/limits'
+  import { keyLabel } from '~~/utils/app-key'
   import { MAX_KEY_DOMAINS, parseKeyDomains } from '~~/utils/key-domains'
 
+  // Makes a key, or changes the name and the domains of the one in `editing`.
   // Without `canManage` it makes a test key for an app, and offers nothing else.
-  const props = defineProps<{ projectId: string; canManage: boolean; open: boolean }>()
-  const emit = defineEmits<{ 'update:open': [open: boolean]; created: [key: NewApiKey] }>()
+  const props = defineProps<{
+    projectId: string
+    canManage: boolean
+    open: boolean
+    editing?: ApiKeyRow | null
+  }>()
+  const emit = defineEmits<{
+    'update:open': [open: boolean]
+    created: [key: NewApiKey]
+    changed: []
+  }>()
   const { t } = useI18n()
 
   const DEFAULT_INT_RATE_LIMIT = 1000
@@ -31,8 +42,8 @@
   // coerce + clamp at submit time. Default '1000' matches the DB-level default
   // so a no-change user gets the same plan as before this field was editable.
   const newRateLimit = ref<string>(DEFAULT_RATE_LIMIT)
-  const creating = ref(false)
-  const createError = ref<string | null>(null)
+  const saving = ref(false)
+  const error = ref<string | null>(null)
 
   const domains = computed(() => parseKeyDomains(newOrigins.value))
   const tried = ref(false)
@@ -53,13 +64,25 @@
       : ''
   })
 
-  async function createKey() {
+  async function save() {
     tried.value = true
     if (nameError.value) return
     if (newKeyType.value === 'publishable' && domainError.value) return
-    creating.value = true
-    createError.value = null
+    saving.value = true
+    error.value = null
     try {
+      if (props.editing) {
+        await $fetch(`/api/projects/${props.projectId}/api-keys/${props.editing.id}`, {
+          method: 'PATCH',
+          body: {
+            name: newName.value.trim(),
+            ...(newKeyType.value === 'publishable' && { allowedOrigins: domains.value.domains }),
+          },
+        })
+        emit('update:open', false)
+        emit('changed')
+        return
+      }
       const key = await $fetch<NewApiKey>(`/api/projects/${props.projectId}/api-keys`, {
         method: 'POST',
         body: {
@@ -74,16 +97,11 @@
         },
       })
       emit('update:open', false)
-      newOrigins.value = ''
-      newName.value = ''
-      newEnv.value = firstEnv()
-      newKeyType.value = 'publishable'
-      newRateLimit.value = DEFAULT_RATE_LIMIT
       emit('created', key)
     } catch {
-      createError.value = t('apiKeys.createFailed')
+      error.value = t(props.editing ? 'apiKeys.editFailed' : 'apiKeys.createFailed')
     } finally {
-      creating.value = false
+      saving.value = false
     }
   }
 
@@ -91,8 +109,13 @@
     () => props.open,
     (open) => {
       if (!open) return
-      createError.value = null
+      error.value = null
       tried.value = false
+      newName.value = props.editing?.name ?? ''
+      newOrigins.value = props.editing?.allowedOrigins.join('\n') ?? ''
+      newKeyType.value = props.editing?.keyType ?? 'publishable'
+      newEnv.value = firstEnv()
+      newRateLimit.value = DEFAULT_RATE_LIMIT
     },
   )
 </script>
@@ -100,11 +123,11 @@
 <template>
   <GTModal
     :open="open"
-    :title="t('apiKeys.create')"
+    :title="editing ? t('apiKeys.editTitle', { key: keyLabel(editing) }) : t('apiKeys.create')"
     :close-label="t('app.close')"
     @update:open="emit('update:open', $event)"
   >
-    <form class="flex flex-col gap-4" novalidate @submit.prevent="createKey">
+    <form class="flex flex-col gap-4" novalidate @submit.prevent="save">
       <GTInput
         v-model="newName"
         :label="t('apiKeys.name')"
@@ -115,7 +138,7 @@
         required
       />
       <GTRadioGroup
-        v-if="canManage"
+        v-if="canManage && !editing"
         v-model="newKeyType"
         :label="t('apiKeys.keyType')"
         :options="[
@@ -128,7 +151,7 @@
         ]"
       />
       <GTSelect
-        v-if="canManage"
+        v-if="canManage && !editing"
         v-model="newEnv"
         :label="t('apiKeys.environment')"
         :help-text="newKeyType === 'publishable' ? t('apiKeys.envTooltip') : undefined"
@@ -150,6 +173,7 @@
           :rows="3"
         />
         <GTInput
+          v-if="!editing"
           v-model="newRateLimit"
           type="number"
           :label="t('apiKeys.rateLimit')"
@@ -159,12 +183,14 @@
           :step="100"
         />
       </template>
-      <GTAlert v-if="createError" variant="error" :heading="createError" />
+      <GTAlert v-if="error" variant="error" :heading="error" />
       <div class="flex gap-3 justify-end">
         <GTButton type="button" variant="secondary" @click="emit('update:open', false)">
           {{ t('app.cancel') }}
         </GTButton>
-        <GTButton type="submit" :loading="creating">{{ t('apiKeys.generate') }}</GTButton>
+        <GTButton type="submit" :loading="saving">{{
+          t(editing ? 'apiKeys.save' : 'apiKeys.generate')
+        }}</GTButton>
       </div>
     </form>
   </GTModal>
