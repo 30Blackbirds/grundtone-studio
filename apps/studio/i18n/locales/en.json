@@ -1319,7 +1319,8 @@
     "last_owner": "A team must have an owner. Make someone else owner first.",
     "org_not_empty": "Delete the brands of the team first.",
     "org_role_rule": "Your role does not allow this.",
-    "version_files_missing": "The logo or a font of that version no longer exists. Nothing has changed."
+    "version_files_missing": "The logo or a font of that version no longer exists. Nothing has changed.",
+    "draft_files_missing": "The draft uses a logo or a font that this brand does not have. Upload the file again, then publish."
   },
   "upload": {
     "max": "At most {size}",

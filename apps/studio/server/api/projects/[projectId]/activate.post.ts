@@ -2,13 +2,12 @@ import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { and, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
-import { activeVersion, configVersion } from '~~/server/db/schema'
+import { configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
-import { makeLive, missingFiles } from '~~/server/lib/live-files'
+import { goLive, missingFiles, restoreOldNames } from '~~/server/lib/live-files'
 import { requireProjectAccess } from '~~/server/lib/project-access'
-import { clearBrand } from '~~/server/lib/served'
 import { getObjectAsString, paths } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
 import type { Tokens } from '~~/server/lib/tokens'
@@ -91,27 +90,12 @@ export default defineEventHandler(async (event) => {
   let css = await getObjectAsString(p.versionedCss(version.version))
   if (!css) css = renderTokensCss(tokens)
 
-  await makeLive(projectId, version.version, { tokens, json, css })
-
-  await db
-    .insert(activeVersion)
-    .values({
-      projectId,
-      configVersionId: version.id,
-      activatedBy: access.userId,
-      activatedByEmail: event.context.auth?.email ?? null,
-    })
-    .onConflictDoUpdate({
-      target: activeVersion.projectId,
-      set: {
-        configVersionId: version.id,
-        activatedAt: new Date(),
-        activatedBy: access.userId,
-        activatedByEmail: event.context.auth?.email ?? null,
-      },
-    })
-
-  clearBrand(projectId)
+  await restoreOldNames(projectId, version.version, tokens)
+  await goLive(
+    projectId,
+    { id: version.id, number: version.version, tokens, json, css },
+    { userId: access.userId, email: event.context.auth?.email ?? null },
+  )
 
   await recordAuditEvent(event, {
     organizationId: access.organization.id,

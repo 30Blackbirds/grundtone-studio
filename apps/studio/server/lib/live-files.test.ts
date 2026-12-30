@@ -33,10 +33,41 @@ vi.mock('./storage', async (original) => ({
     objects.set(to, objects.get(from)!)
   },
 }))
-vi.mock('../db', () => ({
-  db: { update: () => ({ set: () => ({ where: () => Promise.resolve() }) }) },
+let drafts: object[] = []
+const clock: string[] = []
+const db = {
+  select: () => ({ from: () => ({ where: () => Promise.resolve(drafts) }) }),
+  update: () => ({
+    set: (v: { servingEndedAt: Date | null }) => {
+      clock.push(v.servingEndedAt ? 'starts' : 'stops')
+      return { where: () => Promise.resolve() }
+    },
+  }),
+  insert: () => ({
+    values: () => ({
+      onConflictDoUpdate: async () => {
+        order.push('pointer')
+      },
+    }),
+  }),
+}
+vi.mock('../db', () => ({ db }))
+vi.mock('./brand-lock', () => ({
+  withBrandLock: async (_id: string, work: (tx: unknown) => Promise<unknown>) => {
+    order.push('lock')
+    try {
+      return await work(db)
+    } finally {
+      order.push('unlock')
+    }
+  },
 }))
-vi.mock('../db/schema', () => ({ fontLicenceAttestation: {} }))
+vi.mock('./served', () => ({ clearBrand: () => order.push('clear') }))
+vi.mock('../db/schema', () => ({
+  activeVersion: {},
+  configVersion: {},
+  fontLicenceAttestation: {},
+}))
 vi.mock('drizzle-orm', () => ({
   and: () => null,
   eq: () => null,
@@ -45,7 +76,8 @@ vi.mock('drizzle-orm', () => ({
   notInArray: () => null,
 }))
 
-const { makeLive, missingFiles, versionFiles } = await import('./live-files')
+const { goLive, missingFiles, missingUploads, restoreOldNames, versionFiles } =
+  await import('./live-files')
 
 const P = 'p/brand/'
 const LOGO_A = hashedName('logo.svg', '<svg>A</svg>')
@@ -72,15 +104,23 @@ const themeA: Tokens = {
 const themeB = withLogo(LOGO_B, 'png')
 
 const live = (version: number, tokens: Tokens) =>
-  makeLive('brand', version, {
-    tokens,
-    json: JSON.stringify(tokens),
-    css: renderTokensCss(tokens),
-  })
+  goLive(
+    'brand',
+    {
+      id: `v${version}`,
+      number: version,
+      tokens,
+      json: JSON.stringify(tokens),
+      css: renderTokensCss(tokens),
+    },
+    { userId: 'u', email: null },
+  )
 const served = () => [...objects.keys()].filter((k) => k.startsWith(`${P}current/`)).sort()
 
 beforeEach(() => {
   listFails = false
+  drafts = []
+  clock.length = 0
   order.length = 0
   objects.clear()
   objects.set(`${P}v1/${LOGO_A}`, '<svg>A</svg>')
@@ -117,12 +157,15 @@ describe('making a version live', () => {
     expect(served()).toEqual([])
   })
 
-  it('writes the files before the stylesheet, and removes the old ones last', async () => {
+  it('writes files, stylesheet and pointer in that order, all inside the lock, then clears', async () => {
     await live(2, themeB)
     order.length = 0
     await live(1, themeA)
     const kinds = order.map((o) => o.split(' ')[0])
-    expect(kinds).toEqual(['copy', 'copy', 'copy', 'put', 'put', 'delete', 'delete'])
+    expect(kinds).toEqual([
+      ...['lock', 'copy', 'copy', 'copy', 'put', 'put', 'delete', 'delete'],
+      ...['pointer', 'unlock', 'clear'],
+    ])
   })
 
   it('leaves the live theme alone when a file cannot be copied', async () => {
@@ -131,6 +174,7 @@ describe('making a version live', () => {
     await expect(live(1, themeA)).rejects.toThrow('NoSuchKey')
     expect(objects.get(`${P}current.json`)).toBe(JSON.stringify(themeB))
     expect(objects.get(`${P}current/logo.png`)).toBe('PNG B')
+    expect(order.at(-1)).toBe('clear')
   })
 
   it('is still live when the storage will not list or delete', async () => {
@@ -139,6 +183,8 @@ describe('making a version live', () => {
     await expect(live(1, themeA)).resolves.toBeUndefined()
     expect(objects.get(`${P}current/logo.svg`)).toBe('<svg>A</svg>')
     expect(warn).toHaveBeenCalledOnce()
+    // Files that could not be removed are still served.
+    expect(clock).toEqual(['stops'])
     warn.mockRestore()
   })
 })
@@ -150,6 +196,11 @@ describe('the files of a version', () => {
     expect(await missingFiles('brand', 1, themeA)).toEqual([FONT_A])
   })
 
+  it('names the uploads a draft uses that this brand does not have', async () => {
+    objects.set(`${P}draft/${LOGO_A}`, '<svg>A</svg>')
+    expect(await missingUploads('brand', themeA)).toEqual([FONT_A])
+  })
+
   it('includes the fonts Studio has itself', () => {
     const tokens: Tokens = {
       typography: {
@@ -159,5 +210,24 @@ describe('the files of a version', () => {
       },
     }
     expect(versionFiles(tokens).map((f) => f.name)).toEqual(['fonts/body-inter-400.woff2'])
+  })
+})
+
+describe('going back to a version from before names had a hash', () => {
+  const old = withLogo('logo.svg', 'svg')
+  beforeEach(() => {
+    objects.set(`${P}v0/logo.svg`, 'A')
+    objects.set(`${P}draft/logo.svg`, 'B')
+  })
+
+  it('takes its files back to the draft folder, so the next publish keeps them', async () => {
+    await restoreOldNames('brand', 0, old)
+    expect(objects.get(`${P}draft/logo.svg`)).toBe('A')
+  })
+
+  it('leaves the files of an open draft alone', async () => {
+    drafts = [{ id: 'draft' }]
+    await restoreOldNames('brand', 0, old)
+    expect(objects.get(`${P}draft/logo.svg`)).toBe('B')
   })
 })

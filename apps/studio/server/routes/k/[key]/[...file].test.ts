@@ -524,6 +524,15 @@ describe('clearing', () => {
     expect(await css(other.key)).toBe('old')
   })
 
+  it('does not make a read for another brand start again', async () => {
+    const { key, path } = brand()
+    duringRead = () => {
+      storage.set(path, 'new')
+      clearBrand(fresh().projectId)
+    }
+    expect(await css(key)).toBe('old')
+  })
+
   it('refuses a stopped key at the next request, and tells the CDN about that key only', async () => {
     const { key, projectId } = brand()
     await css(key)

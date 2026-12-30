@@ -1,13 +1,12 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
 import { and, desc, eq, max } from 'drizzle-orm'
 import { db } from '~~/server/db'
-import { activeVersion, configVersion } from '~~/server/db/schema'
+import { configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
-import { makeLive } from '~~/server/lib/live-files'
+import { goLive, missingUploads } from '~~/server/lib/live-files'
 import { requireProjectAccess } from '~~/server/lib/project-access'
-import { clearBrand } from '~~/server/lib/served'
 import { copyObject, paths, putObject } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
 import { referencedAssets } from '~~/server/lib/asset-upload'
@@ -26,6 +25,7 @@ import { tokensSchema, type Tokens } from '~~/server/lib/tokens'
 //   C. Copy the archived files to current/, overwrite current.* and remove what
 //      the version does not use (what customers' CDN reads; lib/live-files.ts).
 //   D. Flip active_version pointer (what Studio's UI reads).
+//   C and D hold a lock for the brand, so two changes at once wait for each other.
 //
 // Failure between phases leaves an "orphaned" published row + no pointer
 // update; customers keep seeing the previous version on the CDN. A periodic
@@ -68,6 +68,19 @@ export default defineEventHandler(async (event) => {
 
   const validated = tokensSchema.parse(draft.tokensJson)
   const tokens = validated as Tokens
+
+  // Before the draft is used up: a theme copied from another brand can name a
+  // file that is not here, and then there would be no draft to correct.
+  const lacking = await missingUploads(projectId, tokens)
+  if (lacking.length > 0) {
+    console.error(`[publish] the draft lacks ${lacking.join(', ')}`)
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'Files of the draft are missing',
+      data: { code: 'draft_files_missing' },
+    })
+  }
+
   const json = JSON.stringify(tokens, null, 2)
   const css = renderTokensCss(tokens)
 
@@ -154,34 +167,12 @@ export default defineEventHandler(async (event) => {
     ),
   ])
 
-  // ─── Phase C — make it what the CDN reads ───────────────────────────────
-  // Must happen before active_version flips: customers and Studio UI stay
-  // in sync, never the other way around (UI says new active, CDN serves old).
-  await makeLive(projectId, nextVersion, { tokens, json, css })
-
-  // ─── Phase D — flip active_version pointer (atomic in DB) ───────────────
-  await db
-    .insert(activeVersion)
-    .values({
-      projectId,
-      configVersionId: promoted.id,
-      activatedBy: access.userId,
-      activatedByEmail: event.context.auth?.email ?? null,
-    })
-    .onConflictDoUpdate({
-      target: activeVersion.projectId,
-      set: {
-        configVersionId: promoted.id,
-        activatedAt: new Date(),
-        activatedBy: access.userId,
-        activatedByEmail: event.context.auth?.email ?? null,
-      },
-    })
-
-  // ─── Phase E — forget the old files, in Studio first and then the CDN ────
-  // Not awaited: publishing succeeds when the CDN does not answer, and then
-  // converges within max-age=60.
-  clearBrand(projectId)
+  // ─── Phase C-E — what the CDN reads, then the pointer, then forget the old ──
+  await goLive(
+    projectId,
+    { id: promoted.id, number: nextVersion, tokens, json, css },
+    { userId: access.userId, email: event.context.auth?.email ?? null },
+  )
 
   await recordAuditEvent(event, {
     organizationId: access.organization.id,

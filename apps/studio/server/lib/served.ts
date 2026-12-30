@@ -21,12 +21,13 @@ export interface ServedFile {
 const keys = new TTLCache<string, ServedKey>(5000, 30_000)
 const files = new TTLCache<string, ServedFile>(5000, 60_000)
 
-let cleared = 0
+/** Reads on their way; `stale` when what they read has been cleared since. */
+const reading = new Set<{ id: string; stale: boolean }>()
 
 /**
- * The remembered value, or a fresh one. A read that was on its way while
- * something was cleared may have seen the old state, so it is done again: kept,
- * it would put the old file back, and answered, the CDN would keep it.
+ * The remembered value, or a fresh one. A read that was on its way while its
+ * value was cleared may have seen the old state, so it is done again: kept, it
+ * would put the old file back, and answered, the CDN would keep it.
  */
 async function remember<V>(
   cache: TTLCache<string, V>,
@@ -36,12 +37,22 @@ async function remember<V>(
   const known = cache.get(id)
   if (known) return known
   for (;;) {
-    const before = cleared
-    const value = await read()
-    if (before !== cleared) continue
-    if (value) cache.set(id, value)
-    return value
+    const mine = { id, stale: false }
+    reading.add(mine)
+    try {
+      const value = await read()
+      if (mine.stale) continue
+      if (value) cache.set(id, value)
+      return value
+    } finally {
+      reading.delete(mine)
+    }
   }
+}
+
+function forget<V>(cache: TTLCache<string, V>, matches: (id: string) => boolean): void {
+  cache.deleteWhere(matches)
+  for (const read of reading) if (matches(read.id)) read.stale = true
 }
 
 export const servedKey = (keyHash: string, read: () => Promise<ServedKey | null>) =>
@@ -63,14 +74,12 @@ function purge(projectId: string, keyPrefixes?: string[]): void {
 
 /** After the live files of a brand have changed. Does not wait for the CDN. */
 export function clearBrand(projectId: string): void {
-  files.deleteWhere((id) => id.startsWith(`${projectId}/`))
-  cleared++
+  forget(files, (id) => id.startsWith(`${projectId}/`))
   purge(projectId)
 }
 
 /** After a key is stopped: it is refused at the next request that reaches Studio. */
 export function clearKey(projectId: string, key: { keyHash: string; keyPrefix: string }): void {
-  keys.delete(key.keyHash)
-  cleared++
+  forget(keys, (id) => id === key.keyHash)
   purge(projectId, [key.keyPrefix])
 }

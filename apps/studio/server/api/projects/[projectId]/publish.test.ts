@@ -23,6 +23,7 @@ interface DraftRow {
 
 const draft: DraftRow[] = []
 const published: DraftRow[] = []
+let gone: string[] = []
 const attestationUpdates: Array<{
   table: string
   servingEndedAt: Date | null
@@ -128,6 +129,11 @@ const dbMock = {
   },
 }
 vi.mock('~~/server/db', () => ({ db: dbMock }))
+// The lock itself needs a real database: brand-lock.pg.test.ts.
+vi.mock('~~/server/lib/brand-lock', async () => {
+  const { db } = await import('~~/server/db')
+  return { withBrandLock: (_id: string, work: (tx: unknown) => unknown) => work(db) }
+})
 vi.mock('~~/server/db/schema', () => ({
   configVersion: { _: { name: 'config_version' } },
   activeVersion: { _: { name: 'active_version' } },
@@ -167,7 +173,7 @@ vi.mock('~~/server/lib/storage', () => ({
   },
   listObjects: () => Promise.resolve([]),
   deleteObject: () => Promise.resolve(),
-  objectExists: () => Promise.resolve(true),
+  objectExists: (key: string) => Promise.resolve(!gone.includes(key)),
 }))
 
 // ─── tokens schema — pass-through, no validation in tests ────────────────
@@ -223,6 +229,7 @@ const handler = (await import('./publish.post')).default as unknown as (
 ) => Promise<unknown>
 
 beforeEach(() => {
+  gone = []
   spies.inserts.length = 0
   spies.updates.length = 0
   spies.audit.length = 0
@@ -258,6 +265,30 @@ describe('POST /api/projects/[projectId]/publish', () => {
       statusCode: 400,
       message: 'No draft to publish',
     })
+  })
+
+  it('keeps the draft when it names a file this brand does not have', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    draft.push({
+      id: 'draft-copied',
+      projectId: PROJECT.id,
+      version: 0,
+      status: 'draft',
+      tokensJson: { assets: { logo: { file: 'logo-0123456789abcdef.svg', type: 'svg' } } },
+      publishedAt: null,
+      publishedBy: null,
+      createdAt: new Date('2026-12-30T08:00:00Z'),
+    })
+    gone = [`p/${PROJECT.id}/draft/logo-0123456789abcdef.svg`]
+
+    await expect(handler(fakeEvent({ params: { projectId: PROJECT.id } }))).rejects.toMatchObject({
+      statusCode: 409,
+      data: { code: 'draft_files_missing' },
+    })
+    expect(draft).toHaveLength(1)
+    expect(spies.updates).toEqual([])
+    expect(spies.storage).toEqual([])
+    error.mockRestore()
   })
 
   it('refuses a new brand over the hard cap before promoting or writing anything', async () => {
