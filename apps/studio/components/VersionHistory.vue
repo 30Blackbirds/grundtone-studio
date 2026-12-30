@@ -58,7 +58,7 @@
       const data = (err as { data?: { data?: { code?: string; limit?: number } } }).data?.data
       pending.value = null
       if (data?.code === 'brand_quota_exceeded') {
-        toast.info(t('quota.brandBody', { limit: data.limit ?? 0 }))
+        toast.info(t('limit.live', { count: data.limit ?? 0 }, data.limit ?? 0))
       } else {
         activateError.value = serverErrorText(t, err, 'versions.activateError')
       }

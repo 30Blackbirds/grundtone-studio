@@ -282,16 +282,8 @@
   "orgs": {
     "new": "Nyt team",
     "nameLabel": "Teamets navn",
-    "slugLabel": "Adresse",
     "createError": "Teamet kunne ikke oprettes",
     "switch": "Skift team"
-  },
-  "projects": {
-    "title": "Brands",
-    "new": "Nyt brand",
-    "nameLabel": "Navn",
-    "slugLabel": "Adresse",
-    "createError": "Brandet kunne ikke oprettes. Prøv en anden adresse."
   },
   "project": {
     "active": "Live: version {version}",
@@ -352,50 +344,12 @@
     "expired": "Invitationen er for gammel. Bed om en ny."
   },
   "onboarding": {
-    "skip": "Gør resten senere",
-    "continue": "Fortsæt",
-    "back": "Tilbage",
-    "steps": {
-      "org": "Team",
-      "project": "Brand",
-      "tokens": "Farve",
-      "install": "Publicér"
-    },
-    "org": {
+    "team": {
       "title": "Giv dit team et navn",
-      "subtitle": "Et team har sine brands og de personer, der arbejder med dem.",
-      "nameLabel": "Teamets navn",
+      "body": "Et team har sine brands og de personer, der arbejder med dem. Bagefter laver du jeres første brand.",
       "nameHelp": "Alle i teamet kan se det.",
-      "slugLabel": "Adresse",
-      "slugHelp": "Den sidste del af webadressen. Små bogstaver, tal og bindestreger.",
-      "error": "Teamet kunne ikke oprettes"
+      "create": "Lav teamet"
     },
-    "project": {
-      "title": "Lav dit første brand",
-      "subtitle": "{org} kan have så mange brands, I har brug for.",
-      "nameLabel": "Brandets navn",
-      "slugLabel": "Adresse",
-      "slugHelp": "Den sidste del af webadressen.",
-      "error": "Brandet kunne ikke oprettes. Prøv en anden adresse.",
-      "noOrg": "Teamet mangler. Gå et trin tilbage."
-    },
-    "tokens": {
-      "title": "Vælg hovedfarven",
-      "subtitle": "Knapper og links får denne farve. Du kan ændre alt senere.",
-      "error": "Farven kunne ikke gemmes",
-      "noProject": "Brandet mangler. Gå et trin tilbage."
-    },
-    "install": {
-      "title": "Sæt det ind i din app",
-      "subtitle": "Studio publicerer temaet og laver en nøgle til din app.",
-      "publishing": "Publicerer …",
-      "successHeading": "Dit brand er live",
-      "successBody": "Kopiér koden herunder ind i din app. Du finder den igen under Apps og nøgler.",
-      "error": "Temaet kunne ikke publiceres",
-      "retry": "Prøv igen",
-      "finish": "Gå til dit brand"
-    },
-    "stepLabel": "Trin {current} af {total}: {title}",
     "noTeam": {
       "title": "Du er ikke med i et team endnu",
       "body": "Bed ejeren af et team om at invitere dig. Åbn derefter linket i invitationen."
@@ -1139,15 +1093,6 @@
     "expired": "Udløbet",
     "expiresIn": "om {n} dage | om {n} dag | om {n} dage"
   },
-  "quota": {
-    "heading": "Dit tredje projekt venter.",
-    "body": "Free giver dig to projekter — nok til at se dit brand gå live overalt. Med Solo får du tre aktive brands, e-mail-skabeloner i samme tokens og API-adgang — fra €29/md. Stadig ubegrænsede medlemmer — vi tæller brands, ikke mennesker.",
-    "cta": "Se planer →",
-    "meter": "{used}/{limit} projekter brugt",
-    "later": "Måske senere",
-    "brandHeading": "Du har nået din plans aktive brands.",
-    "brandBody": "Din plan har {limit} aktive brands, og at publicere dette projekt ville tilføje ét mere. Opgradér til en plan med flere brands for at publicere det."
-  },
   "help": {
     "publishHelp": {
       "summary": "Hvordan virker publicering?",
@@ -1292,11 +1237,11 @@
     "view": "Se",
     "review": "Gennemgå og publicér",
     "firstTitle": "Én farve er nok til at begynde",
-    "firstBody": "Studio har et færdigt tema klar. Lav et brand, vælg dine farver, og publicér, når det ser rigtigt ud.",
+    "firstBody": "Lav et brand af én til tre farver. Så har I et helt tema at prøve med det samme.",
     "steps": {
-      "name": "Giv brandet et navn",
-      "design": "Vælg farver og skrifttyper",
-      "install": "Publicér, og sæt det ind i din app"
+      "colours": "Vælg 1-3 farver. Studio laver resten.",
+      "try": "Se temaet på en side, i lys og mørk, og ret det, I vil.",
+      "publish": "Publicér. Først da er noget live."
     },
     "firstCta": "Lav dit første brand",
     "firstViewer": "Der er ingen brands, du kan se. Bed en ejer eller administrator om at lave et eller give dig adgang.",
@@ -1363,12 +1308,32 @@
     "org_not_empty": "Slet først teamets brands.",
     "org_role_rule": "Din rolle tillader det ikke.",
     "version_files_missing": "Logoet eller en skrifttype fra den version findes ikke længere. Intet er ændret.",
-    "draft_files_missing": "Kladden bruger et logo eller en skrifttype, som brandet ikke har. Upload filen igen, og publicér."
+    "draft_files_missing": "Kladden bruger et logo eller en skrifttype, som brandet ikke har. Upload filen igen, og publicér.",
+    "name_taken": "Et andet brand har dette navn"
   },
   "upload": {
     "max": "Højst {size}",
     "drop": "Slip filen her, eller",
     "browse": "vælg den på din enhed",
     "remove": "Fjern {file}"
+  },
+  "newBrand": {
+    "title": "Nyt brand",
+    "intro": "Én farve er nok. I kan ændre alt senere.",
+    "name": "Navn",
+    "nameMissing": "Giv brandet et navn",
+    "light": "Lys",
+    "dark": "Mørk",
+    "create": "Lav brandet",
+    "saved": "Gemt som kladde. Intet er live, før I publicerer.",
+    "failed": "Brandet kunne ikke oprettes. Det, du har valgt, står her endnu.",
+    "notAllowed": "Du kan ikke lave brands i dette team. Bed en ejer eller administrator om det."
+  },
+  "limit": {
+    "brands": "Teamet kan have ét brand, og det har I | Teamet kan have {count} brands, og dem har I",
+    "live": "Teamet kan have ét live brand, og det har I | Teamet kan have {count} live brands, og dem har I",
+    "kept": "Kladden er gemt. Brands, der allerede er live, kan stadig publiceres.",
+    "ask": "Spørg den, der driver jeres Studio, hvis I har brug for flere.",
+    "plans": "Se planer"
   }
 }

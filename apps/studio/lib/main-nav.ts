@@ -42,7 +42,9 @@ export function mainNav({ slug, isMember, canManageOrgMembers }: MainNavContext)
 
 export function isCurrentNavItem(item: MainNavItem, path: string): boolean {
   const at = path.replace(/\/$/, '')
-  if (item.id === 'brands') return at === item.to || at.startsWith(`${item.to}/projects/`)
+  if (item.id === 'brands') {
+    return at === item.to || at === `${item.to}/new-brand` || at.startsWith(`${item.to}/projects/`)
+  }
   return at === item.to || at.startsWith(`${item.to}/`)
 }
 

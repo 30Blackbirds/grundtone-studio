@@ -8,14 +8,22 @@ import { evaluateProjectQuota, getStudioEntitlements } from '~~/server/lib/entit
 import { recordQuotaDenial, recordQuotaFailOpen } from '~~/server/lib/metrics'
 import { requireAuthedRequest, requireOrg } from '~~/server/lib/org-request'
 import { grantProjectRole, linkProjectToOrg } from '~~/server/lib/authorizer'
+import { createBrand } from '~~/server/lib/create-brand'
+import { recordDraftSaved } from '~~/server/lib/save-draft'
+import { seedsSchema } from '~~/server/lib/tokens'
+import { SLUG_MAX } from '~~/utils/slug'
 
 const bodySchema = z.object({
-  name: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(120),
+  // Made from the name when it is left out.
   slug: z
     .string()
     .min(1)
-    .max(64)
-    .regex(/^[a-z0-9-]+$/, 'slug must match /^[a-z0-9-]+$/'),
+    .max(SLUG_MAX)
+    .regex(/^[a-z0-9-]+$/, 'slug must match /^[a-z0-9-]+$/')
+    .optional(),
+  // With brand colours the brand starts with a whole theme, saved as a draft.
+  seeds: seedsSchema.optional(),
   organizationSlug: z.string().min(1),
 })
 
@@ -24,7 +32,7 @@ defineRouteMeta({
     summary:
       'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin (rollback ved PDP-fejl).',
     description:
-      'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin. Ruller DB-indsættelsen tilbage ved PDP-fejl.',
+      'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin. Ruller DB-indsættelsen tilbage ved PDP-fejl. Med `seeds` (1-3 brandfarver) gemmes et helt tema som første kladde i samme skridt. Uden `slug` laves adressen af navnet, med et tal hvis den er taget. Et navn teamet allerede bruger giver 409 `name_taken`, en optaget adresse 409 `slug_taken`.',
     tags: ['Projects'],
   },
 })
@@ -71,18 +79,18 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const [inserted] = await db
-    .insert(project)
-    .values({
-      organizationId: org.id,
-      slug: data.slug,
-      name: data.name,
-    })
-    .returning()
+  const { project: inserted, draft } = await createBrand({
+    organizationId: org.id,
+    name: data.name,
+    slug: data.slug,
+    seeds: data.seeds,
+    userId: actor.sub,
+  })
 
   // Wire the project into the PDP: link it to its org so org roles cascade, and
   // make the creator a project admin. If either write fails we roll back the row
-  // so we never leave an orphan project the creator can't administer.
+  // (its draft goes with it) so we never leave an orphan project the creator
+  // can't administer.
   try {
     await linkProjectToOrg(event, inserted.id, org.id)
     await grantProjectRole(event, inserted.id, actor.sub, 'admin')
@@ -103,6 +111,14 @@ export default defineEventHandler(async (event) => {
     targetLabel: inserted.name,
     after: { slug: inserted.slug, name: inserted.name },
   })
+  if (draft) {
+    await recordDraftSaved(
+      event,
+      { organization: org, project: inserted, userId: actor.sub },
+      inserted.id,
+      { version: draft.version, created: true, previous: null, next: draft.theme },
+    )
+  }
 
   return inserted
 })

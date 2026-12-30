@@ -1,68 +1,73 @@
 // @vitest-environment happy-dom
 
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, h, ref, Suspense } from 'vue'
+import { h, ref, Suspense } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import OnboardingStepHeader from '~~/components/onboarding/OnboardingStepHeader.vue'
 import { uiStubs } from '~~/tests/helpers/ui-stubs'
 import Onboarding from './onboarding.vue'
 
-const signOut = vi.hoisted(() => vi.fn(async () => ({})))
+const { signOut, createTeam } = vi.hoisted(() => ({
+  signOut: vi.fn(async () => ({})),
+  createTeam: vi.fn(),
+}))
 vi.mock('~~/lib/auth-client', () => ({ signOut }))
+vi.mock('~~/lib/create-team', () => ({ createTeam }))
 
-const state = ref({ step: 'org', orgSlug: null as string | null })
+const { GTInput } = uiStubs
 const features = ref<object | null>(null)
+const navigateTo = vi.fn()
 
 beforeEach(() => {
-  state.value = { step: 'org', orgSlug: null }
   features.value = { createOrganizations: true }
+  navigateTo.mockClear()
+  createTeam.mockReset().mockResolvedValue({ data: { slug: 'blackhearts' }, error: null })
   vi.stubGlobal('definePageMeta', vi.fn())
-  vi.stubGlobal('computed', computed)
   vi.stubGlobal('useHead', vi.fn())
-  vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }))
   vi.stubGlobal('useFetch', async () => ({ data: features }))
-  vi.stubGlobal('useOnboardingState', () => ({ state, stepIndex: ref(0) }))
-  vi.stubGlobal('navigateTo', vi.fn())
+  vi.stubGlobal('refreshNuxtData', vi.fn())
+  vi.stubGlobal('navigateTo', navigateTo)
 })
 
 async function open() {
-  const step = (name: string) => ({ template: `<i data-step="${name}" />` })
   const w = mount(
     { render: () => h(Suspense, null, { default: () => h(Onboarding) }) },
     {
       global: {
-        components: {
-          ...uiStubs,
-          ClientOnly: { template: '<div><slot /></div>' },
-          OnboardingStepHeader,
-          OnboardingOrgStep: step('org'),
-          OnboardingProjectStep: step('project'),
-          OnboardingTokensStep: step('tokens'),
-          OnboardingInstallStep: step('install'),
-        },
+        components: { ...uiStubs, ClientOnly: { template: '<div><slot /></div>' } },
       },
     },
   )
   await flushPromises()
   return w
 }
+async function nameIt(w: Awaited<ReturnType<typeof open>>) {
+  w.findComponent(GTInput).vm.$emit('update:modelValue', ' Blackhearts ')
+  await w.find('form').trigger('submit')
+  await flushPromises()
+}
 
-describe('the first steps', () => {
-  it('starts with the team, and offers no way past it: there is nowhere to go yet', async () => {
+describe('the first visit', () => {
+  it('asks for the name of the team only, and goes on to its brands', async () => {
     const w = await open()
-    expect(w.find('[data-step="org"]').exists()).toBe(true)
-    expect(w.text()).not.toContain('onboarding.skip')
+    expect(w.findAllComponents(GTInput)).toHaveLength(1)
+    await nameIt(w)
+    expect(createTeam).toHaveBeenCalledWith('Blackhearts')
+    expect(refreshNuxtData).toHaveBeenCalledWith('org-context-orgs')
+    expect(navigateTo).toHaveBeenCalledWith('/orgs/blackhearts')
   })
 
-  it('leads to the new team when the rest can wait', async () => {
-    state.value = { step: 'project', orgSlug: 'blackhearts' }
-    expect((await open()).find('a').attributes('href')).toBe('/orgs/blackhearts')
+  it('a refusal stays on the page', async () => {
+    createTeam.mockResolvedValue({ data: null, error: { status: 500 } })
+    const w = await open()
+    await nameIt(w)
+    expect(w.text()).toContain('orgs.createError')
+    expect(navigateTo).not.toHaveBeenCalled()
   })
 
   it('someone who may not make a team is told what to do, and can sign out', async () => {
     features.value = { createOrganizations: false }
     const w = await open()
-    expect(w.find('[data-step]').exists()).toBe(false)
+    expect(w.find('form').exists()).toBe(false)
     expect(w.text()).toContain('onboarding.noTeam.title')
     await w.find('button').trigger('click')
     await flushPromises()
@@ -72,6 +77,6 @@ describe('the first steps', () => {
 
   it('no answer is not a no', async () => {
     features.value = null
-    expect((await open()).find('[data-step="org"]').exists()).toBe(true)
+    expect((await open()).find('form').exists()).toBe(true)
   })
 })

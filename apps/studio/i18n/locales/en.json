@@ -282,16 +282,8 @@
   "orgs": {
     "new": "New team",
     "nameLabel": "Team name",
-    "slugLabel": "Address",
     "createError": "The team could not be created",
     "switch": "Switch team"
-  },
-  "projects": {
-    "title": "Brands",
-    "new": "New brand",
-    "nameLabel": "Name",
-    "slugLabel": "Address",
-    "createError": "The brand could not be created. Try another address."
   },
   "project": {
     "active": "Live: version {version}",
@@ -352,50 +344,12 @@
     "expired": "This invitation is too old. Ask for a new one."
   },
   "onboarding": {
-    "skip": "Do the rest later",
-    "continue": "Continue",
-    "back": "Back",
-    "steps": {
-      "org": "Team",
-      "project": "Brand",
-      "tokens": "Colour",
-      "install": "Publish"
-    },
-    "org": {
+    "team": {
       "title": "Name your team",
-      "subtitle": "A team has its brands and the people who work on them.",
-      "nameLabel": "Team name",
-      "nameHelp": "Everyone in the team sees it.",
-      "slugLabel": "Address",
-      "slugHelp": "The last part of the web address. Small letters, numbers and dashes.",
-      "error": "The team could not be created"
+      "body": "A team has its brands and the people who work on them. Next, you make your first brand.",
+      "nameHelp": "Everyone in the team can see it.",
+      "create": "Create team"
     },
-    "project": {
-      "title": "Add your first brand",
-      "subtitle": "{org} can have as many brands as you need.",
-      "nameLabel": "Brand name",
-      "slugLabel": "Address",
-      "slugHelp": "The last part of the web address.",
-      "error": "The brand could not be created. Try another address.",
-      "noOrg": "The team is missing. Go back one step."
-    },
-    "tokens": {
-      "title": "Choose the main colour",
-      "subtitle": "Buttons and links get this colour. You can change everything later.",
-      "error": "The colour could not be saved",
-      "noProject": "The brand is missing. Go back one step."
-    },
-    "install": {
-      "title": "Put it in your app",
-      "subtitle": "Studio publishes the theme and makes a key for your app.",
-      "publishing": "Publishing …",
-      "successHeading": "Your brand is live",
-      "successBody": "Copy the code below into your app. You find it again under Apps and keys.",
-      "error": "The theme could not be published",
-      "retry": "Try again",
-      "finish": "Go to your brand"
-    },
-    "stepLabel": "Step {current} of {total}: {title}",
     "noTeam": {
       "title": "You are not in a team yet",
       "body": "Ask the owner of a team to invite you. Then open the link in the invitation."
@@ -1139,15 +1093,6 @@
     "expired": "Expired",
     "expiresIn": "in {n} days | in {n} day | in {n} days"
   },
-  "quota": {
-    "heading": "Your third project is waiting.",
-    "body": "Free gives you two projects — enough to see your brand go live everywhere. Solo unlocks three active brands, email templates themed by the same tokens, and API access — from €29/mo. Members stay unlimited — we count brands, not people.",
-    "cta": "See plans →",
-    "meter": "{used}/{limit} projects used",
-    "later": "Maybe later",
-    "brandHeading": "You have reached your plan’s active brands.",
-    "brandBody": "Your plan includes {limit} active brands, and publishing this project would add another. Upgrade to a plan with more brands to publish it."
-  },
   "help": {
     "publishHelp": {
       "summary": "How does publishing work?",
@@ -1292,11 +1237,11 @@
     "view": "View",
     "review": "Review and publish",
     "firstTitle": "One colour is enough to start",
-    "firstBody": "Studio has a complete theme ready. Create a brand, choose your colours, and publish when it looks right.",
+    "firstBody": "Make a brand from one to three colours. You get a whole theme to try at once.",
     "steps": {
-      "name": "Give the brand a name",
-      "design": "Choose colours and fonts",
-      "install": "Publish it and add it to your app"
+      "colours": "Choose 1-3 colours. Studio makes the rest.",
+      "try": "See the theme on a page, in light and dark, and change what you like.",
+      "publish": "Publish. Nothing is live before that."
     },
     "firstCta": "Create your first brand",
     "firstViewer": "There are no brands you can see. Ask an owner or admin to create one or to give you access.",
@@ -1363,12 +1308,32 @@
     "org_not_empty": "Delete the brands of the team first.",
     "org_role_rule": "Your role does not allow this.",
     "version_files_missing": "The logo or a font of that version no longer exists. Nothing has changed.",
-    "draft_files_missing": "The draft uses a logo or a font that this brand does not have. Upload the file again, then publish."
+    "draft_files_missing": "The draft uses a logo or a font that this brand does not have. Upload the file again, then publish.",
+    "name_taken": "Another brand has this name"
   },
   "upload": {
     "max": "At most {size}",
     "drop": "Drop the file here, or",
     "browse": "choose it on your device",
     "remove": "Remove {file}"
+  },
+  "newBrand": {
+    "title": "New brand",
+    "intro": "One colour is enough. You can change everything later.",
+    "name": "Name",
+    "nameMissing": "Give the brand a name",
+    "light": "Light",
+    "dark": "Dark",
+    "create": "Create brand",
+    "saved": "Saved as a draft. Nothing is live until you publish.",
+    "failed": "The brand could not be created. What you chose is still here.",
+    "notAllowed": "You cannot create brands in this team. Ask an owner or an administrator."
+  },
+  "limit": {
+    "brands": "This team can have one brand, and has it | This team can have {count} brands, and has them all",
+    "live": "This team can have one live brand, and has it | This team can have {count} live brands, and has them all",
+    "kept": "The draft is saved. Brands that are already live can still be published.",
+    "ask": "Ask the person who runs this Studio if you need more.",
+    "plans": "See plans"
   }
 }

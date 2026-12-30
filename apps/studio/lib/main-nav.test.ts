@@ -32,6 +32,7 @@ describe('isCurrentNavItem', () => {
     ['/orgs/acme', 'brands'],
     ['/orgs/acme/', 'brands'],
     ['/orgs/acme/projects/shop/versions', 'brands'],
+    ['/orgs/acme/new-brand', 'brands'],
     ['/orgs/acme/members', 'people'],
     ['/orgs/acme/members/m1', 'people'],
     ['/orgs/acme/audit', 'activity'],
