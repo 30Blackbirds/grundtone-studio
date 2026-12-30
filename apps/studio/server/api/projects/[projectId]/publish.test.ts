@@ -185,12 +185,8 @@ vi.mock('~~/server/lib/tokens', () => ({
 }))
 
 // ─── curated fonts — rene buffers, pakke-læsning testes i curated-fonts.test.ts ──
-vi.mock('~~/server/lib/curated-fonts', () => ({
-  curatedFontFiles: (family: string, weights: number[], slot: string) =>
-    weights.map((weight) => ({
-      name: `fonts/${slot}-${family.toLowerCase()}-${weight}.woff2`,
-      weight,
-    })),
+vi.mock('~~/server/lib/curated-fonts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   readCuratedFont: () => Promise.resolve(Buffer.from('wOF2mock')),
 }))
 

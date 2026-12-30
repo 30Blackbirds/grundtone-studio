@@ -26,6 +26,7 @@ const InstallSnippet = defineComponent({
 
 const key = (over: object = {}) => ({
   id: 'k1',
+  name: null,
   keyPrefix: 'pk_live_abc',
   keyType: 'publishable',
   environment: 'live',
@@ -67,7 +68,11 @@ async function open(canManage = true) {
     await w.find('form').trigger('submit')
     await flushPromises()
   }
-  return { w, press, set, submit }
+  const create = async () => {
+    await press('apiKeys.create')
+    await set('GTInput', 'Black Dog shop')
+  }
+  return { w, press, set, submit, create }
 }
 
 beforeEach(() => {
@@ -112,16 +117,17 @@ describe('the list', () => {
     expect(w.find('ul.brand-lines').text()).toMatch(/pk_live_old.*May 21, 2026/)
   })
 
-  it('has nothing to press for people who may not handle keys', async () => {
-    const { w } = await open(false)
-    expect(w.findAll('button')).toHaveLength(0)
+  it('shows the name, with the start of the key to tell two of the same name apart', async () => {
+    keys = [key({ name: 'Black Dog shop' })]
+    const { w } = await open()
+    expect(w.find('table tr').text()).toMatch(/Black Dog shop.*pk_live_abc…/)
   })
 })
 
 describe('making a key', () => {
   it('sends what was chosen, and shows the whole key once, also in the code', async () => {
-    const { w, press, submit } = await open()
-    await press('apiKeys.create')
+    const { w, submit, create } = await open()
+    await create()
     await submit()
     expect(writes()).toEqual([
       [
@@ -129,6 +135,7 @@ describe('making a key', () => {
         {
           method: 'POST',
           body: {
+            name: 'Black Dog shop',
             environment: 'live',
             keyType: 'publishable',
             allowedOrigins: [],
@@ -142,9 +149,34 @@ describe('making a key', () => {
     expect(w.findAll('[data-snippet]').map((s) => s.text())).toEqual(['pk_live_abc_full'])
   })
 
-  it('names a domain that can never match, and does not make the key', async () => {
+  it('needs a name of at most 60 characters', async () => {
     const { w, press, set, submit } = await open()
     await press('apiKeys.create')
+    expect(w.text()).not.toContain('apiKeys.nameNeeded')
+    for (const wrong of ['  ', 'x'.repeat(61)]) {
+      await set('GTInput', wrong)
+      await submit()
+      expect(w.text()).toContain('apiKeys.nameNeeded {"max":60}')
+    }
+    expect(writes()).toHaveLength(0)
+    await set('GTInput', ` ${'x'.repeat(60)} `)
+    await submit()
+    expect(writes()[0]![1].body.name).toBe('x'.repeat(60))
+  })
+
+  it('an editor makes test keys for apps, and is not offered any other', async () => {
+    const { w, submit, create } = await open(false)
+    expect(w.text()).toContain('apiKeys.testOnly')
+    await create()
+    expect(w.findAllComponents({ name: 'GTRadioGroup' })).toHaveLength(0)
+    expect(w.findAllComponents({ name: 'GTSelect' })).toHaveLength(0)
+    await submit()
+    expect(writes()[0]![1].body).toMatchObject({ environment: 'test', keyType: 'publishable' })
+  })
+
+  it('names a domain that can never match, and does not make the key', async () => {
+    const { w, set, submit, create } = await open()
+    await create()
     await set('GTTextarea', 'acme.com\nacme.com/shop')
     expect(w.find('em').text()).toBe('')
     await submit()
@@ -156,8 +188,8 @@ describe('making a key', () => {
   })
 
   it('refuses more than 20 domains', async () => {
-    const { w, press, set, submit } = await open()
-    await press('apiKeys.create')
+    const { w, set, submit, create } = await open()
+    await create()
     await set('GTTextarea', Array.from({ length: 21 }, (_, i) => `a${i}.dk`).join('\n'))
     await submit()
     expect(w.text()).toContain('apiKeys.domainsTooMany')
@@ -166,8 +198,8 @@ describe('making a key', () => {
 
   it('a server key has no domains and is never put in code for an app', async () => {
     onWrite = () => ({ plaintext: 'sk_live_full' })
-    const { w, press, set, submit } = await open()
-    await press('apiKeys.create')
+    const { w, set, submit, create } = await open()
+    await create()
     await set('GTTextarea', 'not a domain/')
     await set('GTRadioGroup', 'secret')
     await submit()
@@ -180,15 +212,15 @@ describe('making a key', () => {
     onWrite = () => {
       throw new Error('down')
     }
-    const { w, press, submit } = await open()
-    await press('apiKeys.create')
+    const { w, submit, create } = await open()
+    await create()
     await submit()
     expect(w.find('[role="dialog"]').text()).toContain('apiKeys.createFailed')
   })
 
   it('asks once before a key that was not copied is gone', async () => {
-    const { w, press, submit } = await open()
-    await press('apiKeys.create')
+    const { w, press, submit, create } = await open()
+    await create()
     await submit()
     await press('apiKeys.dismiss')
     expect(w.text()).toContain('pk_live_abc_full')
@@ -200,8 +232,8 @@ describe('making a key', () => {
   })
 
   it('does not ask when it was copied', async () => {
-    const { w, press, submit } = await open()
-    await press('apiKeys.create')
+    const { w, press, submit, create } = await open()
+    await create()
     await submit()
     w.findComponent({ name: 'GTCopyBox' }).vm.$emit('copied')
     await press('apiKeys.dismiss')

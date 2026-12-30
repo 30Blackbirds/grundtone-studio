@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
-import { requireProjectAccess } from '~~/server/lib/project-access'
+import { requireKeyAccess } from '~~/server/lib/key-access'
 
 defineRouteMeta({
   openAPI: {
-    summary: 'Lister projektets API-nøgler (metadata, ikke plaintext); kræver projekt-admin.',
+    summary: 'Lister projektets API-nøgler (metadata, ikke plaintext); kræver projekt-editor.',
     description:
-      'Returnerer metadata for projektets API-nøgler (aldrig plaintext). Kræver projekt-admin.',
+      'Returnerer metadata for projektets API-nøgler (aldrig plaintext). En editor ser testnøglerne, en admin dem alle.',
     tags: ['API-keys'],
   },
 })
@@ -16,11 +16,12 @@ export default defineEventHandler(async (event) => {
   const projectId = getRouterParam(event, 'projectId')
   if (!projectId) throw createError({ statusCode: 400, statusMessage: 'projectId required' })
 
-  await requireProjectAccess(event, projectId, 'admin')
+  const access = await requireKeyAccess(event, projectId)
 
   const keys = await db
     .select({
       id: apiKey.id,
+      name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
       environment: apiKey.environment,
@@ -35,5 +36,5 @@ export default defineEventHandler(async (event) => {
     .from(apiKey)
     .where(eq(apiKey.projectId, projectId))
 
-  return keys
+  return keys.filter(access.mayHandle)
 })

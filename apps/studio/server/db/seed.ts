@@ -203,6 +203,7 @@ async function seedDesignReviewRows(orgId: string, actorId: string, projectId: s
   if (keys.length === 0) {
     await db.insert(schema.apiKey).values({
       projectId,
+      name: 'Design review',
       // Not a usable key: a hash of a literal marker string, never printed.
       keyHash: 'dev-bypass-not-a-real-key-hash',
       keyPrefix: 'gt_pub_devbypass',

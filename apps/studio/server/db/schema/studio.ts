@@ -135,6 +135,8 @@ export const apiKey = pgTable(
     // this is the same untyped id that `project.organizationId` carries — there
     // is no local table to reference.
     organizationId: text(),
+    // Null for keys from before keys had names.
+    name: text(),
     keyHash: text().notNull(),
     keyPrefix: text().notNull(),
     keyType: text().notNull().default('publishable'),

@@ -87,10 +87,15 @@ describe.skipIf(!DATABASE_URL)('resolveMachineActors (real Postgres)', () => {
 
     // Positive control: both of org A's keys resolve, through both branches.
     expect(resolved.get(`machine:${provA}`)).toEqual({
+      name: null,
       keyPrefix: 'prov_aaaa',
       keyType: 'provisioning',
     })
-    expect(resolved.get(`machine:${skA}`)).toEqual({ keyPrefix: 'sk_aaaa', keyType: 'secret' })
+    expect(resolved.get(`machine:${skA}`)).toEqual({
+      name: null,
+      keyPrefix: 'sk_aaaa',
+      keyType: 'secret',
+    })
     // The property under test: org B's key does not leak onto org A's page.
     expect(resolved.has(`machine:${provB}`)).toBe(false)
     expect(resolved.size).toBe(2)
@@ -99,6 +104,7 @@ describe.skipIf(!DATABASE_URL)('resolveMachineActors (real Postgres)', () => {
     expect(
       (await resolveMachineActors(orgB, [`machine:${provB}`])).get(`machine:${provB}`),
     ).toEqual({
+      name: null,
       keyPrefix: 'prov_bbbb',
       keyType: 'provisioning',
     })

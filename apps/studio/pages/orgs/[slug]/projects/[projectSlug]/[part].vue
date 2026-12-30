@@ -390,7 +390,7 @@
       </template>
 
       <template v-else-if="part === 'keys'">
-        <GTAlert v-if="role && !canManage" variant="info" :heading="t('project.keysAdminOnly')">
+        <GTAlert v-if="role && !canEdit" variant="info" :heading="t('project.keysAdminOnly')">
           {{ t('project.keysAdminOnlyBody') }}
         </GTAlert>
         <ApiKeyManager v-else-if="role" :project-id="project.id" :can-manage="canManage" />

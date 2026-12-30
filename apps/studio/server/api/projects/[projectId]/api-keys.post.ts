@@ -6,14 +6,21 @@ import { recordAuditEvent } from '~~/server/lib/audit'
 import { generateApiKey } from '~~/server/lib/api-keys'
 import { API_KEY_ENVIRONMENTS } from '~~/server/lib/constants'
 import { grantMachineProjectRole } from '~~/server/lib/authorizer'
-import { requireProjectAccess } from '~~/server/lib/project-access'
+import {
+  assertMayHandle,
+  auditKeyLabel,
+  keyDomainsSchema,
+  keyNameSchema,
+  requireKeyAccess,
+} from '~~/server/lib/key-access'
 
 const bodySchema = z.object({
+  name: keyNameSchema,
   environment: z.enum(API_KEY_ENVIRONMENTS).default(API_KEY_ENVIRONMENTS[0]),
   // `publishable` (pk_) = read-only CDN key. `secret` (sk_) = editor-write key
   // for headless token management (CLI); its editor grant is a PDP machine tuple.
   keyType: z.enum(['publishable', 'secret']).default('publishable'),
-  allowedOrigins: z.array(z.string().min(1).max(200)).max(20).default([]),
+  allowedOrigins: keyDomainsSchema.default([]),
   // Per-key requests-per-minute cap enforced by the /k/[key] handler.
   // Default matches the DB default (1000) so existing callers that omit
   // the field stay on the same plan they had before this field was
@@ -25,9 +32,9 @@ const bodySchema = z.object({
 defineRouteMeta({
   openAPI: {
     summary:
-      'Genererer en ny publishable API-nøgle (returnerer plaintext én gang); kræver projekt-admin.',
+      'Genererer en ny API-nøgle med et navn (returnerer plaintext én gang); kræver projekt-editor.',
     description:
-      'Genererer en ny publishable API-nøgle og returnerer plaintext-værdien én gang (kun hash gemmes). Kræver projekt-admin.',
+      'Genererer en ny API-nøgle og returnerer plaintext-værdien én gang (kun hash gemmes). name er påkrævet, 1-60 tegn. En editor kan lave testnøgler, som viser kladden; alle andre nøgler kræver projekt-admin.',
     tags: ['API-keys'],
   },
 })
@@ -36,12 +43,14 @@ export default defineEventHandler(async (event) => {
   const projectId = getRouterParam(event, 'projectId')
   if (!projectId) throw createError({ statusCode: 400, statusMessage: 'projectId required' })
 
-  const access = await requireProjectAccess(event, projectId, 'admin')
+  const access = await requireKeyAccess(event, projectId)
 
   const parsed = bodySchema.safeParse((await readBody(event)) ?? {})
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: parsed.error.issues[0]?.message })
   }
+
+  assertMayHandle(access, parsed.data)
 
   const generated = generateApiKey(parsed.data.environment, parsed.data.keyType)
 
@@ -49,6 +58,7 @@ export default defineEventHandler(async (event) => {
     .insert(apiKey)
     .values({
       projectId,
+      name: parsed.data.name,
       keyHash: generated.hash,
       keyPrefix: generated.prefix,
       keyType: parsed.data.keyType,
@@ -60,6 +70,7 @@ export default defineEventHandler(async (event) => {
     })
     .returning({
       id: apiKey.id,
+      name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
       environment: apiKey.environment,
@@ -86,8 +97,9 @@ export default defineEventHandler(async (event) => {
     action: 'api_key.created',
     targetType: 'api_key',
     targetId: created.id,
-    targetLabel: `${created.keyPrefix} (${access.project.name})`,
+    targetLabel: auditKeyLabel(created, access.project.name),
     after: {
+      name: created.name,
       keyType: created.keyType,
       environment: created.environment,
       allowedOrigins: created.allowedOrigins,

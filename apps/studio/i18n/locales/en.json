@@ -305,8 +305,8 @@
     "draftWaiting": "Unpublished draft",
     "notFound": "Brand not found",
     "loadFailed": "The brand could not be loaded. Reload the page and try again.",
-    "keysAdminOnly": "Only admins of the brand can see and create API keys",
-    "keysAdminOnlyBody": "Ask an owner or manager of the team for a key, or to become an admin.",
+    "keysAdminOnly": "Only editors and admins of the brand can see API keys",
+    "keysAdminOnlyBody": "Ask an owner or manager of the team for a key, or to become an editor.",
     "state": {
       "unsaved": "Unsaved changes",
       "draft": "Draft saved",
@@ -719,9 +719,13 @@
     "dismiss": "Done",
     "revoke": "Stop key",
     "confirmRevoke": "Apps that use it no longer get the theme. This cannot be undone.",
-    "envTooltip": "Both get the published version. A test key keeps your own testing apart from real use.",
+    "envTooltip": "Live gets the published version. Test gets the draft, so you can see it in your app before you publish.",
     "neverUsed": "Never used",
     "colKey": "Key",
+    "name": "Name",
+    "nameHelp": "For example the name of the app that will use the key.",
+    "nameNeeded": "Give the key a name of at most {max} characters.",
+    "testOnly": "You can make test keys. They show the draft, so you can see it in an app before it is published. An admin makes the live keys.",
     "colEnv": "Use",
     "colLastUsed": "Last used",
     "colCreated": "Made",
@@ -747,7 +751,7 @@
     "closeUncopiedBody": "The key has not been copied with the button. You cannot see it again.",
     "closeUncopied": "Close",
     "keepOpen": "Keep it open",
-    "confirmRevokeTitle": "Stop the key {key}…?",
+    "confirmRevokeTitle": "Stop the key {key}?",
     "confirmLastUsed": "Last used: {when}",
     "revokeFailed": "The key was not stopped. Try again."
   },
@@ -875,6 +879,7 @@
       "provisioning_key.created": "Created provisioning key",
       "provisioning_key.revoked": "Revoked provisioning key",
       "api_key.revoked": "Revoked API key",
+      "api_key.updated": "Changed API key",
       "config.published": "Published configuration",
       "config.activated": "Activated version",
       "config.draft_saved": "Saved draft configuration",
@@ -921,7 +926,7 @@
       "time": "When",
       "ip": "IP address"
     },
-    "keyActor": "{type} {prefix}…",
+    "keyActor": "{type} {key}",
     "deletedKeyActor": "Deleted key",
     "keyTypes": {
       "provisioning": "Provisioning key",
@@ -1085,7 +1090,7 @@
     "cancel": "Cancel"
   },
   "toasts": {
-    "draftSaved": "Draft saved",
+    "draftSaved": "Draft saved. A test key now shows it.",
     "keyRevoked": "The key is stopped",
     "versionActivated": "Version {version} is live",
     "memberRemoved": "The person is removed",
@@ -1123,6 +1128,7 @@
     "keysHelp": {
       "summary": "What is the difference between a key for an app and one for a server?",
       "pk": "For an app (pk_): reads the published theme. It is made to be seen in your code and in web addresses, and it cannot change anything.",
+      "test": "A test key for an app shows the draft as soon as it is saved. With no draft it shows the published theme. Never use it in the app other people use.",
       "sk": "For a server (sk_): can change the theme through the API, for example from a build. Keep it with your other secrets, never in the code."
     }
   },

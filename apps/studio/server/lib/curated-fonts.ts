@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fontFileName } from './asset-upload'
-import type { CURATED_FONTS } from './tokens'
+import type { CURATED_FONTS, Tokens } from './tokens'
 
 // Kuraterede fonte (OFL, self-hostede via @fontsource-pakker — aldrig Google
 // Fonts CDN, jf. selfhost-først-doktrinen). Publish kopierer de VALGTE vægte
@@ -48,4 +48,18 @@ export function curatedFontFiles(
   slot: 'heading' | 'body',
 ): Array<{ name: string; weight: number }> {
   return weights.map((weight) => ({ name: fontFileName(family, weight, slot), weight }))
+}
+
+/** Every file of a theme that comes from the list of fonts and not from an upload. */
+export function curatedFontsOf(
+  tokens: Tokens,
+): Array<{ name: string; family: string; weight: number }> {
+  return (['heading', 'body'] as const).flatMap((key) => {
+    const slot = tokens.typography?.slots?.[key]
+    if (slot?.source !== 'curated') return []
+    return curatedFontFiles(slot.family, slot.weights, key).map((f) => ({
+      ...f,
+      family: slot.family,
+    }))
+  })
 }

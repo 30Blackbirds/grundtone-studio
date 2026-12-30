@@ -6,6 +6,7 @@ import { apiKey, project } from '~~/server/db/schema'
 import { generateApiKey } from '~~/server/lib/api-keys'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { API_KEY_ENVIRONMENTS } from '~~/server/lib/constants'
+import { auditKeyLabel, keyDomainsSchema, keyNameSchema } from '~~/server/lib/key-access'
 
 // Mint a publishable (`pk_`) key for a project, using a provisioning key
 // (KH-964 AC-C1).
@@ -29,8 +30,10 @@ import { API_KEY_ENVIRONMENTS } from '~~/server/lib/constants'
 // so the body cannot ask for a type at all.
 
 const bodySchema = z.object({
+  // Optional here: scripts made keys before keys had names.
+  name: keyNameSchema.optional(),
   environment: z.enum(API_KEY_ENVIRONMENTS).default(API_KEY_ENVIRONMENTS[0]),
-  allowedOrigins: z.array(z.string().min(1).max(200)).max(20).default([]),
+  allowedOrigins: keyDomainsSchema.default([]),
   rateLimit: z.number().int().min(1).max(1_000_000).default(1000),
 })
 
@@ -99,6 +102,7 @@ export default defineEventHandler(async (event) => {
     .insert(apiKey)
     .values({
       projectId: owned.id,
+      name: parsed.data.name ?? null,
       keyHash: generated.hash,
       keyPrefix: generated.prefix,
       keyType: 'publishable',
@@ -112,6 +116,7 @@ export default defineEventHandler(async (event) => {
     })
     .returning({
       id: apiKey.id,
+      name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
       environment: apiKey.environment,
@@ -125,8 +130,9 @@ export default defineEventHandler(async (event) => {
     action: 'api_key.created',
     targetType: 'api_key',
     targetId: created.id,
-    targetLabel: `${created.keyPrefix} (${owned.name})`,
+    targetLabel: auditKeyLabel(created, owned.name),
     after: {
+      name: created.name,
       keyType: created.keyType,
       environment: created.environment,
       allowedOrigins: created.allowedOrigins,

@@ -82,9 +82,9 @@ describe('🔴 machineActor: a key is an actor, never "System" (KH-964, AC-G1)',
     expect(
       machineActor({
         actorUserId: 'machine:11111111-1111-4111-8111-111111111111',
-        actorKey: { keyPrefix: 'prov_ab12', keyType: 'provisioning' },
+        actorKey: { name: null, keyPrefix: 'prov_ab12', keyType: 'provisioning' },
       }),
-    ).toEqual({ known: true, keyPrefix: 'prov_ab12', keyType: 'provisioning' })
+    ).toEqual({ known: true, name: null, keyPrefix: 'prov_ab12', keyType: 'provisioning' })
   })
 
   it('still marks a machine actor whose key could not be resolved (deleted)', () => {

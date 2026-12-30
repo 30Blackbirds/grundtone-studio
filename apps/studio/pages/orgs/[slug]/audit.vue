@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { organization } from '~~/lib/auth-client'
   import { REDACTED_EMAIL } from '~~/lib/deleted-person'
+  import { keyLabel } from '~~/utils/app-key'
   import { AUDIT_ACTIONS } from '~~/utils/audit-actions'
   import {
     actorLabel,
@@ -32,7 +33,7 @@
     ipAddress: string | null
     userAgent: string | null
     createdAt: string
-    actorKey: { keyPrefix: string; keyType: string } | null
+    actorKey: { name: string | null; keyPrefix: string; keyType: string } | null
   }
 
   interface AuditPage {
@@ -178,7 +179,7 @@
     if (key?.known) {
       const typeKey = `audit.keyTypes.${key.keyType}`
       const type = te(typeKey) ? t(typeKey) : key.keyType
-      return t('audit.keyActor', { prefix: key.keyPrefix, type })
+      return t('audit.keyActor', { key: keyLabel(key), type })
     }
     if (key) return t('audit.deletedKeyActor')
     if (row.actorEmail === REDACTED_EMAIL) return t('audit.deletedPerson')

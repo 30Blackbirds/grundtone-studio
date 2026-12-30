@@ -2,6 +2,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { activeVersion, configVersion } from '~~/server/db/schema'
 import { resolveMachineActors } from '~~/server/lib/audit-actors'
+import { keyLabel } from '~~/utils/app-key'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 
 defineRouteMeta({
@@ -50,10 +51,10 @@ export default defineEventHandler(async (event) => {
   )
 
   return {
-    versions: versions.map((v) => ({
-      ...v,
-      publishedByKey: keys.get(v.publishedBy ?? '')?.keyPrefix ?? null,
-    })),
+    versions: versions.map((v) => {
+      const key = keys.get(v.publishedBy ?? '')
+      return { ...v, publishedByKey: key ? keyLabel(key) : null }
+    }),
     activeVersionId: activePtr?.configVersionId ?? null,
   }
 })

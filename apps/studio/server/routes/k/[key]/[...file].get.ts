@@ -12,10 +12,12 @@ import {
 import { db } from '~~/server/db'
 import { apiKey, orgSuspension, project } from '~~/server/db/schema'
 import { hashApiKey } from '~~/server/lib/api-keys'
+import { draftFile } from '~~/server/lib/draft-files'
 import { recordKeyUse } from '~~/server/lib/key-usage'
 import { recordCdnGraceCut } from '~~/server/lib/metrics'
 import { servedFile, servedKey } from '~~/server/lib/served'
 import { paths, getObjectAsBuffer, getObjectAsString } from '~~/server/lib/storage'
+import { showsDraft } from '~~/utils/app-key'
 import { TTLCache } from '~~/server/lib/ttl-cache'
 import { SlidingWindowRateLimiter } from '~~/server/lib/rate-limit'
 
@@ -80,7 +82,7 @@ defineRouteMeta({
     summary:
       'Offentligt CDN-endpoint: API-nøgle → projekt, rate-limit + origin-allowlist + ETag, serverer tokens, logo og fonte.',
     description:
-      'Offentligt CDN-endpoint. Oversætter plaintext-API-nøgle til projekt, håndhæver rate-limit, origin-allowlist og ETag, og serverer tokens.json/tokens.css, logo.svg/logo.png og fonts/*.woff2. Fontfiler kræver en Origin-header (licens-omfang, SIK-011); tokens og logo serveres også til server-til-server-kald.',
+      'Offentligt CDN-endpoint. Oversætter plaintext-API-nøgle til projekt, håndhæver rate-limit, origin-allowlist og ETag, og serverer tokens.json/tokens.css, logo.svg/logo.png og fonts/*.woff2. En testnøgle får kladden (eller den publicerede version, når der ingen kladde er) med no-store. Fontfiler kræver en Origin-header (licens-omfang, SIK-011); tokens og logo serveres også til server-til-server-kald.',
     tags: ['CDN'],
   },
 })
@@ -101,6 +103,8 @@ export default defineEventHandler(async (event) => {
         organizationId: project.organizationId,
         allowedOrigins: apiKey.allowedOrigins,
         rateLimit: apiKey.rateLimit,
+        keyType: apiKey.keyType,
+        environment: apiKey.environment,
       })
       .from(apiKey)
       .innerJoin(project, eq(project.id, apiKey.projectId))
@@ -114,9 +118,14 @@ export default defineEventHandler(async (event) => {
     // Refused at runtime rather than narrowed with a cast: the type says the
     // column is nullable because it IS, and a cast would assert what the cell
     // below actually measures.
-    return row && row.projectId !== null ? { ...row, projectId: row.projectId } : null
+    return row && row.projectId !== null
+      ? { ...row, projectId: row.projectId, showsDraft: showsDraft(row) }
+      : null
   })
   if (!meta) throw createError({ statusCode: 401, statusMessage: 'Invalid API key' })
+
+  // Before anything can fail: a refusal must not be kept either.
+  if (meta.showsDraft) setHeader(event, 'Cache-Control', 'no-store')
 
   // The key was presented and accepted — that is what "used" means, so it is
   // recorded here rather than after the rate limit: a key being hammered past
@@ -202,15 +211,21 @@ export default defineEventHandler(async (event) => {
       ? p.currentJson
       : p.currentCss
 
-  const entry = await servedFile(meta.projectId, file, async () => {
-    const body = assetType ? await getObjectAsBuffer(blobKey) : await getObjectAsString(blobKey)
-    return body ? { body, etag: buildEtag(body) } : null
-  })
+  const asEntry = (body: string | Buffer | null) => (body ? { body, etag: buildEtag(body) } : null)
+  const published = async () =>
+    asEntry(assetType ? await getObjectAsBuffer(blobKey) : await getObjectAsString(blobKey))
+  const draft = meta.showsDraft ? await draftFile(meta.projectId, file) : undefined
+  const entry =
+    draft !== undefined
+      ? asEntry(draft)
+      : meta.showsDraft
+        ? await published()
+        : await servedFile(meta.projectId, file, published)
   if (!entry) throw createError({ statusCode: 404, statusMessage: 'Not published yet' })
 
   const contentType = assetType ?? (file === 'tokens.json' ? 'application/json' : 'text/css')
   setHeader(event, 'Content-Type', contentType)
-  setHeader(event, 'Cache-Control', 'public, max-age=60, must-revalidate')
+  if (!meta.showsDraft) setHeader(event, 'Cache-Control', 'public, max-age=60, must-revalidate')
   setHeader(event, 'Access-Control-Allow-Origin', origin ?? '*')
   setHeader(event, 'Access-Control-Allow-Methods', 'GET')
   setHeader(event, 'Vary', 'Origin')

@@ -87,8 +87,9 @@ vi.stubGlobal('onBeforeRouteLeave', (g: Guard) => (leaveGuard = g))
 vi.stubGlobal('onBeforeRouteUpdate', () => {})
 vi.stubGlobal('useRequestHeaders', () => ({}))
 const role = ref<string | null>('admin')
+const canEdit = ref(true)
 const canManage = ref(true)
-vi.stubGlobal('useProjectRole', () => ({ role, canEdit: ref(true), canManage }))
+vi.stubGlobal('useProjectRole', () => ({ role, canEdit, canManage }))
 
 const slot = (name: string, props: string[] = []) =>
   defineComponent({
@@ -186,6 +187,7 @@ beforeEach(() => {
   deleteFails = null
   Object.assign(route.params, { projectSlug: 'main', part: 'theme' })
   role.value = 'admin'
+  canEdit.value = true
   canManage.value = true
   projectsError = null
   server = {
@@ -514,11 +516,20 @@ describe('the parts', () => {
 
   it('say who can see the keys, when this person may not', async () => {
     role.value = 'viewer'
+    canEdit.value = false
     canManage.value = false
     const { page, alerts } = await open()
     await goTo('keys')
     expect(alerts()).toEqual(['project.keysAdminOnly'])
     expect(page.findComponent({ name: 'ApiKeyManager' }).exists()).toBe(false)
+  })
+
+  it('has the keys for an editor, who is not told to handle all of them', async () => {
+    role.value = 'editor'
+    canManage.value = false
+    const { page } = await open()
+    await goTo('keys')
+    expect(propsOf(page.findComponent({ name: 'ApiKeyManager' })).canManage).toBe(false)
   })
 })
 

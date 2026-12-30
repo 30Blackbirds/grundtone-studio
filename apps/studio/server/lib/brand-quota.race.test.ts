@@ -81,8 +81,8 @@ vi.mock('~~/server/lib/storage', () => {
 })
 vi.mock('~~/server/lib/bunny', () => ({ purgeProjectCdn: () => Promise.resolve(0) }))
 vi.mock('~~/server/lib/audit', () => ({ recordAuditEvent: () => Promise.resolve() }))
-vi.mock('~~/server/lib/curated-fonts', () => ({
-  curatedFontFiles: () => [],
+vi.mock('~~/server/lib/curated-fonts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   readCuratedFont: () => Promise.resolve(Buffer.alloc(0)),
 }))
 vi.mock('~~/server/lib/entitlements', async (importOriginal) => {

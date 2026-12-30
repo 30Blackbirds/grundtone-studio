@@ -194,7 +194,7 @@ describe('VersionHistory', () => {
     [{ publishedBy: 'u2', publishedByEmail: 'joan@example.com' }, 'Joan Jett'],
     [{ publishedBy: 'machine:k1', publishedByEmail: null }, 'versions.byKey'],
     [
-      { publishedBy: 'machine:k1', publishedByEmail: null, publishedByKey: 'sk_ab12' },
+      { publishedBy: 'machine:k1', publishedByEmail: null, publishedByKey: 'sk_ab12…' },
       'versions.byKeyName {"key":"sk_ab12…"}',
     ],
   ])('says who published: %o', async (over, text) => {
