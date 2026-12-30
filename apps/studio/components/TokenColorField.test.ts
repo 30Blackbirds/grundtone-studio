@@ -12,9 +12,9 @@ const GTInput = {
   emits: ['update:modelValue', 'blur'],
   template: '<i />',
 }
-function field(modelValue: string | undefined) {
+function field(modelValue: string | undefined, props = {}) {
   const w = mount(TokenColorField, {
-    props: { label: 'Page background', modelValue },
+    props: { label: 'Page background', modelValue, ...props },
     global: { components: { GTInput } },
   })
   const code = () => w.findComponent(GTInput)
@@ -86,5 +86,20 @@ describe('a colour field', () => {
     ['#aabbcc80', '#aabbcc'],
   ])('starts the picker at %s without its transparency', (value, start) => {
     expect(field(value).picker().value).toBe(start)
+  })
+})
+
+describe('a brand colour', () => {
+  it.each(['#00', 'red', 'rgb(1 2 3)', '#0059b3ff'])('is hex only: %s', async (v) => {
+    const f = field('#0059b3', { brand: true })
+    await f.write(v)
+    expect(f.sent()).toEqual([])
+    expect(f.error()).toBe('validation.hexColor')
+  })
+
+  it.each(['#abc', '#B3005A'])('takes %s', async (v) => {
+    const f = field('#0059b3', { brand: true })
+    await f.write(v)
+    expect(f.sent()).toEqual([v])
   })
 })

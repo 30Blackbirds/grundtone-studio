@@ -3,15 +3,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Suspense, defineComponent, h, reactive, ref } from 'vue'
+import { finishTheme, setHandSet, setSeeds, type StoredTheme } from '../utils/theme-source'
 import ProjectPage from '../pages/orgs/[slug]/projects/[projectSlug]/[part].vue'
 
 // The editor keeps its own copy of the tokens. An import and a go-back both
 // change what the server holds, so the copy must follow, or the next save
 // writes the old values back.
 
+interface Version {
+  id: string
+  version: number
+  tokens: Record<string, unknown>
+  seeds: object | null
+  overrides?: object
+}
 interface Config {
-  draft: { id: string; version: number; tokens: Record<string, unknown> } | null
-  active: { id: string; version: number; tokens: Record<string, unknown> } | null
+  draft: Version | null
+  active: Version | null
   defaults: Record<string, unknown>
 }
 
@@ -134,10 +142,13 @@ async function open() {
   return {
     page,
     button,
-    shown: () => propsOf(page.findComponent(TokenEditor)).modelValue,
+    theme: () => propsOf(page.findComponent(TokenEditor)).modelValue as StoredTheme,
+    shown: () => (propsOf(page.findComponent(TokenEditor)).modelValue as StoredTheme).tokens,
     canGoBack: () => propsOf(page.findComponent(VersionHistory)).canManage,
     edit: (tokens: unknown) =>
-      page.findComponent(TokenEditor).vm.$emit('update:modelValue', tokens),
+      page.findComponent(TokenEditor).vm.$emit('update:modelValue', { tokens, source: null }),
+    choose: (theme: StoredTheme) =>
+      page.findComponent(TokenEditor).vm.$emit('update:modelValue', theme),
     alerts: () => page.findAllComponents({ name: 'GTAlert' }).map((a) => a.props('heading')),
   }
 }
@@ -152,7 +163,7 @@ beforeEach(() => {
   projectsError = null
   server = {
     draft: null,
-    active: { id: 'v1', version: 1, tokens: colors('#111111') },
+    active: { id: 'v1', version: 1, tokens: colors('#111111'), seeds: null },
     defaults: {},
   }
 })
@@ -161,7 +172,7 @@ describe('after an import', () => {
   it('shows the imported values, and the next save keeps them', async () => {
     const { page, button, shown, edit } = await open()
     await button('dtcgImport.action')!.trigger('click')
-    server.draft = { id: 'd2', version: 2, tokens: colors('#222222') }
+    server.draft = { id: 'd2', version: 2, tokens: colors('#222222'), seeds: null }
     page.findComponent(DtcgImport).vm.$emit('saved', 2)
     await flushPromises()
 
@@ -188,7 +199,7 @@ describe('after an import', () => {
 describe('after a go-back', () => {
   it('shows the version that is active now', async () => {
     const { page, shown } = await open()
-    server.active = { id: 'v0', version: 0, tokens: colors('#000000') }
+    server.active = { id: 'v0', version: 0, tokens: colors('#000000'), seeds: null }
     await goTo('versions')
     page.findComponent(VersionHistory).vm.$emit('activated')
     await goTo('theme')
@@ -196,9 +207,9 @@ describe('after a go-back', () => {
   })
 
   it('stays on the saved draft when there is one', async () => {
-    server.draft = { id: 'd2', version: 2, tokens: colors('#222222') }
+    server.draft = { id: 'd2', version: 2, tokens: colors('#222222'), seeds: null }
     const { page, shown } = await open()
-    server.active = { id: 'v0', version: 0, tokens: colors('#000000') }
+    server.active = { id: 'v0', version: 0, tokens: colors('#000000'), seeds: null }
     await goTo('versions')
     page.findComponent(VersionHistory).vm.$emit('activated')
     await goTo('theme')
@@ -244,6 +255,42 @@ describe('with unsaved changes', () => {
     await goTo('keys')
     await goTo('theme')
     expect(shown()).toEqual(colors('#333333'))
+  })
+})
+
+describe('a theme made from brand colours', () => {
+  const made = finishTheme({ seeds: { primary: '#0059b3' }, overrides: { light: {}, dark: {} } })
+  beforeEach(() => {
+    server.draft = { id: 'd2', version: 2, tokens: made.tokens, ...made.source! }
+  })
+
+  it('sends the choices and not the finished colours', async () => {
+    const { button, theme, choose } = await open()
+    choose(setSeeds(theme(), { primary: '#b3005a' }))
+    await flushPromises()
+    await button('project.saveDraft')!.trigger('click')
+    expect(saved).toEqual([{ seeds: { primary: '#b3005a' }, overrides: { light: {}, dark: {} } }])
+  })
+
+  it('has nothing to save when a change is undone by hand', async () => {
+    const { button, theme, choose } = await open()
+    choose(setHandSet(theme(), 'light', { text: '#333333' }))
+    await flushPromises()
+    expect(button('project.saveDraft')).toBeDefined()
+    choose(setHandSet(theme(), 'light', {}))
+    await flushPromises()
+    expect(button('project.saveDraft')).toBeUndefined()
+  })
+
+  it('has my colour again after "Discard changes"', async () => {
+    const mine = setHandSet(made, 'light', { text: '#333333' })
+    server.draft = { id: 'd2', version: 2, tokens: mine.tokens, ...mine.source! }
+    const { button, theme, choose } = await open()
+    choose(setHandSet(theme(), 'light', {}))
+    await flushPromises()
+    await button('project.discard')!.trigger('click')
+    expect(theme().source?.overrides.light).toEqual({ text: '#333333' })
+    expect(theme().tokens.colors?.text).toBe('#333333')
   })
 })
 

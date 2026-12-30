@@ -8,14 +8,19 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Choose one to three brand colours, and Studio makes the rest.** The Theme page starts with your
+  brand colours. Every other colour says "Generated" or "Set by you", in light and dark apart, and
+  one press puts a colour back. If text cannot be read on your main colour, the page says which
+  colour is used instead; your own is kept. A colour that is hard to read gets a suggestion you can
+  take with one press. An older brand keeps its colours until you choose "Make theme from brand
+  colours": you see the old and the new next to each other first, and can keep the colours you set.
 - **A theme can be saved as one to three brand colours.** `POST /api/projects/{id}/config` now takes
   `seeds` (a main colour, and if you like a second colour and a grey tone) and `overrides` (colours
   set by hand, in light and dark apart). The server makes all 42 colours for both modes from them.
   `GET` on the same address gives the finished tokens and what was chosen. Brands from before are
   not changed: they have no brand colours, all their colours count as set by hand, and their files
   stay the same. The command-line tool and the import work as before; a colour they change counts as
-  set by hand. The upgrade adds one empty column, `config_version.theme_source`. The screens for
-  this come next.
+  set by hand. The upgrade adds one empty column, `config_version.theme_source`.
 - **Going back gives exactly the files that were published.** `tokens.json` is now the same byte for
   byte. Until now its values were right but in another order.
 - **A change and a stopped key take effect sooner.** Publishing, going back and stopping a key now

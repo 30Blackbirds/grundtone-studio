@@ -1,11 +1,11 @@
 <script setup lang="ts">
-  import { parseColor } from '@grundtone-studio/palette'
-  import { isCssColor } from '~~/utils/css-values'
+  import { isCssColor, isHexColor, toHex } from '~~/utils/css-values'
 
   // A picker and a code that follow each other. The design system has no colour
   // input. Text that is not a colour stays here with an error and never reaches
   // the draft, so saving cannot fail because of it.
-  const props = defineProps<{ label: string }>()
+  // `brand`: one of the colours a theme is made from. It is larger, and hex only.
+  const props = defineProps<{ label: string; brand?: boolean }>()
   const model = defineModel<string>()
   const { t } = useI18n()
 
@@ -18,13 +18,16 @@
   // The pattern takes any word, so the browser has the last say: "re" is on its
   // way to "red" and is not a colour yet.
   function isColor(value: string): boolean {
+    if (props.brand) return isHexColor(value)
     if (!isCssColor(value)) return false
     return typeof CSS === 'undefined' || !CSS.supports || CSS.supports('color', value)
   }
 
   const errorText = computed(() => {
     const value = text.value.trim()
-    return value && !isColor(value) ? t('validation.cssColor') : undefined
+    return value && !isColor(value)
+      ? t(props.brand ? 'validation.hexColor' : 'validation.cssColor')
+      : undefined
   })
 
   function write(value: string) {
@@ -39,17 +42,11 @@
 
   // The native picker knows #rrggbb only, so transparency is left out where it
   // starts. The swatch itself is painted with the real value.
-  const picker = computed(() => {
-    const value = model.value ?? ''
-    const channels = value.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/)?.slice(1)
-    const rgb = parseColor(value.length === 9 ? value.slice(0, 7) : value)
-    const [r, g, b] = channels?.map(Number) ?? (rgb ? [rgb.r, rgb.g, rgb.b] : [0, 0, 0])
-    return `#${[r, g, b].map((c) => c!.toString(16).padStart(2, '0')).join('')}`
-  })
+  const picker = computed(() => toHex(model.value ?? '') ?? '#000000')
 </script>
 
 <template>
-  <div class="color-field">
+  <div class="color-field" :class="{ 'color-field--brand': brand }">
     <!-- The brand's own colour is DATA, so it is bound, not themed. -->
     <input
       type="color"
@@ -124,12 +121,27 @@
     grid-column: 2 / -1;
   }
 
+  .color-field--brand {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    align-content: start;
+  }
+
+  .color-field--brand .color-field__picker {
+    width: 100%;
+    height: 6rem;
+  }
+
+  .color-field--brand .color-field__note {
+    grid-column: 1;
+  }
+
   @media (width <= 420px) {
-    .color-field {
+    .color-field:not(.color-field--brand) {
       grid-template-columns: 2.5rem minmax(0, 1fr);
     }
 
-    .color-field__code {
+    .color-field:not(.color-field--brand) .color-field__code {
       grid-column: 2;
     }
   }

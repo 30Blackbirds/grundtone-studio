@@ -18,6 +18,12 @@ export interface StoredTheme {
   source: ThemeSource | null
 }
 
+/** What a person chose, also for a brand that has no brand colours. */
+export interface ThemeChoices {
+  seeds: Seeds | null
+  overrides: ThemeSource['overrides']
+}
+
 const colorsOf = (tokens: Tokens, mode: ThemeMode): ThemeColors =>
   (mode === 'dark' ? tokens.dark?.colors : tokens.colors) ?? {}
 
@@ -61,14 +67,55 @@ export function keepSource(tokens: Tokens, previous: StoredTheme | null): Stored
 }
 
 /** For a brand from before generated themes, every colour it has was set by hand. */
-export function describeTheme({ tokens, source }: StoredTheme): {
-  seeds: Seeds | null
-  overrides: ThemeSource['overrides']
-} {
+export function describeTheme({ tokens, source }: StoredTheme): ThemeChoices {
   return (
     source ?? {
       seeds: null,
       overrides: { light: colorsOf(tokens, 'light'), dark: colorsOf(tokens, 'dark') },
     }
   )
+}
+
+/** What is sent to save it: the choices, or the finished tokens of an older brand. */
+export function themeBody({ tokens, source }: StoredTheme): Tokens | ThemeDraft {
+  if (!source) return tokens
+  const { colors: _colors, dark: _dark, ...rest } = tokens
+  return { ...rest, ...source }
+}
+
+const withSource = (theme: StoredTheme, source: ThemeSource) =>
+  finishTheme(themeBody({ ...theme, source }) as ThemeDraft)
+
+export function setSeeds(theme: StoredTheme, seeds: Seeds): StoredTheme {
+  return withSource(theme, {
+    seeds,
+    overrides: theme.source?.overrides ?? { light: {}, dark: {} },
+  })
+}
+
+/** Replaces the colours set by hand in one mode. The other mode is not touched. */
+export function setHandSet(theme: StoredTheme, mode: ThemeMode, colors: ThemeColors): StoredTheme {
+  const { tokens, source } = theme
+  if (source) {
+    return withSource(theme, { ...source, overrides: { ...source.overrides, [mode]: colors } })
+  }
+  if (mode === 'light') return { tokens: { ...tokens, colors }, source }
+  const { dark: _dark, ...light } = tokens
+  return { tokens: Object.keys(colors).length ? { ...light, dark: { colors } } : light, source }
+}
+
+/**
+ * An older brand, made anew from one main colour. The main colour is not kept as
+ * hand-set, or the buttons would no longer follow the brand colour.
+ */
+export function makeFromBrand(theme: StoredTheme, primary: string, keep: boolean): StoredTheme {
+  const kept = (mode: ThemeMode): ThemeColors => {
+    if (!keep) return {}
+    const { primary: _primary, ...colors } = colorsOf(theme.tokens, mode)
+    return colors
+  }
+  return withSource(theme, {
+    seeds: { primary },
+    overrides: { light: kept('light'), dark: kept('dark') },
+  })
 }

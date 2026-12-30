@@ -1,7 +1,7 @@
 import { generate } from '@grundtone-studio/palette'
 import { describe, expect, it } from 'vitest'
 import type { Tokens } from '~~/server/lib/tokens'
-import { describeTheme, finishTheme, keepSource } from './theme-source'
+import { describeTheme, finishTheme, keepSource, makeFromBrand } from './theme-source'
 
 const BLUE = { primary: '#0059b3' }
 const none = { light: {}, dark: {} }
@@ -74,5 +74,29 @@ it('says that every colour of an old brand was set by hand, in light and dark ap
   expect(describeTheme({ tokens, source: null })).toEqual({
     seeds: null,
     overrides: { light: { primary: '#0059b3' }, dark: { text: '#ffffff' } },
+  })
+})
+
+describe('makeFromBrand', () => {
+  const old = {
+    tokens: {
+      colors: { primary: '#123456', text: '#222222' },
+      dark: { colors: { primary: '#abcdef', surface: '#181818' } },
+      radius: { md: '9px' },
+    } as Tokens,
+    source: null,
+  }
+
+  it('makes every colour from the brand colour and keeps the rest of the theme', () => {
+    expect(makeFromBrand(old, '#123456', false)).toEqual(
+      finishTheme({ seeds: { primary: '#123456' }, overrides: none, radius: { md: '9px' } }),
+    )
+  })
+
+  it('can keep the colours set by hand, but never the main one: it is the brand colour now', () => {
+    expect(makeFromBrand(old, '#123456', true).source?.overrides).toEqual({
+      light: { text: '#222222' },
+      dark: { surface: '#181818' },
+    })
   })
 })

@@ -1,6 +1,6 @@
 import { createTheme } from '@grundtone/core'
 import type { ColorSlot, Tokens } from '~~/server/lib/tokens'
-import { evaluatePair, type WcagLevel } from '@grundtone-studio/palette'
+import { evaluatePair, nearestPassing, type WcagLevel } from '@grundtone-studio/palette'
 
 interface ContrastPair {
   fg: ColorSlot
@@ -43,6 +43,8 @@ export interface SlotContrast {
   /** null when it cannot be calculated, for example with transparency. */
   result: { ratio: number; level: WcagLevel } | null
   poor: boolean
+  /** The nearest colour for this slot that can be read. null when there is none. */
+  fix: string | null
 }
 
 /**
@@ -51,7 +53,8 @@ export interface SlotContrast {
  * never taken for a pass. null when the colour is in no pair.
  */
 export function slotContrast(colors: Colors, slot: ColorSlot): SlotContrast | null {
-  const found = CONTRAST_PAIRS.filter((p) => p.fg === slot || p.bg === slot).map((pair) => {
+  const pairs = CONTRAST_PAIRS.filter((p) => p.fg === slot || p.bg === slot)
+  const found = pairs.map((pair) => {
     const result = evaluate(colors, pair)
     const share = result ? result.ratio / pair.needs : 1
     return {
@@ -64,7 +67,7 @@ export function slotContrast(colors: Colors, slot: ColorSlot): SlotContrast | nu
   })
   if (!found.length) return null
   const { share: _share, ...worst } = found.reduce((a, b) => (b.share < a.share ? b : a))
-  return worst
+  return { ...worst, fix: worst.poor ? nearestPassing(colors, slot, pairs) : null }
 }
 
 /**

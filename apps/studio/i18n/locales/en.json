@@ -562,7 +562,12 @@
     "modeLabel": "Theme",
     "modeBase": "Light",
     "modeDark": "Dark",
-    "clearDark": "Remove all dark colours",
+    "clearDark": {
+      "generated": "Use generated for all dark colours",
+      "light": "Remove all dark colours",
+      "body": "This is about the one dark colour you set yourself. The light colours do not change, and nothing is saved until you save the draft. | This is about the {count} dark colours you set yourself. The light colours do not change, and nothing is saved until you save the draft.",
+      "confirm": "Yes, do it"
+    },
     "darkHint": "Only the colours you change here are different in dark. The rest are as in light.",
     "group": {
       "brand": "Brand",
@@ -582,16 +587,13 @@
       "fonts": "Fonts",
       "shape": "Corners and spacing"
     },
-    "all": "All {count} colours",
+    "all": "All {count} colours, {set} set by you",
     "source": {
       "set": "Set by you",
+      "generated": "Generated",
       "light": "Same as light",
       "default": "Default"
     },
-    "useDefault": "Use the default for {name}",
-    "useDefaultShort": "Use default",
-    "useLight": "Use the light colour for {name}",
-    "useLightShort": "Use the light one",
     "viewOnly": "View only",
     "viewOnlyBody": "Editors and admins of the brand can change the theme.",
     "noLogo": "No logo",
@@ -603,7 +605,44 @@
       "md": "Medium",
       "lg": "Large",
       "xl": "Extra large"
-    }
+    },
+    "use": {
+      "generated": "Use the generated colour for {name}",
+      "light": "Use the light colour for {name}",
+      "default": "Use the default for {name}"
+    },
+    "useShort": {
+      "generated": "Use generated",
+      "light": "Use the light one",
+      "default": "Use default"
+    },
+    "used": "Where they are used",
+    "darkGeneratedHint": "The dark colours are made from your brand colours. Changing one here does not change the light one."
+  },
+  "brandColors": {
+    "title": "Brand colours",
+    "hint": "Every colour you do not set yourself is made from these, in light and in dark.",
+    "primary": "Main colour",
+    "secondary": "Second colour",
+    "neutral": "Grey tone",
+    "addSecondary": "Add a second colour",
+    "addNeutral": "Add a grey tone",
+    "remove": "Remove",
+    "removeName": "Remove {name}",
+    "moved": "Buttons and links use {color}, so the text can be read. Your main colour is still {seed}.",
+    "movedDark": "In dark, buttons and links use {color}, so they can be seen on the dark background."
+  },
+  "makeTheme": {
+    "note": "Choose 1-3 colours and get a whole theme",
+    "noteBody": "Studio can make every colour from your brand colours, in light and in dark. You see the new theme next to the old one before anything changes.",
+    "action": "Make theme from brand colours",
+    "title": "Make theme from brand colours",
+    "hint": "Choose your brand colours. What is live does not change until you publish.",
+    "keep": "Keep the one colour you set yourself | Keep the {count} colours you set yourself",
+    "old": "Now",
+    "new": "New theme",
+    "accept": "Use the new theme",
+    "group": "Compare the old and the new theme"
   },
   "brandAssets": {
     "logoTitle": "Logo",
@@ -669,14 +708,17 @@
     "errNotStored": "The file was not stored. Try again."
   },
   "contrast": {
-    "poor": "Too little contrast: {ratio}:1 with {other} (needs {needs}:1)",
+    "poor": "Too little contrast: {ratio}:1 with {other} (needs {needs}:1).",
     "good": "{ratio}:1 with {other}. Readable",
     "great": "{ratio}:1 with {other}. Very easy to read",
     "unknown": "The contrast with {other} cannot be calculated. Write the colours as #RRGGBB without transparency.",
     "pair": "{fg} with {bg}",
     "summary": "One pair of colours is hard to read. {pairs} | {count} pairs of colours are hard to read. {pairs}",
     "none": "Text can be read on every colour that can be calculated.",
-    "inMode": "{mode}: {pairs}."
+    "inMode": "{mode}: {pairs}.",
+    "useFix": "Use {color}",
+    "useFixFor": "Use {color} for {name}, so the text can be read",
+    "changeOther": "No colour here can be read. Change {other} instead."
   },
   "apiKeys": {
     "title": "API keys",
@@ -1087,7 +1129,8 @@
   },
   "validation": {
     "cssColor": "Write a colour, such as #0059b3",
-    "cssLength": "Invalid CSS length (e.g. 0.5rem, 8px, 50%)"
+    "cssLength": "Invalid CSS length (e.g. 0.5rem, 8px, 50%)",
+    "hexColor": "Write a colour like #1a2b3c"
   },
   "invite": {
     "role": "Role",
