@@ -23,6 +23,11 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A brand can be copied.** "Copy brand" in the same menu, for editors in the team. The new brand
+  starts with what the editor shows (the draft, or what is live), as a draft with files of its own,
+  so the two never change each other. Keys, people and versions are not copied. A brand with its own
+  font files asks for the licence again, because each brand has its own proof. The limit and the
+  rule for names are those of a new brand. `POST /api/projects/{id}/copy` with `name`.
 - **A brand can be deleted.** "Delete brand" in the same menu, for admins of the brand, after typing
   its name. The keys stop at once and everything else goes with them: versions, draft, files, what
   the CDN keeps, invitations and access. What cannot be removed right away is tried again every 10

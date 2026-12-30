@@ -14,6 +14,7 @@ import {
 import { ref } from 'vue'
 import type { FontSlot } from '~~/server/lib/tokens'
 import AssetUpload from './AssetUpload.vue'
+import FontLicence from './FontLicence.vue'
 import FontSlotEditor from './FontSlotEditor.vue'
 
 // The real Grundtone fields, because what is measured is what a person can press.
@@ -36,6 +37,7 @@ function open(modelValue: FontSlot | null, remainingBudget = 3) {
     props: { modelValue, slotKey: 'heading', projectId: 'p1', remainingBudget },
     global: {
       components: {
+        FontLicence,
         AssetUpload,
         GTButton,
         GTCheckbox,

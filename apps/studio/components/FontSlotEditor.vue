@@ -218,16 +218,7 @@
 
     <template v-else>
       <GTInput v-model="customFamily" block :label="t('brandAssets.customFamilyLabel')" />
-      <!-- 🔴 The words of the declaration are fixed by legal, and stand alone in the
-           label: help and link are outside it, because a long text at a checkbox is
-           not read. Its two parts, the right to use the font AND to let it be sent to
-           visitors, must never be merged or shortened. A desktop licence gives the
-           first, so the second carries the declaration. -->
-      <GTCheckbox v-model="licenseAccepted" :label="t('brandAssets.license')" />
-      <p class="text-secondary text-sm m-0">
-        {{ t('brandAssets.licenseHelp') }}
-        <NuxtLink to="/legal">{{ t('brandAssets.licenseMore') }}</NuxtLink>
-      </p>
+      <FontLicence v-model="licenseAccepted" />
       <p v-if="budgetFull" class="m-0">{{ t('brandAssets.budgetFull') }}</p>
       <template v-else-if="licenseAccepted">
         <GTSelect

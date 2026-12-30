@@ -11,6 +11,7 @@ const KNOWN = [
   'contrast_not_acknowledged',
   'no_draft',
   'wrong_name',
+  'copy_failed',
 ] as const
 
 /** The text for a failed call: a thrown `$fetch` error, or the `error` of lib/org-writes.ts. */

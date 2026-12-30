@@ -188,6 +188,15 @@ describe.skipIf(!DATABASE_URL)('deleteBrand', () => {
     )
   })
 
+  it('finds the maker of a copy too', async () => {
+    const { id } = await brand()
+    await db.update(s.auditLog).set({ action: 'project.copied' }).where(eq(s.auditLog.targetId, id))
+    await deleteBrand({ id, organizationId })
+    await vi.waitFor(() =>
+      expect(removed).toContainEqual({ kind: 'user', id: 'maker', role: 'admin' }),
+    )
+  })
+
   it('keeps the font confirmations, and starts the time of those still in use', async () => {
     const { id } = await brand()
     await deleteBrand({ id, organizationId })

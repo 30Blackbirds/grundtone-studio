@@ -3,6 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mockH3 } from '~~/tests/helpers/endpoint-fixtures'
 import { generate } from '@grundtone-studio/palette'
+import { finishTheme } from '~~/utils/theme-source'
 
 // Against a real Postgres: "both or neither" and "not two at the same time" are
 // what the database does, and a mocked one cannot show it. In CI a missing
@@ -39,7 +40,10 @@ describe.skipIf(!DATABASE_URL)('createBrand', () => {
 
   it('stores the brand with a whole theme as its first draft', async () => {
     const { project, draft } = await make(team(), 'Sort Sol Shop', {
-      seeds: { primary: '#0059b3' },
+      theme: finishTheme({
+        seeds: { primary: '#0059b3' },
+        overrides: { light: {}, dark: {} },
+      }),
     })
     expect(project.slug).toBe('sort-sol-shop')
     const rows = await db
@@ -55,13 +59,13 @@ describe.skipIf(!DATABASE_URL)('createBrand', () => {
     })
   })
 
-  it('stores neither when the draft cannot be made', async () => {
+  it('stores neither when the draft cannot be stored', async () => {
     const id = team()
-    await expect(make(id, 'Broken', { seeds: { primary: 'no colour' } })).rejects.toThrow()
+    await expect(make(id, 'Broken', { theme: { tokens: null, source: null } })).rejects.toThrow()
     expect(await brandsOf(id)).toEqual([])
   })
 
-  it('makes no draft without colours', async () => {
+  it('makes no draft without a theme', async () => {
     expect((await make(team(), 'Bare', { slug: 'mine' })).draft).toBeNull()
   })
 

@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import BrandMenu from './BrandMenu.vue'
+import BrandLimit from './BrandLimit.vue'
+import CopyBrand from './CopyBrand.vue'
 import DeleteBrand from './DeleteBrand.vue'
+import FontLicence from './FontLicence.vue'
 import RenameBrand from './RenameBrand.vue'
 
 const GTOverflowMenu = defineComponent({
@@ -26,14 +29,30 @@ beforeEach(() => {
   }))
   vi.stubGlobal('useToast', () => ({ success }))
   vi.stubGlobal('$fetch', send)
+  vi.stubGlobal('useAppConfig', () => ({ studio: {} }))
 })
 
-const open = (canDelete = true) =>
+const open = (more: { canDelete?: boolean; canCopy?: boolean; unsaved?: boolean } = {}) =>
   mount(BrandMenu, {
-    props: { brand: { id: 'p1', name: 'Volbeat' }, canDelete },
+    props: {
+      brand: { id: 'p1', name: 'Volbeat' },
+      team: 'blackhearts',
+      unsaved: false,
+      canCopy: true,
+      canDelete: true,
+      ...more,
+    },
     global: {
-      components: { ...uiStubs, GTOverflowMenu, RenameBrand, DeleteBrand },
-      stubs: { GTIcon: true },
+      components: {
+        ...uiStubs,
+        GTOverflowMenu,
+        RenameBrand,
+        CopyBrand,
+        DeleteBrand,
+        FontLicence,
+        BrandLimit,
+      },
+      stubs: { GTIcon: true, NuxtLink: true },
     },
   })
 type Menu = ReturnType<typeof open>
@@ -100,7 +119,7 @@ describe('delete in the menu of a brand', () => {
   }
 
   it('is only there for people who may', () => {
-    expect(open(false).find('[data-item=delete]').exists()).toBe(false)
+    expect(open({ canDelete: false }).find('[data-item=delete]').exists()).toBe(false)
   })
 
   it('needs the name of the brand', async () => {
@@ -139,5 +158,94 @@ describe('delete in the menu of a brand', () => {
     await flushPromises()
     expect(dialog(menu).text()).toContain(text)
     expect(menu.emitted('deleted')).toBeUndefined()
+  })
+})
+
+describe('copy in the menu of a brand', () => {
+  const own = (family: string) => ({ source: 'custom', family, files: { 400: 'f' }, fallbacks: [] })
+  const stored = (slots: object) => ({ draft: null, active: { tokens: { typography: { slots } } } })
+  async function ask(config: object = stored({}), more: object = {}) {
+    send.mockResolvedValueOnce(config)
+    const menu = open(more)
+    await menu.find('[data-item=copy]').trigger('click')
+    await flushPromises()
+    return menu
+  }
+  const ticks = (menu: Menu) => menu.findAllComponents(FontLicence)
+  const posted = () => send.mock.calls.filter(([, options]) => options?.method === 'POST')
+
+  it('is only there for people who may make a brand', () => {
+    expect(open({ canCopy: false }).find('[data-item=copy]').exists()).toBe(false)
+  })
+
+  it('suggests a name, says what comes with it, and goes to the copy', async () => {
+    const menu = await ask()
+    expect(field(menu).props('modelValue')).toBe('brandMenu.copy.suggestion(Volbeat)')
+    expect(menu.find('[role=dialog]').text()).toContain('brandMenu.copy.body')
+    expect(menu.text()).not.toContain('brandMenu.copy.unsaved')
+    expect(ticks(menu)).toHaveLength(0)
+    send.mockResolvedValueOnce({ name: 'Outlet', slug: 'outlet' })
+    await save(menu, 'Outlet')
+    expect(posted()).toEqual([
+      ['/api/projects/p1/copy', { method: 'POST', body: { name: 'Outlet' } }],
+    ])
+    expect(success).toHaveBeenCalledWith('brandMenu.copy.done(Outlet)')
+    expect(menu.emitted('copied')).toEqual([['outlet']])
+  })
+
+  it('says that changes that are not saved stay behind', async () => {
+    expect((await ask(stored({}), { unsaved: true })).text()).toContain('brandMenu.copy.unsaved')
+  })
+
+  it('asks for the licence of each own font of the draft, and only of those', async () => {
+    const menu = await ask({
+      draft: { tokens: { typography: { slots: { heading: own('Asp'), body: own('Sol') } } } },
+      active: { tokens: { typography: { slots: { heading: own('Old') } } } },
+    })
+    expect(ticks(menu)).toHaveLength(2)
+    ticks(menu)[0]!.vm.$emit('update:modelValue', true)
+    await save(menu)
+    expect(posted()).toEqual([])
+    expect(menu.text()).toContain('brandMenu.copy.licenceMissing')
+    ticks(menu)[1]!.vm.$emit('update:modelValue', true)
+    await save(menu)
+    expect(posted()[0]![1].body.fontLicence).toEqual({
+      version: 'studio-font-licence-1.0',
+      acceptedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+    })
+  })
+
+  it('asks once for a font used in both places, and never for one from the list', async () => {
+    expect(ticks(await ask(stored({ heading: own('Asp'), body: own('Asp') })))).toHaveLength(1)
+    expect(ticks(await ask(stored({ body: { source: 'curated', family: 'Inter' } })))).toHaveLength(
+      0,
+    )
+  })
+
+  it.each([
+    [{ statusCode: 409, data: { data: { code: 'name_taken' } } }, 'errors.name_taken'],
+    [{ statusCode: 403, data: { data: { code: 'quota_exceeded', limit: 3 } } }, 'limit.ask'],
+    [{ statusCode: 502, data: { data: { code: 'copy_failed' } } }, 'errors.copy_failed'],
+    [{ statusCode: 404 }, 'brandMenu.gone'],
+    [new Error('down'), 'brandMenu.copy.failed'],
+  ])('stays open and says why it was not copied', async (failure, text) => {
+    const menu = await ask()
+    send.mockRejectedValueOnce(failure)
+    await save(menu, 'Outlet')
+    expect(menu.find('[role=dialog]').text()).toContain(text)
+    expect(menu.emitted('copied')).toBeUndefined()
+  })
+
+  it('sends nothing without a name, or before it knows the fonts', async () => {
+    const menu = await ask()
+    await save(menu, ' ')
+    expect(menu.text()).toContain('newBrand.nameMissing')
+    send.mockRejectedValueOnce(new Error('down'))
+    const blind = open()
+    await blind.find('[data-item=copy]').trigger('click')
+    await flushPromises()
+    await save(blind, 'Outlet')
+    expect(blind.text()).toContain('brandMenu.copy.failed')
+    expect(posted()).toEqual([])
   })
 })

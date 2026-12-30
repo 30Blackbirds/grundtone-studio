@@ -915,7 +915,8 @@
       "account.deleted": "Deleted their account",
       "config.draft_deleted": "Deleted the draft",
       "project.renamed": "Renamed the brand",
-      "project.deleted": "Deleted the brand"
+      "project.deleted": "Deleted the brand",
+      "project.copied": "Copied a brand"
     },
     "loadOlder": "Show older",
     "exportCsv": "Download CSV",
@@ -1354,7 +1355,8 @@
     "name_taken": "Another brand has this name",
     "contrast_not_acknowledged": "Some text is hard to read. Tick the box to publish anyway.",
     "no_draft": "There is no draft any more.",
-    "wrong_name": "That is not the name of the brand. It may have been renamed, so reload the page."
+    "wrong_name": "That is not the name of the brand. It may have been renamed, so reload the page.",
+    "copy_failed": "The logo or a font could not be copied. No new brand was made."
   },
   "upload": {
     "max": "At most {size}",
@@ -1383,6 +1385,17 @@
       "help": "Only the name changes. Keys, files and addresses stay, so apps and links keep working.",
       "done": "Brand renamed. Keys and addresses are unchanged.",
       "failed": "The brand was not renamed. Try again."
+    },
+    "copy": {
+      "action": "Copy brand",
+      "title": "Copy {name}",
+      "suggestion": "{name} copy",
+      "body": "Colours, fonts, logo, corners and spacing are copied. Keys, people and versions are not. The copy is a draft until you publish it.",
+      "unsaved": "Changes you have not saved are not copied.",
+      "font": "The brand uses your own files for {font}. Confirm the licence for the copy.",
+      "licenceMissing": "Confirm the licence for {font}.",
+      "done": "{name} is created as a draft",
+      "failed": "The brand was not copied. Try again."
     },
     "delete": {
       "action": "Delete brand",
