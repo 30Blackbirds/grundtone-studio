@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '../db'
 import { apiKey } from '../db/schema'
+import { recordCdnPurgeFailed } from './metrics'
 
 // Bunny.net's pull-zone cache sits in front of `/k/<plaintext-key>/<file>`.
 // Publish overwrites the `current.*` pointer blobs in object storage, but
@@ -8,7 +9,8 @@ import { apiKey } from '../db/schema'
 // max-age=60 to keep that window short, but it's still 60s of staleness).
 //
 // On publish + activate we therefore call Bunny's purge API for every
-// non-revoked API key of the project. Bunny accepts wildcards in the purge
+// non-revoked API key of the project, and for the one key when it is stopped.
+// Call it through lib/served.ts, which clears Studio's own copy first. Bunny accepts wildcards in the purge
 // URL, so one call per key handles both tokens.json and tokens.css.
 //
 // Required env (production):
@@ -25,7 +27,7 @@ const PURGE_ENDPOINT = 'https://api.bunny.net/purge'
 
 interface BunnyPurgeOptions {
   // Override the apiKey lookup — passing a list short-circuits the DB query
-  // and is used by the activate handler when it already has the keys in scope.
+  // and is used for a stopped key, which the query leaves out.
   keyPrefixes?: string[]
 }
 
@@ -35,10 +37,7 @@ interface BunnyPurgeOptions {
  * (DB lookup included) in try/catch so any failure (DB blip, network, Bunny
  * 5xx) is logged but never propagates to the publish/activate handler.
  *
- * Note: this function still awaits the fetch round-trips internally so the
- * caller can use `void purgeProjectCdn(...)` to dispatch it without blocking
- * the response. See `publish.post.ts` / `activate.post.ts` for the
- * non-blocking call pattern.
+ * It awaits the fetch round-trips itself; lib/served.ts does not wait for it.
  */
 export async function purgeProjectCdn(
   projectId: string,
@@ -84,12 +83,14 @@ export async function purgeProjectCdn(
           headers: { AccessKey: apiToken },
         })
         if (!res.ok) {
+          recordCdnPurgeFailed()
           const body = await res.text().catch(() => '')
           console.warn(
             `[bunny] purge returned ${res.status} for ${url}${body ? `: ${body.slice(0, 200)}` : ''}`,
           )
         }
       } catch (err) {
+        recordCdnPurgeFailed()
         console.warn(`[bunny] purge failed for ${url}: ${(err as Error)?.message ?? String(err)}`)
       }
     })
@@ -97,6 +98,7 @@ export async function purgeProjectCdn(
     await Promise.all(purges)
     return prefixes.length
   } catch (err) {
+    recordCdnPurgeFailed()
     // DB lookup failure or any other unexpected throw — log and swallow so
     // a broken cache invalidation can't take down publish. The CDN converges
     // to the new tokens within max-age=60 anyway.

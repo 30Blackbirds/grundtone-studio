@@ -133,6 +133,24 @@ export function recordOrgWriteIncomplete(reason: string): void {
   }
 }
 
+// A CDN that was not cleared. Publishing succeeds and visitors get the change
+// when max-age runs out, so nobody would notice without this number. No key,
+// brand or address in it.
+let cdnPurgeFailed: Counter | undefined
+export function recordCdnPurgeFailed(): void {
+  try {
+    cdnPurgeFailed ??= metrics
+      .getMeter('grundtone-studio.cdn')
+      .createCounter('grundtone.studio.cdn.purge_failed', {
+        unit: '{event}',
+        description: 'Clearing the CDN failed after a publish, a go-back or a stopped key',
+      })
+    cdnPurgeFailed.add(1)
+  } catch {
+    /* fire-and-forget */
+  }
+}
+
 export function recordPdpUnavailable(reason: string): void {
   try {
     pdpUnavailable ??= metrics

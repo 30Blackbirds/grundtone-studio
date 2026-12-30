@@ -5,9 +5,9 @@ import { activeVersion, configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
-import { purgeProjectCdn } from '~~/server/lib/bunny'
 import { makeLive } from '~~/server/lib/live-files'
 import { requireProjectAccess } from '~~/server/lib/project-access'
+import { clearBrand } from '~~/server/lib/served'
 import { copyObject, paths, putObject } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
 import { referencedAssets } from '~~/server/lib/asset-upload'
@@ -178,14 +178,10 @@ export default defineEventHandler(async (event) => {
       },
     })
 
-  // ─── Phase E — purge Bunny.net edge cache so customers see new tokens ───
-  // Truly fire-and-forget: dispatched via `void` so the publish response
-  // doesn't wait on the network RTT to Bunny. purgeProjectCdn handles its
-  // own errors internally; the .catch here is a final safety net. CDN
-  // converges within max-age=60 even if the purge silently fails.
-  void purgeProjectCdn(projectId).catch((err) =>
-    console.warn(`[publish] background purge crashed: ${(err as Error)?.message ?? String(err)}`),
-  )
+  // ─── Phase E — forget the old files, in Studio first and then the CDN ────
+  // Not awaited: publishing succeeds when the CDN does not answer, and then
+  // converges within max-age=60.
+  clearBrand(projectId)
 
   await recordAuditEvent(event, {
     organizationId: access.organization.id,

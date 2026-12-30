@@ -14,6 +14,7 @@ import { apiKey, orgSuspension, project } from '~~/server/db/schema'
 import { hashApiKey } from '~~/server/lib/api-keys'
 import { recordKeyUse } from '~~/server/lib/key-usage'
 import { recordCdnGraceCut } from '~~/server/lib/metrics'
+import { servedFile, servedKey } from '~~/server/lib/served'
 import { paths, getObjectAsBuffer, getObjectAsString } from '~~/server/lib/storage'
 import { TTLCache } from '~~/server/lib/ttl-cache'
 import { SlidingWindowRateLimiter } from '~~/server/lib/rate-limit'
@@ -29,17 +30,8 @@ const TOKEN_FILES = new Set(['tokens.json', 'tokens.css'])
 // In-memory caches scoped to this process. The CDN endpoint is on the hot
 // path — without these we'd round-trip the DB + S3 on every request.
 
-// Maps SHA-256(plaintext key) → { projectId, allowedOrigins, rateLimit }.
-// 30s TTL so revoked / rate-limit-bumped keys propagate quickly without
-// requiring a manual purge. 5000 entries max — the api_key table is bounded
-// in practice anyway.
-interface KeyMeta {
-  projectId: string
-  organizationId: string
-  allowedOrigins: string[]
-  rateLimit: number
-}
-const keyCache = new TTLCache<string, KeyMeta>(5000, 30_000)
+// The key and the file are in lib/served.ts, which publishing, going back and
+// stopping a key clear.
 
 // Org-suspension mirror (kontrakt §8a/§9, ToS §10.2): grace timestamp per org,
 // written by account's lifecycle callback. 60s TTL keeps the hot path off the
@@ -61,15 +53,6 @@ async function cdnCutAt(organizationId: string): Promise<number | null> {
   }
   return entry.graceUntil
 }
-
-// Maps the S3 path → { body, etag }. 60s TTL matches the public Cache-Control
-// we serve; any new publish overwrites the storage path so a stale cache entry
-// only sticks around for one window.
-interface BlobEntry {
-  body: string | Buffer
-  etag: string
-}
-const blobCache = new TTLCache<string, BlobEntry>(5000, 60_000)
 
 // Sliding window per key, sized to whatever rate_limit is configured per key
 // (defaults to 1000/min in the schema). Window matches the typical "requests
@@ -111,8 +94,7 @@ export default defineEventHandler(async (event) => {
 
   const hash = hashApiKey(key)
 
-  let meta = keyCache.get(hash)
-  if (!meta) {
+  const meta = await servedKey(hash, async () => {
     const [row] = await db
       .select({
         projectId: apiKey.projectId,
@@ -132,12 +114,9 @@ export default defineEventHandler(async (event) => {
     // Refused at runtime rather than narrowed with a cast: the type says the
     // column is nullable because it IS, and a cast would assert what the cell
     // below actually measures.
-    if (!row || row.projectId === null) {
-      throw createError({ statusCode: 401, statusMessage: 'Invalid API key' })
-    }
-    meta = { ...row, projectId: row.projectId }
-    keyCache.set(hash, meta)
-  }
+    return row && row.projectId !== null ? { ...row, projectId: row.projectId } : null
+  })
+  if (!meta) throw createError({ statusCode: 401, statusMessage: 'Invalid API key' })
 
   // The key was presented and accepted — that is what "used" means, so it is
   // recorded here rather than after the rate limit: a key being hammered past
@@ -223,13 +202,11 @@ export default defineEventHandler(async (event) => {
       ? p.currentJson
       : p.currentCss
 
-  let entry = blobCache.get(blobKey)
-  if (!entry) {
+  const entry = await servedFile(meta.projectId, file, async () => {
     const body = assetType ? await getObjectAsBuffer(blobKey) : await getObjectAsString(blobKey)
-    if (!body) throw createError({ statusCode: 404, statusMessage: 'Not published yet' })
-    entry = { body, etag: buildEtag(body) }
-    blobCache.set(blobKey, entry)
-  }
+    return body ? { body, etag: buildEtag(body) } : null
+  })
+  if (!entry) throw createError({ statusCode: 404, statusMessage: 'Not published yet' })
 
   const contentType = assetType ?? (file === 'tokens.json' ? 'application/json' : 'text/css')
   setHeader(event, 'Content-Type', contentType)

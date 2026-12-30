@@ -6,9 +6,9 @@ import { activeVersion, configVersion } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { assertBrandCapacity, claimBrandSlot } from '~~/server/lib/brand-quota'
 import { notifyBrandCountChanged } from '~~/server/lib/brand-hooks'
-import { purgeProjectCdn } from '~~/server/lib/bunny'
 import { makeLive, missingFiles } from '~~/server/lib/live-files'
 import { requireProjectAccess } from '~~/server/lib/project-access'
+import { clearBrand } from '~~/server/lib/served'
 import { getObjectAsString, paths } from '~~/server/lib/storage'
 import { renderTokensCss } from '~~/server/lib/css-renderer'
 import type { Tokens } from '~~/server/lib/tokens'
@@ -111,12 +111,7 @@ export default defineEventHandler(async (event) => {
       },
     })
 
-  // Same rationale as publish: purge the CDN so the rolled-back tokens are
-  // served immediately rather than after the 60s max-age expires. Dispatched
-  // via `void` so the activate response doesn't wait on the network RTT.
-  void purgeProjectCdn(projectId).catch((err) =>
-    console.warn(`[activate] background purge crashed: ${(err as Error)?.message ?? String(err)}`),
-  )
+  clearBrand(projectId)
 
   await recordAuditEvent(event, {
     organizationId: access.organization.id,

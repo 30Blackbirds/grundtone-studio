@@ -35,6 +35,7 @@ vi.mock('~~/server/db/schema', () => ({
     id: 'id',
     projectId: 'projectId',
     keyPrefix: 'keyPrefix',
+    keyHash: 'keyHash',
     keyType: 'keyType',
     revokedAt: 'revokedAt',
   },
@@ -48,6 +49,11 @@ vi.mock('~~/server/lib/pdp', () => ({
 const requireProjectAccess = vi.fn()
 vi.mock('~~/server/lib/project-access', () => ({
   requireProjectAccess: (...a: unknown[]) => requireProjectAccess(...a),
+}))
+
+const cleared: unknown[] = []
+vi.mock('~~/server/lib/served', () => ({
+  clearKey: (...a: unknown[]) => cleared.push(a),
 }))
 
 const auditEvents: Array<{ action: string; payload: Record<string, unknown> }> = []
@@ -79,8 +85,15 @@ function narrowedOn(): string[] {
 
 beforeEach(() => {
   wheres.length = 0
+  cleared.length = 0
   auditEvents.length = 0
-  updatedRow = { id: 'k-1', keyPrefix: 'pk_live', keyType: 'publishable', revokedAt: new Date() }
+  updatedRow = {
+    id: 'k-1',
+    keyPrefix: 'pk_live',
+    keyHash: 'hash-1',
+    keyType: 'publishable',
+    revokedAt: new Date(),
+  }
   revokeMachineProjectRole.mockReset()
   revokeMachineProjectRole.mockResolvedValue(undefined)
   requireProjectAccess.mockReset()
@@ -120,10 +133,16 @@ describe('revoking an API key', () => {
     expect(narrowedOn()).toEqual(expect.arrayContaining([`id=k-1`, `projectId=${PROJECT.id}`]))
   })
 
+  it('clears what is remembered for the key, and never answers with its hash', async () => {
+    expect(await revoke()).not.toHaveProperty('keyHash')
+    expect(cleared).toEqual([[PROJECT.id, { keyHash: 'hash-1', keyPrefix: 'pk_live' }]])
+  })
+
   it('404s when the key is not in this project, and writes NO audit event', async () => {
     updatedRow = null
     await expect(revoke()).rejects.toMatchObject({ statusCode: 404 })
     expect(auditEvents).toEqual([])
+    expect(cleared).toEqual([])
   })
 })
 

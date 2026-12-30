@@ -42,6 +42,10 @@ export class TTLCache<K, V> {
     this.store.delete(key)
   }
 
+  deleteWhere(matches: (key: K) => boolean): void {
+    for (const key of this.store.keys()) if (matches(key)) this.store.delete(key)
+  }
+
   clear(): void {
     this.store.clear()
   }
