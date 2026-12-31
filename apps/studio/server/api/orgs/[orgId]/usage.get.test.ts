@@ -55,6 +55,7 @@ vi.mock('~~/server/lib/usage', () => ({
 vi.mock('~~/server/lib/team-use', () => ({
   readTeamUse: async (_org: string, people: number) => ({ people }),
 }))
+vi.mock('~~/server/lib/clear-cdn', () => ({ lastClearedAt: async (org: string) => `of ${org}` }))
 vi.mock('~~/server/lib/cdn-counts', () => ({
   countingSource: async () => ({ cdn: false, cdnReadUntil: null }),
 }))
@@ -89,6 +90,7 @@ describe('GET /api/orgs/[orgId]/usage', () => {
     })
     expect(asked[0]!.days).toBe(30)
     expect(answer).toMatchObject({ team: { people: 3 }, counting: { cdn: false } })
+    expect(answer.cdnClearedAt).toBe('of org-1')
   })
 
   it('lists the keys that make brands only for those who may make them', async () => {
@@ -106,6 +108,7 @@ describe('GET /api/orgs/[orgId]/usage', () => {
     const answer = await get(query)
     expect(scope()).toMatchObject({ brandIds, teamKeys: 'none' })
     expect(answer.team).toBeNull()
+    expect(answer.cdnClearedAt).toBeNull()
   })
 
   it('🔴 a brand the caller may not see is not found, as one that is not there', async () => {

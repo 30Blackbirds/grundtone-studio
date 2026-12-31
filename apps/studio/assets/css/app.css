@@ -902,14 +902,12 @@ main {
   content: '';
   grid-column: 1 / -1;
   width: calc(var(--share) * 100%);
-  min-width: 2px;
+
+  /* A little can be seen, and nothing is nothing. */
+  min-width: min(2px, var(--share) * 1000px);
   height: 0.5rem;
   background-color: var(--mark);
   border-radius: 0 4px 4px 0;
-}
-
-.usage-team {
-  max-width: 40rem;
 }
 
 .usage-facts {
@@ -926,6 +924,7 @@ main {
 
 .usage-facts dd {
   margin: 0;
+  text-align: right;
   font-weight: 600;
 }
 

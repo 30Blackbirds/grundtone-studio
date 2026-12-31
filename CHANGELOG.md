@@ -25,6 +25,10 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **The CDN on the dashboard:** its address, the share of calls it answered itself, and when a
+  person last cleared it. An owner can clear the files of the team, at most once a minute
+  (`POST /api/orgs/{id}/cdn/clear`); it is written in the activity log. Works with Bunny.net, the
+  one CDN Studio can clear. Without one, the page says who delivers the files.
 - **A dashboard for each team,** for everyone in it but billing: calls for files and calls to the
   API for each day, data delivered, refused calls, what apps fetch, each app against its limit, and
   what the team uses. Choose 7, 30 or 90 days, a client or a brand, and get the days as CSV. An app

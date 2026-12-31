@@ -7,6 +7,7 @@
 
   const { t } = useI18n()
   const route = useRoute()
+  const { activeOrg, isOwner } = useOrgContext()
   const slug = computed(() => route.params.slug as string)
   const { days, client, brand, choose, data, error, status, refresh, noAccess } = useTeamUsage(slug)
 
@@ -101,7 +102,10 @@
         :usage="data.usage"
         :brands="brands"
         :slug="slug"
+        :org-id="activeOrg!.id"
+        :is-owner="isOwner"
         :aria-busy="status === 'pending'"
+        @cleared="refresh()"
       />
     </template>
   </section>

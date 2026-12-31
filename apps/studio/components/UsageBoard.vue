@@ -1,22 +1,28 @@
 <script setup lang="ts">
+  import type { TeamUsage } from '~~/composables/useTeamUsage'
   import type { BrandSummary } from '~~/server/lib/brands'
-  import type { CountingSource } from '~~/server/lib/cdn-counts'
-  import type { TeamUse } from '~~/server/lib/team-use'
-  import type { Usage, UsageApp } from '~~/server/lib/usage'
+  import type { UsageApp } from '~~/server/lib/usage'
   import { fieldStyle } from '~~/utils/tones'
   import { addUp, changePerDay, dataSize, shortDay } from '~~/utils/usage-view'
 
   // The numbers of a team, a client or a brand, for the chosen period.
   const props = defineProps<{
-    usage: Usage & { counting: CountingSource; team: TeamUse | null }
+    usage: TeamUsage
     brands: BrandSummary[]
     slug: string
+    orgId: string
+    isOwner: boolean
   }>()
+  defineEmits<{ cleared: [] }>()
 
   const { t, locale } = useI18n()
   const number = (n: number) => n.toLocaleString(locale.value)
   const sums = computed(() => addUp(props.usage.days))
   const change = computed(() => changePerDay(props.usage.days, props.usage.before))
+  // Rounded down: 100 % would say that no call reached Studio.
+  const answered = computed(() =>
+    sums.value.files ? Math.floor((props.usage.answeredByCdn / sums.value.files) * 100) : null,
+  )
   const quiet = computed(() => !sums.value.files && !sums.value.api)
 
   const figures = computed(() => [
@@ -198,18 +204,28 @@
       </GTTable>
     </section>
 
-    <section v-if="teamFacts.length" class="usage-team">
-      <h2 class="mt-0">{{ t('usage.team.title') }}</h2>
-      <dl class="usage-facts">
-        <div v-for="fact in teamFacts" :key="fact.key">
-          <dt>
-            <NuxtLink v-if="fact.to" :to="fact.to">{{ t(`usage.team.${fact.key}`) }}</NuxtLink>
-            <template v-else>{{ t(`usage.team.${fact.key}`) }}</template>
-          </dt>
-          <dd>{{ fact.value }}</dd>
-        </div>
-      </dl>
-    </section>
+    <div v-if="teamFacts.length" class="usage-pair">
+      <section>
+        <h2 class="mt-0">{{ t('usage.team.title') }}</h2>
+        <dl class="usage-facts">
+          <div v-for="fact in teamFacts" :key="fact.key">
+            <dt>
+              <NuxtLink v-if="fact.to" :to="fact.to">{{ t(`usage.team.${fact.key}`) }}</NuxtLink>
+              <template v-else>{{ t(`usage.team.${fact.key}`) }}</template>
+            </dt>
+            <dd>{{ fact.value }}</dd>
+          </div>
+        </dl>
+      </section>
+      <UsageCdn
+        :org-id="orgId"
+        :counting="usage.counting"
+        :answered="answered"
+        :cleared-at="usage.cdnClearedAt"
+        :can-clear="isOwner"
+        @cleared="$emit('cleared')"
+      />
+    </div>
 
     <div class="text-secondary text-sm">
       <p v-if="counting" class="mt-0">{{ counting }}</p>
