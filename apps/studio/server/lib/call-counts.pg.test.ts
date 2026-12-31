@@ -131,4 +131,12 @@ describe.skipIf(!DATABASE_URL)('counted calls are saved (real Postgres)', () => 
     expect(await lib.deleteOldCallCounts(new Date('2026-03-31T12:00:00Z'))).toBeGreaterThan(0)
     expect((await saved()).map((r) => r.day)).toEqual(['2025-02-28', '2026-03-31'])
   })
+
+  it('deletes how close a key was to its limit after the same time', async () => {
+    const load = (day: string) => ({ keyId: keys[0]!, day, busiest: 1, limited: 0 })
+    await db.transaction((tx) => lib.addLoadsToSaved(tx, [load('2025-02-27'), load('2025-02-28')]))
+    await lib.deleteOldCallCounts(new Date('2026-03-31T12:00:00Z'))
+    const left = await db.select().from(schema.keyLoad).where(eq(schema.keyLoad.keyId, keys[0]!))
+    expect(left.map((r) => r.day)).toEqual(['2025-02-28'])
+  })
 })

@@ -48,7 +48,7 @@ export async function authenticateMachineKey(event: H3Event): Promise<void> {
   recordKeyUse(keyHash)
   countCall(event, row.id, 'api')
 
-  enforceKeyRateLimit(event, keyHash, row.rateLimit)
+  enforceKeyRateLimit(event, { ...row, keyHash })
 
   await actAsMachine(event, row)
 }

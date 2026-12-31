@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { apiKey, cdnLogRead } from '~~/server/db/schema'
 import { hashApiKey } from './api-keys'
+import { hasCdn } from './bunny'
 import { bunnyLog, LOG_KEPT_MS, type CdnCall, type CdnLog } from './bunny-log'
 import { addToSaved, CallSums, isRefusal, kindOfFile, utcDay } from './call-counts'
 
@@ -108,4 +109,18 @@ export async function countCdnCalls(
     hours += 1
   }
   return { hours, readUntil: new Date(saved) }
+}
+
+export interface CountingSource {
+  /** There is a CDN in front, as far as Studio knows. */
+  cdn: boolean
+  /** The calls the CDN answered are counted until then; null when they are not counted. */
+  cdnReadUntil: string | null
+}
+
+/** What the sums hold, for the one who reads them. */
+export async function countingSource(): Promise<CountingSource> {
+  const log = bunnyLog()
+  const [read] = log ? await db.select().from(cdnLogRead).where(eq(cdnLogRead.log, log.id)) : []
+  return { cdn: hasCdn() || log !== null, cdnReadUntil: read?.readUntil.toISOString() ?? null }
 }

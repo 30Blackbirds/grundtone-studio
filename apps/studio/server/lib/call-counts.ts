@@ -1,8 +1,9 @@
 import { inArray, lt, sql } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import { db } from '~~/server/db'
-import { apiKey, callCount } from '~~/server/db/schema'
+import { apiKey, callCount, keyLoad } from '~~/server/db/schema'
 import { FONT_FILE } from './asset-upload'
+import type { RateLimitResult } from './rate-limit'
 
 // How much each key is used: calls, refusals and bytes for a key, a day (UTC)
 // and a kind of file. Only sums, never who called or from where.
@@ -67,7 +68,47 @@ export class CallSums {
   }
 }
 
+export interface KeyLoad {
+  keyId: string
+  /** YYYY-MM-DD in UTC. */
+  day: string
+  /** The most calls let through in any 60 seconds. With several servers: at one of them, as the limit is. */
+  busiest: number
+  /** Calls turned away because of the limit. */
+  limited: number
+}
+
+class KeyLoads {
+  private readonly loads = new Map<string, KeyLoad>()
+
+  add(load: KeyLoad): void {
+    const id = `${load.keyId}/${load.day}`
+    const known = this.loads.get(id)
+    if (!known) {
+      this.loads.set(id, { ...load })
+      return
+    }
+    known.busiest = Math.max(known.busiest, load.busiest)
+    known.limited += load.limited
+  }
+
+  rows(): KeyLoad[] {
+    return [...this.loads].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, load]) => load)
+  }
+}
+
 let waiting = new CallSums()
+let waitingLoads = new KeyLoads()
+
+/** Notes how close a key is to its limit. Called with each answer of the limiter. */
+export function countLoad(keyId: string, limit: number, result: RateLimitResult): void {
+  waitingLoads.add({
+    keyId,
+    day: utcDay(new Date()),
+    busiest: limit - result.remaining,
+    limited: result.ok ? 0 : 1,
+  })
+}
 
 /**
  * Counts this call when its answer has been sent. Called where a key is
@@ -99,9 +140,9 @@ export function countCall(event: H3Event, keyId: string, kind: CallKind): void {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
-/** Adds the sums to what is saved. Those of a key that is deleted are dropped. */
-export async function addToSaved(tx: Tx, rows: CallSum[]): Promise<void> {
-  if (rows.length === 0) return
+/** The rows whose key is still there. */
+async function ofKeptKeys<Row extends { keyId: string }>(tx: Tx, rows: Row[]): Promise<Row[]> {
+  if (rows.length === 0) return []
   const kept = await tx
     .select({ id: apiKey.id })
     .from(apiKey)
@@ -110,7 +151,12 @@ export async function addToSaved(tx: Tx, rows: CallSum[]): Promise<void> {
     // One that is being deleted is passed over: waiting for it could stop the delete.
     .for('key share', { skipLocked: true })
   const ids = new Set(kept.map((key) => key.id))
-  const values = rows.filter((row) => ids.has(row.keyId))
+  return rows.filter((row) => ids.has(row.keyId))
+}
+
+/** Adds the sums to what is saved. Those of a key that is deleted are dropped. */
+export async function addToSaved(tx: Tx, rows: CallSum[]): Promise<void> {
+  const values = await ofKeptKeys(tx, rows)
   for (let i = 0; i < values.length; i += ROWS_AT_ONCE) {
     await tx
       .insert(callCount)
@@ -126,14 +172,36 @@ export async function addToSaved(tx: Tx, rows: CallSum[]): Promise<void> {
   }
 }
 
+export async function addLoadsToSaved(tx: Tx, loads: KeyLoad[]): Promise<void> {
+  const values = await ofKeptKeys(tx, loads)
+  for (let i = 0; i < values.length; i += ROWS_AT_ONCE) {
+    await tx
+      .insert(keyLoad)
+      .values(values.slice(i, i + ROWS_AT_ONCE))
+      .onConflictDoUpdate({
+        target: [keyLoad.keyId, keyLoad.day],
+        set: {
+          busiest: sql`greatest(${keyLoad.busiest}, excluded.busiest)`,
+          limited: sql`${keyLoad.limited} + excluded.limited`,
+        },
+      })
+  }
+}
+
 async function writeWaiting(): Promise<void> {
   const rows = waiting.rows()
+  const loads = waitingLoads.rows()
   waiting = new CallSums()
-  if (rows.length === 0) return
+  waitingLoads = new KeyLoads()
+  if (rows.length === 0 && loads.length === 0) return
   try {
-    await db.transaction((tx) => addToSaved(tx, rows))
+    await db.transaction(async (tx) => {
+      await addToSaved(tx, rows)
+      await addLoadsToSaved(tx, loads)
+    })
   } catch (err) {
     for (const row of rows) waiting.add(row)
+    for (const load of loads) waitingLoads.add(load)
     // The cause only: the outer message repeats the query with its values.
     const cause = (err as Error)?.cause ?? err
     console.warn(
@@ -151,14 +219,14 @@ export function saveCallCounts(): Promise<void> {
 }
 
 export async function deleteOldCallCounts(now = new Date()): Promise<number> {
-  const deleted = await db
+  const oldest = sql`(${utcDay(now)}::date - make_interval(months => ${KEEP_MONTHS}::int))::date`
+  const calls = await db
     .delete(callCount)
-    .where(
-      lt(
-        callCount.day,
-        sql`(${utcDay(now)}::date - make_interval(months => ${KEEP_MONTHS}::int))::date`,
-      ),
-    )
+    .where(lt(callCount.day, oldest))
     .returning({ day: callCount.day })
-  return deleted.length
+  const loads = await db
+    .delete(keyLoad)
+    .where(lt(keyLoad.day, oldest))
+    .returning({ day: keyLoad.day })
+  return calls.length + loads.length
 }

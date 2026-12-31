@@ -30,6 +30,9 @@ user-facing change rather than a single release tag. The companion SDK
   address, a browser or a visitor, and they are deleted after 13 months. Counting happens after the
   answer is sent and is written once a minute, so it cannot delay or stop a delivery. Nothing shows
   the numbers yet. Adds the tables `call_count` and `cdn_log_read`.
+- **How close each key comes to its limit is kept too:** the most calls in a minute and how many
+  were turned away, for each day. `GET /api/orgs/{id}/usage` answers with the numbers of a team, a
+  client or a brand for 7, 30 or 90 days. Adds the table `key_load`.
 - **Calls that Bunny.net answers itself are counted too,** when `BUNNY_PULL_ZONE_ID` is set and
   logging is on for the pull zone. Studio reads the log once an hour and saves only sums. Without
   it, and with any other CDN, only the calls that reach Studio are counted.

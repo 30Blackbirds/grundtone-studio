@@ -82,7 +82,7 @@ export async function authenticateProvisioningKey(event: H3Event): Promise<void>
   recordKeyUse(keyHash)
   countCall(event, row.id, 'api')
 
-  enforceKeyRateLimit(event, keyHash, row.rateLimit)
+  enforceKeyRateLimit(event, { ...row, keyHash })
 
   // 🔴 THE PLAN GATE SITS HERE, AT AUTHENTICATION, FOR THE SAME REASON THE RATE
   // LIMIT DOES: it is a property of the ORG the key belongs to, and this is the

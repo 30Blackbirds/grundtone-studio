@@ -190,6 +190,26 @@ describe.skipIf(!DATABASE_URL)('calls the CDN answered (real Postgres)', () => {
     expect(await saved()).toMatchObject([{ calls: 1 }])
   })
 
+  it('says until when the calls the CDN answered are counted', async () => {
+    vi.stubEnv('BUNNY_PURGE_API_KEY', '')
+    vi.stubEnv('BUNNY_PULL_ZONE_ID', '')
+    expect(await lib.countingSource()).toEqual({ cdn: false, cdnReadUntil: null })
+    vi.stubEnv('BUNNY_PURGE_API_KEY', 'x')
+    vi.stubEnv('NUXT_PUBLIC_CDN_BASE', 'https://cdn.example.test')
+    expect(await lib.countingSource()).toEqual({ cdn: true, cdnReadUntil: null })
+    const zone = randomUUID()
+    vi.stubEnv('BUNNY_PULL_ZONE_ID', zone)
+    const readUntil = new Date('2026-12-31T10:00:00Z')
+    const log = `bunny/${zone}`
+    await db.insert(schema.cdnLogRead).values({ log, readUntil })
+    expect(await lib.countingSource()).toEqual({
+      cdn: true,
+      cdnReadUntil: '2026-12-31T10:00:00.000Z',
+    })
+    await db.delete(schema.cdnLogRead).where(eq(schema.cdnLogRead.log, log))
+    vi.unstubAllEnvs()
+  })
+
   it('does nothing without a log', async () => {
     expect(await lib.countCdnCalls(NOW, null)).toBeNull()
   })
