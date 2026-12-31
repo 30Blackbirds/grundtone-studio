@@ -12,6 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { ProjectLink } from '../../lib/project-link'
+import type { AppKind } from '../../../utils/app-kinds'
 import type { ContrastWarning } from '../../../utils/contrast-pairs'
 import type { ThemeSource } from '../../../utils/theme-source'
 
@@ -157,6 +158,8 @@ export const apiKey = pgTable(
     keyHash: text().notNull(),
     keyPrefix: text().notNull(),
     keyType: text().notNull().default('publishable'),
+    // What the app is made with: one of APP_KINDS. Null for a key that is not for an app.
+    appKind: text().$type<AppKind>().default('website'),
     environment: text().notNull().default('live'),
     allowedOrigins: jsonb()
       .$type<string[]>()

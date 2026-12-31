@@ -1,9 +1,10 @@
 <script setup lang="ts">
   import { KEY_NAME_MAX } from '~~/lib/limits'
+  import { APP_KINDS, type AppKind } from '~~/utils/app-kinds'
   import { keyLabel } from '~~/utils/app-key'
   import { MAX_KEY_DOMAINS, parseKeyDomains } from '~~/utils/key-domains'
 
-  // Makes a key, or changes the name and the domains of the one in `editing`.
+  // Makes a key, or changes the name, the kind and the domains of the one in `editing`.
   // Without `canManage` it makes a test key for an app, and offers nothing else.
   const props = defineProps<{
     projectId: string
@@ -36,7 +37,14 @@
   const newName = ref('')
   const firstEnv = () => (props.canManage ? 'live' : 'test')
   const newEnv = ref<'live' | 'test'>(firstEnv())
-  const newKeyType = ref<'publishable' | 'secret'>('publishable')
+  // One question for both: what is it that gets connected.
+  const kind = ref<AppKind | 'server'>('website')
+  const newKeyType = computed(() => (kind.value === 'server' ? 'secret' : 'publishable'))
+  const kinds = computed(() =>
+    [...APP_KINDS, ...(props.canManage && !props.editing ? (['server'] as const) : [])].map(
+      (value) => ({ value, label: t(`appKinds.${value}.label`) }),
+    ),
+  )
   const newOrigins = ref('')
   // GTInput's model is string-typed even for type="number". Store as string,
   // coerce + clamp at submit time. Default '1000' matches the DB-level default
@@ -76,7 +84,10 @@
           method: 'PATCH',
           body: {
             name: newName.value.trim(),
-            ...(newKeyType.value === 'publishable' && { allowedOrigins: domains.value.domains }),
+            ...(kind.value !== 'server' && {
+              appKind: kind.value,
+              allowedOrigins: domains.value.domains,
+            }),
           },
         })
         emit('update:open', false)
@@ -89,6 +100,7 @@
           name: newName.value.trim(),
           environment: newEnv.value,
           keyType: newKeyType.value,
+          ...(kind.value !== 'server' && { appKind: kind.value }),
           allowedOrigins: newKeyType.value === 'publishable' ? domains.value.domains : [],
           // Server validates [1, 1_000_000] and 400s on violation; we
           // coerce + clamp client-side so out-of-range values never round-
@@ -113,7 +125,7 @@
       tried.value = false
       newName.value = props.editing?.name ?? ''
       newOrigins.value = props.editing?.allowedOrigins.join('\n') ?? ''
-      newKeyType.value = props.editing?.keyType ?? 'publishable'
+      kind.value = props.editing ? (props.editing.appKind ?? 'server') : 'website'
       newEnv.value = firstEnv()
       newRateLimit.value = DEFAULT_RATE_LIMIT
     },
@@ -128,6 +140,14 @@
     @update:open="emit('update:open', $event)"
   >
     <form class="flex flex-col gap-4" novalidate @submit.prevent="save">
+      <GTSelect
+        v-if="!editing || editing.appKind"
+        v-model="kind"
+        :label="t('apiKeys.kind')"
+        :help-text="t(`appKinds.${kind}.help`)"
+        :options="kinds"
+        placeholder=""
+      />
       <GTInput
         v-model="newName"
         :label="t('apiKeys.name')"
@@ -137,24 +157,12 @@
         autocomplete="off"
         required
       />
-      <GTRadioGroup
-        v-if="canManage && !editing"
-        v-model="newKeyType"
-        :label="t('apiKeys.keyType')"
-        :options="[
-          {
-            value: 'publishable',
-            label: t('apiKeys.typePublishable'),
-            hint: t('apiKeys.typePublishableHint'),
-          },
-          { value: 'secret', label: t('apiKeys.typeSecret'), hint: t('apiKeys.typeSecretHint') },
-        ]"
-      />
       <GTSelect
         v-if="canManage && !editing"
         v-model="newEnv"
         :label="t('apiKeys.environment')"
         :help-text="newKeyType === 'publishable' ? t('apiKeys.envTooltip') : undefined"
+        placeholder=""
         :options="[
           { value: 'live', label: t('apiKeys.envLive') },
           { value: 'test', label: t('apiKeys.envTest') },

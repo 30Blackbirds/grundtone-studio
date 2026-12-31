@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { appSnippets, installSnippets, NEEDS_PACKAGE, SPA_ONLY_MARKER } from './install-snippets'
+import da from '../i18n/locales/da.json'
+import en from '../i18n/locales/en.json'
+import { APP_KINDS, type AppKind } from './app-kinds'
+import {
+  connectSteps,
+  curlSnippet,
+  installSnippets,
+  NEEDS_PACKAGE,
+  SPA_ONLY_MARKER,
+} from './install-snippets'
 
 const snippets = installSnippets({
   cdnBase: 'https://cdn.example.test',
@@ -55,18 +64,46 @@ describe('integration guide: SSR frameworks get the brand in the server-rendered
 })
 
 describe('the code next to a key', () => {
-  const code = appSnippets({ cdnBase: 'https://studio.example', sampleKey: 'pk_live_whole' })
+  const input = { cdnBase: 'https://studio.example', sampleKey: 'pk_live_whole' }
+  const all = APP_KINDS.map((kind) => [kind, connectSteps(kind, input)] as const)
 
-  it('has the stylesheet first, and the key and the address of this Studio in each', () => {
-    expect(Object.keys(code)[0]).toBe('html')
-    expect(code.html).toMatch(/^<link rel="stylesheet"/)
-    for (const text of Object.values(code)) {
-      expect(text).toContain('https://studio.example/k/pk_live_whole/tokens.')
+  it.each(all)('%s: has the key and the address of this Studio in every step', (_kind, steps) => {
+    expect(steps.length).toBeGreaterThan(0)
+    for (const { code } of steps) {
+      expect(code).toContain('https://studio.example/k/pk_live_whole/tokens.css')
     }
   })
 
-  it('never needs the client package, which cannot be installed yet', () => {
-    expect(Object.values(code).join()).not.toContain('@grundtone/')
+  it.each(all)(
+    '%s: is offered because it needs no package, which cannot be had yet',
+    (_k, steps) => {
+      expect(steps.map((s) => s.code).join()).not.toMatch(/@grundtone\/|npm |import /)
+    },
+  )
+
+  it.each(all)('%s: says where each piece goes, in both languages', (kind, steps) => {
+    for (const texts of [da, en]) {
+      expect(texts.appKinds[kind].label).toBeTruthy()
+      for (const { id } of steps) expect(texts.install.steps[id]).toBeTruthy()
+    }
+  })
+
+  it('has one step for each way an app of the kind can be made', () => {
+    const files = (kind: AppKind) => connectSteps(kind, input).map((s) => [s.id, s.file])
+    expect(files('website')).toEqual([['head', undefined]])
+    expect(files('vue')).toEqual([
+      ['nuxt', 'app.vue'],
+      ['vueOnly', 'index.html'],
+    ])
+    expect(files('react')).toEqual([
+      ['next', 'app/layout.tsx'],
+      ['reactOnly', 'index.html'],
+    ])
+    expect(files('javascript')).toEqual([['entry', undefined]])
+  })
+
+  it('curl gets the values', () => {
+    expect(curlSnippet(input)).toBe('curl https://studio.example/k/pk_live_whole/tokens.json')
   })
 })
 

@@ -6,7 +6,12 @@ import { apiKey, project } from '~~/server/db/schema'
 import { generateApiKey } from '~~/server/lib/api-keys'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { API_KEY_ENVIRONMENTS } from '~~/server/lib/constants'
-import { auditKeyLabel, keyDomainsSchema, keyNameSchema } from '~~/server/lib/key-access'
+import {
+  appKindSchema,
+  auditKeyLabel,
+  keyDomainsSchema,
+  keyNameSchema,
+} from '~~/server/lib/key-access'
 
 // Mint a publishable (`pk_`) key for a project, using a provisioning key
 // (KH-964 AC-C1).
@@ -33,6 +38,7 @@ const bodySchema = z.object({
   // Optional here: scripts made keys before keys had names.
   name: keyNameSchema.optional(),
   environment: z.enum(API_KEY_ENVIRONMENTS).default(API_KEY_ENVIRONMENTS[0]),
+  appKind: appKindSchema.default('website'),
   allowedOrigins: keyDomainsSchema.default([]),
   rateLimit: z.number().int().min(1).max(1_000_000).default(1000),
 })
@@ -42,7 +48,7 @@ defineRouteMeta({
     summary:
       'Minter en publishable (pk_) nøgle for et projekt via en provisioning-nøgle. Projektet skal tilhøre nøglens org.',
     description:
-      'Genererer en pk_-nøgle til projektet og returnerer plaintext én gang. Autorisationen er provisioning-nøglen plus at projektet tilhører dens organisation — ikke en projekt-rolle, da en maskine aldrig holder project.admin. Rate-limit: nøglens rateLimit-kald pr. 60 s-vindue (default 1000, sættes pr. nøgle ved oprettelse); over grænsen svares 429 med Retry-After-header og code: rate_limit_exceeded.',
+      'Genererer en pk_-nøgle til projektet og returnerer plaintext én gang. appKind er website (standard), vue, react eller javascript. Autorisationen er provisioning-nøglen plus at projektet tilhører dens organisation — ikke en projekt-rolle, da en maskine aldrig holder project.admin. Rate-limit: nøglens rateLimit-kald pr. 60 s-vindue (default 1000, sættes pr. nøgle ved oprettelse); over grænsen svares 429 med Retry-After-header og code: rate_limit_exceeded.',
     tags: ['Org', 'Provisioning', 'API-keys'],
   },
 })
@@ -106,6 +112,7 @@ export default defineEventHandler(async (event) => {
       keyHash: generated.hash,
       keyPrefix: generated.prefix,
       keyType: 'publishable',
+      appKind: parsed.data.appKind,
       environment: parsed.data.environment,
       allowedOrigins: parsed.data.allowedOrigins,
       rateLimit: parsed.data.rateLimit,
@@ -119,6 +126,7 @@ export default defineEventHandler(async (event) => {
       name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
+      appKind: apiKey.appKind,
       environment: apiKey.environment,
       allowedOrigins: apiKey.allowedOrigins,
       rateLimit: apiKey.rateLimit,
@@ -134,6 +142,7 @@ export default defineEventHandler(async (event) => {
     after: {
       name: created.name,
       keyType: created.keyType,
+      appKind: created.appKind,
       environment: created.environment,
       allowedOrigins: created.allowedOrigins,
       rateLimit: created.rateLimit,

@@ -6,11 +6,14 @@ import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
 import { requireProjectAccess, type ProjectAccess } from '~~/server/lib/project-access'
 import { requirePerson } from '~~/server/lib/require-person'
+import { APP_KINDS } from '~~/utils/app-kinds'
 import { MAX_KEY_DOMAINS } from '~~/utils/key-domains'
 import { showsDraft } from '~~/utils/app-key'
 
 export const keyNameSchema = z.string().trim().min(1).max(KEY_NAME_MAX)
 export const keyDomainsSchema = z.array(z.string().min(1).max(200)).max(MAX_KEY_DOMAINS)
+
+export const appKindSchema = z.enum(APP_KINDS)
 
 type KeyKind = Parameters<typeof showsDraft>[0]
 

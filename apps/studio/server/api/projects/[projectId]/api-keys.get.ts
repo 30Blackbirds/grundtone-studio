@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
       name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
+      appKind: apiKey.appKind,
       environment: apiKey.environment,
       allowedOrigins: apiKey.allowedOrigins,
       rateLimit: apiKey.rateLimit,

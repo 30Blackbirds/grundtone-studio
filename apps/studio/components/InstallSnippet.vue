@@ -1,36 +1,39 @@
 <script setup lang="ts">
-  import { appSnippets, type AppSnippetId } from '~~/utils/install-snippets'
+  import { APP_KINDS, type AppKind } from '~~/utils/app-kinds'
+  import { curlSnippet } from '~~/utils/install-snippets'
 
   const props = defineProps<{
     /** A key in full, or null: then the code says where the key goes. */
     apiKey: string | null
+    /** The kind of the app the key is for. Without it every kind can be chosen. */
+    kind?: AppKind
+    /** The key gets the draft, not what is published. */
+    draft?: boolean
     /** Where to publish, when nothing is live and the code would give nothing yet. */
     publishPath?: string
   }>()
   const { t } = useI18n()
-
-  // One source with the guide (KH-1178).
   const cdnBase = useCdnBase()
 
-  const snippets = computed(() =>
-    appSnippets({ cdnBase: cdnBase.value, sampleKey: props.apiKey ?? t('install.keyPlace') }),
+  const curl = computed(() =>
+    curlSnippet({ cdnBase: cdnBase.value, sampleKey: props.apiKey ?? t('install.keyPlace') }),
   )
-
-  // Only where the code has one file it belongs in; curl goes in a terminal.
-  const TABS: { id: AppSnippetId; language: string; file?: string }[] = [
-    { id: 'html', language: 'html', file: 'index.html' },
-    { id: 'nuxt', language: 'vue', file: 'app.vue' },
-    { id: 'next', language: 'tsx', file: 'app/layout.tsx' },
-    { id: 'curl', language: 'sh' },
-  ]
 </script>
 
 <template>
   <section class="flex flex-col gap-4">
     <header>
-      <h2 class="m-0">{{ t('install.title') }}</h2>
+      <h2 class="m-0">
+        {{
+          kind ? t('install.titleKind', { kind: t(`appKinds.${kind}.label`) }) : t('install.title')
+        }}
+      </h2>
       <p class="m-0 mt-2">
-        {{ apiKey ? t('install.introKey') : t('install.intro', { place: t('install.keyPlace') }) }}
+        {{
+          apiKey
+            ? t(draft ? 'install.introTestKey' : 'install.introKey')
+            : t('install.intro', { place: t('install.keyPlace') })
+        }}
       </p>
     </header>
     <GTAlert v-if="publishPath" variant="info">
@@ -38,10 +41,15 @@
       <NuxtLink :to="publishPath">{{ t('publish.open') }}</NuxtLink>
     </GTAlert>
 
-    <GTTabs :tabs="TABS.map(({ id }) => ({ id, label: t(`install.${id}`) }))">
-      <GTTabPanel v-for="tab in TABS" :id="tab.id" :key="tab.id">
-        <CodeBlock :code="snippets[tab.id]" :language="tab.language" :label="tab.file" />
+    <ConnectCode v-if="kind" :kind="kind" :api-key="apiKey" />
+    <GTTabs v-else :tabs="APP_KINDS.map((id) => ({ id, label: t(`appKinds.${id}.label`) }))">
+      <GTTabPanel v-for="id in APP_KINDS" :id="id" :key="id">
+        <ConnectCode :kind="id" :api-key="apiKey" />
       </GTTabPanel>
     </GTTabs>
+
+    <GTDetails :summary="t('install.curl')" variant="subtle">
+      <CodeBlock :code="curl" language="sh" />
+    </GTDetails>
   </section>
 </template>

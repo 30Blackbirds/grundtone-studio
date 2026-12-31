@@ -6,6 +6,7 @@ import { Suspense, computed, defineComponent, h, ref } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import { useApiKeys } from '../composables/useApiKeys'
 import { CHECK_EVERY_MS, useKeyActivity } from '../composables/useKeyActivity'
+import ConnectCode from './ConnectCode.vue'
 import KeyDialog from './KeyDialog.vue'
 import NewKeyNotice from './NewKeyNotice.vue'
 import TryDraft from './TryDraft.vue'
@@ -28,6 +29,7 @@ const key = (over: object = {}) => ({
   name: 'Black Dog shop, test',
   keyPrefix: 'pk_test_abc',
   keyType: 'publishable',
+  appKind: 'website',
   environment: 'test',
   allowedOrigins: ['acme.com'],
   rateLimit: 1000,
@@ -80,7 +82,7 @@ async function open(props: object = {}) {
             }),
         }),
     },
-    { global: { components: { ...uiStubs, KeyDialog, NewKeyNotice, CodeBlock } } },
+    { global: { components: { ...uiStubs, ConnectCode, KeyDialog, NewKeyNotice, CodeBlock } } },
   )
   await flushPromises()
   return {
@@ -139,6 +141,13 @@ describe('the key and the code', () => {
     expect(code()).toContain('/k/install.keyPlace/tokens.css')
     expect(code()).not.toContain('pk_test_abc')
     expect(w.text()).toContain('acme.com')
+  })
+
+  it('the code fits the kind of app', async () => {
+    keys = [key({ appKind: 'react' })]
+    const { w, code } = await open()
+    expect(code()).toContain('RootLayout')
+    expect(w.text()).toContain('install.steps.next')
   })
 
   it('can add the site that was refused', async () => {

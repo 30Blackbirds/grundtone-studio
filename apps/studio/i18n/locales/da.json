@@ -300,7 +300,7 @@
       "theme": "Tema",
       "versions": "Versioner",
       "posts": "Opslag og bannere",
-      "keys": "API-nøgler",
+      "keys": "Apps og nøgler",
       "people": "Personer",
       "publish": "Publicér",
       "try": "Prøv kladden"
@@ -309,7 +309,7 @@
     "draftWaiting": "Kladde, der ikke er publiceret",
     "notFound": "Brandet blev ikke fundet",
     "loadFailed": "Brandet kunne ikke hentes. Genindlæs siden, og prøv igen.",
-    "keysAdminOnly": "Kun redaktører og administratorer af brandet kan se API-nøgler",
+    "keysAdminOnly": "Kun redaktører og administratorer af brandet kan se apps og nøgler",
     "keysAdminOnlyBody": "Bed en ejer eller manager i teamet om en nøgle eller om at blive redaktør.",
     "state": {
       "unsaved": "Ikke gemt",
@@ -381,15 +381,22 @@
     "empty": "Der er ikke noget her endnu."
   },
   "install": {
-    "title": "Forbind din app",
-    "intro": "Sæt din egen nøgle ind, hvor der står {place}. Hele nøglen vises kun, når du laver den.",
+    "title": "Sådan forbinder du",
+    "intro": "Sæt din egen nøgle ind, hvor der står {place}. Hele nøglen vises kun, når du laver den. Når I publicerer, får appen selv den nye version.",
     "curl": "Prøv med curl",
-    "introKey": "Din nye nøgle står allerede i koden. Vælg det, der passer til din app.",
+    "introKey": "Din nye nøgle står allerede i koden. Når I publicerer, får appen selv den nye version.",
     "keyPlace": "din-nøgle-her",
-    "html": "HTML",
-    "nuxt": "Nuxt",
-    "next": "Next.js",
-    "notPublished": "Koden virker, når temaet er publiceret første gang."
+    "notPublished": "Koden virker, når temaet er publiceret første gang.",
+    "titleKind": "Sådan forbinder du: {kind}",
+    "steps": {
+      "head": "Læg det her i head på hver side.",
+      "nuxt": "Med Nuxt: læg useHead i scriptet i app.vue.",
+      "vueOnly": "Uden Nuxt: læg det her i head i index.html.",
+      "next": "Med Next.js: læg linket i app/layout.tsx.",
+      "reactOnly": "Med Vite og andre, der starter fra index.html: læg det her i head i den.",
+      "entry": "Læg det her i head i den HTML-fil, din app starter fra."
+    },
+    "introTestKey": "Din nye testnøgle står allerede i koden. Den viser kladden, hver gang den gemmes, så brug den kun i en udgave af appen, som andre ikke ser."
   },
   "versions": {
     "title": "Versioner",
@@ -736,17 +743,14 @@
     "changeOther": "Ingen farve her kan læses. Ret {other} i stedet."
   },
   "apiKeys": {
-    "title": "API-nøgler",
-    "create": "Opret nøgle",
-    "generate": "Opret nøgle",
+    "title": "Her bruges brandet",
+    "create": "Forbind en app",
+    "generate": "Forbind",
     "projectId": "Brand-id",
     "projectIdHelp": "Kommandolinje-værktøjet og API’et bruger det til at vide, hvilket brand du mener.",
-    "keyType": "Hvad er nøglen til?",
-    "typePublishable": "En app eller et website",
-    "typeSecret": "En server eller et build",
-    "active": "Nøgler i brug",
+    "active": "Forbundne apps og servere",
     "revoked": "Stoppede nøgler",
-    "empty": "Ingen nøgler endnu",
+    "empty": "Ingen apps endnu",
     "environment": "Miljø",
     "envLive": "Live",
     "envTest": "Test",
@@ -765,25 +769,21 @@
     "confirmRevoke": "Appen, der bruger den, får ikke længere temaet. Nøglen kan ikke startes igen.",
     "envTooltip": "Live får den publicerede version. Test får kladden, så du kan se den i din app, før du publicerer.",
     "neverUsed": "Aldrig brugt",
-    "colKey": "Nøgle",
+    "colKey": "App",
     "name": "Navn",
-    "nameHelp": "Fx navnet på den app, der skal bruge nøglen.",
-    "nameNeeded": "Giv nøglen et navn på højst {max} tegn.",
-    "testOnly": "Du kan lave testnøgler. De viser kladden, så du kan se den i en app, før den publiceres. En administrator laver nøgler til live.",
+    "nameHelp": "Fx Webshop eller Kampagnesite.",
+    "nameNeeded": "Skriv et navn på højst {max} tegn.",
+    "testOnly": "Du kan forbinde apps med testnøgler. De viser kladden, så du kan se den i en app, før den publiceres. En administrator laver nøgler til live.",
     "colEnv": "Brug",
     "colLastUsed": "Sidst brugt",
     "colCreated": "Lavet",
-    "intro": "En app bruger en nøgle til at hente temaet. Giv hver app sin egen nøgle, så du kan stoppe én uden at røre de andre.",
-    "typePublishableHint": "Kan kun læse temaet. Må gerne ligge i den kode, folk henter (pk_).",
-    "typeSecretHint": "Kan ændre temaet. Behandl den som en adgangskode, og læg den aldrig i en app (sk_).",
-    "kindApp": "App",
-    "kindServer": "Server",
-    "colKind": "Til",
+    "intro": "Publicér én gang, og alle live apps her får den nye version. Hver app har sin egen nøgle, så du kan stoppe én uden at røre de andre.",
+    "colKind": "Type",
     "colDomains": "Virker på",
     "colActions": "Handlinger",
     "revokedOn": "Stoppet {date}",
-    "emptyBody": "Lav en nøgle for at forbinde den første app.",
-    "createFailed": "Nøglen kunne ikke laves. Prøv igen.",
+    "emptyBody": "Forbind den første app, så får den temaet.",
+    "createFailed": "Intet blev forbundet, og der blev ikke lavet en nøgle. Prøv igen.",
     "noDomainsHelp": "Uden domæner virker nøglen på alle sites. Skriv ét på hver linje, op til 20, fx acme.com eller *.acme.com.",
     "domainWrong": "Ikke et domæne: {domain}. Skriv det som acme.com, uden sti.",
     "domainsTooMany": "Skriv højst {max} domæner.",
@@ -799,12 +799,13 @@
     "confirmLastUsed": "Sidst brugt: {when}",
     "revokeFailed": "Nøglen blev ikke stoppet og virker stadig. Prøv igen.",
     "edit": "Ret",
-    "editTitle": "Ret nøglen {key}",
+    "editTitle": "Ret {key}",
     "save": "Gem",
-    "editFailed": "Nøglen blev ikke ændret. Prøv igen.",
+    "editFailed": "Intet blev ændret. Prøv igen.",
     "usedLastHour": "Inden for den seneste time",
     "usedAbout": "Ca. {when}",
-    "confirmRevokeCopies": "En browser, der allerede har hentet temaet, kan vise det, til dens egen kopi er for gammel."
+    "confirmRevokeCopies": "En browser, der allerede har hentet temaet, kan vise det, til dens egen kopi er for gammel.",
+    "kind": "Type app"
   },
   "members": {
     "title": "Personer",
@@ -1619,7 +1620,7 @@
     "noKeysBody": "Din app henter kladden med en testnøgle. Du ser hele nøglen én gang, når du laver den.",
     "worksOn": "Virker på",
     "codeTitle": "Sæt koden ind i din app",
-    "codeKey": "Din nye nøgle står allerede i koden. Læg den i head på siden.",
+    "codeKey": "Din nye nøgle står allerede i koden.",
     "codeOld": "Sæt din egen nøgle ind, hvor der står {place}. Har du den ikke, så lav en ny.",
     "seenTitle": "Har din app spurgt?",
     "checking": "Tjekker …",
@@ -1632,5 +1633,27 @@
     "failing": "Kan ikke tjekke lige nu",
     "failingBody": "Vi prøver igen af os selv. Nøglen og koden virker stadig.",
     "edit": "Ret nøglen"
+  },
+  "appKinds": {
+    "website": {
+      "label": "Et website",
+      "help": "Også WordPress og andre systemer, hvor du kan lægge kode i head på siden."
+    },
+    "vue": {
+      "label": "Vue og Nuxt",
+      "help": "Apps lavet med Vue, med eller uden Nuxt."
+    },
+    "react": {
+      "label": "React og Next.js",
+      "help": "Apps lavet med React, med eller uden Next.js."
+    },
+    "javascript": {
+      "label": "Andet JavaScript",
+      "help": "Svelte, Angular, Solid og andre, der starter fra en HTML-fil."
+    },
+    "server": {
+      "label": "En server eller et build",
+      "help": "Ikke en app: den nøgle kan ændre temaet. Behandl den som en adgangskode, og læg den aldrig i en app (sk_)."
+    }
   }
 }

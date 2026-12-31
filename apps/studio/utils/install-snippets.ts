@@ -12,6 +12,7 @@
 // The link must stay a <link>: the @font-face URLs inside tokens.css are
 // relative and resolve against /k/{key}/, which an inlined <style> breaks.
 
+import type { AppKind } from './app-kinds'
 import { SDK_CONTRACT_MAJOR, SDK_CONTRACT_VERSION } from './sdk-contract'
 
 export interface InstallSnippetInput {
@@ -29,22 +30,48 @@ export const stylesheetLink = ({ cdnBase, sampleKey }: InstallSnippetInput) =>
   `<link rel="stylesheet"
       href="${cdnBase}/k/${sampleKey}/tokens.css" />`
 
-export type AppSnippetId = 'html' | 'nuxt' | 'next' | 'curl'
+export interface ConnectStep {
+  /** Says where the code goes: `install.steps.{id}`. */
+  id: 'head' | 'nuxt' | 'vueOnly' | 'next' | 'reactOnly' | 'entry'
+  /** Only where it is the same file in every app made that way. */
+  file?: string
+  language: string
+  code: string
+}
 
 /**
- * The code next to a key in Studio: the key is already in it, and nothing needs
- * the client package, which cannot be installed from npm yet.
+ * The code next to a key in Studio, for one kind of app: the key is already in it,
+ * and nothing needs the client package, which cannot be installed from npm yet.
  */
-export function appSnippets(input: InstallSnippetInput): Record<AppSnippetId, string> {
+export function connectSteps(kind: AppKind, input: InstallSnippetInput): ConnectStep[] {
   const css = `${input.cdnBase}/k/${input.sampleKey}/tokens.css`
-  return {
-    html: stylesheetLink(input),
-    nuxt: `<script setup lang="ts">
+  const page = (id: ConnectStep['id'], file?: string): ConnectStep => ({
+    id,
+    file,
+    language: 'html',
+    code: stylesheetLink(input),
+  })
+  const steps: Record<AppKind, ConnectStep[]> = {
+    website: [page('head')],
+    vue: [
+      {
+        id: 'nuxt',
+        file: 'app.vue',
+        language: 'vue',
+        code: `<script setup lang="ts">
 useHead({
   link: [{ rel: 'stylesheet', href: '${css}' }],
 })
 </script>`,
-    next: `export default function RootLayout({ children }: { children: React.ReactNode }) {
+      },
+      page('vueOnly', 'index.html'),
+    ],
+    react: [
+      {
+        id: 'next',
+        file: 'app/layout.tsx',
+        language: 'tsx',
+        code: `export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
@@ -54,9 +81,17 @@ useHead({
     </html>
   )
 }`,
-    curl: `curl ${input.cdnBase}/k/${input.sampleKey}/tokens.json`,
+      },
+      page('reactOnly', 'index.html'),
+    ],
+    javascript: [page('entry')],
   }
+  return steps[kind]
 }
+
+/** Shows in a terminal what an app gets. */
+export const curlSnippet = ({ cdnBase, sampleKey }: InstallSnippetInput) =>
+  `curl ${cdnBase}/k/${sampleKey}/tokens.json`
 
 /** Guide snippets that import the client package. */
 export const NEEDS_PACKAGE: readonly InstallSnippetId[] = ['vue', 'react', 'svelte']

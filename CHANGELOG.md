@@ -15,14 +15,25 @@ user-facing change rather than a single release tag. The companion SDK
 - **A new key needs a name**, 1 to 60 characters: `POST /api/projects/{id}/api-keys` takes `name`
   and answers `400` without it. For keys made with a provisioning key it is optional. Older keys
   show how they start until they get a name.
-- **The code next to a key starts with a stylesheet link,** which works without JavaScript, then
-  Nuxt, Next.js and curl, all with the key in it. Code that needs `@grundtone/saas-client` is gone
-  from there, and the guide says that the package cannot be installed yet.
+- **The code next to a key starts with a stylesheet link,** which works without JavaScript, and has
+  the key in it. Code that needs `@grundtone/saas-client` is gone from there, and the guide says
+  that the package cannot be installed yet.
 - **The list of keys says "about"** for a time that can be up to an hour too old, and stopping a key
   says that browsers can show the theme until their own copy is too old.
 
 ### Added
 
+- **Posts and banners in nine sizes** from one heading, line and button, in the look of the brand:
+  five for social media and four banners. Three templates, four backgrounds and a picture of your
+  own. A size where the text cannot be read is named and left out. Drawn in the browser and only
+  downloaded, one by one or as a ZIP; nothing is sent or saved.
+- **Every key for an app says what the app is made with:** any website, Vue and Nuxt, React and
+  Next.js, or other JavaScript. "API keys" is now "Apps and keys", a list of every place the brand
+  is used, and "Connect an app" ends with the steps for that kind with the new key in them. The kind
+  can be changed later; the key stays the same. WordPress and phone apps come when their packages
+  can be installed. `appKind` (`website`, `vue`, `react`, `javascript`) on the routes that make,
+  change and list keys, `website` when none is sent, and `null` for a key that is not for an app.
+  Adds the column `api_key.app_kind`; keys for apps from before are `website`.
 - **Brands can be grouped by client.** Choose or make a client on "New brand", or "Change client" in
   the menu of a brand. The brands page then shows each client with its brands, and with two or more
   clients a filter that is kept in the address. Moving a brand changes no key, address or version. A

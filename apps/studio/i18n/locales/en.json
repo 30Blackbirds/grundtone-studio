@@ -300,7 +300,7 @@
       "theme": "Theme",
       "versions": "Versions",
       "posts": "Posts and banners",
-      "keys": "API keys",
+      "keys": "Apps and keys",
       "people": "People",
       "publish": "Publish",
       "try": "Try the draft"
@@ -309,7 +309,7 @@
     "draftWaiting": "Unpublished draft",
     "notFound": "Brand not found",
     "loadFailed": "The brand could not be loaded. Reload the page and try again.",
-    "keysAdminOnly": "Only editors and admins of the brand can see API keys",
+    "keysAdminOnly": "Only editors and admins of the brand can see apps and keys",
     "keysAdminOnlyBody": "Ask an owner or manager of the team for a key, or to become an editor.",
     "state": {
       "unsaved": "Unsaved changes",
@@ -381,15 +381,22 @@
     "empty": "Nothing here yet."
   },
   "install": {
-    "title": "Connect your app",
-    "intro": "Put your own key where it says {place}. The whole key is only shown when you make it.",
+    "title": "How to connect",
+    "intro": "Put your own key where it says {place}. The whole key is only shown when you make it. When you publish, the app gets the new version by itself.",
     "curl": "Try it with curl",
-    "introKey": "Your new key is already in the code. Choose what fits your app.",
+    "introKey": "Your new key is already in the code. When you publish, the app gets the new version by itself.",
     "keyPlace": "paste-your-key-here",
-    "html": "HTML",
-    "nuxt": "Nuxt",
-    "next": "Next.js",
-    "notPublished": "The code works when the theme has been published for the first time."
+    "notPublished": "The code works when the theme has been published for the first time.",
+    "titleKind": "How to connect: {kind}",
+    "steps": {
+      "head": "Put this in the head of every page.",
+      "nuxt": "With Nuxt: put useHead in the script of app.vue.",
+      "vueOnly": "Without Nuxt: put this in the head of index.html.",
+      "next": "With Next.js: put the link in app/layout.tsx.",
+      "reactOnly": "With Vite and others that start from index.html: put this in its head.",
+      "entry": "Put this in the head of the HTML file your app starts from."
+    },
+    "introTestKey": "Your new test key is already in the code. It shows the draft each time it is saved, so use it only in a copy of the app that others do not see."
   },
   "versions": {
     "title": "Versions",
@@ -736,17 +743,14 @@
     "changeOther": "No colour here can be read. Change {other} instead."
   },
   "apiKeys": {
-    "title": "API keys",
-    "create": "Create key",
-    "generate": "Create key",
+    "title": "Where the brand is used",
+    "create": "Connect an app",
+    "generate": "Connect",
     "projectId": "Brand ID",
     "projectIdHelp": "The command line tool and the API use it to know which brand you mean.",
-    "keyType": "What is the key for?",
-    "typePublishable": "An app or a website",
-    "typeSecret": "A server or a build",
-    "active": "Keys in use",
+    "active": "Connected apps and servers",
     "revoked": "Stopped keys",
-    "empty": "No keys yet",
+    "empty": "No apps yet",
     "environment": "Environment",
     "envLive": "Live",
     "envTest": "Test",
@@ -765,25 +769,21 @@
     "confirmRevoke": "The app that uses it no longer gets the theme. The key cannot be started again.",
     "envTooltip": "Live gets the published version. Test gets the draft, so you can see it in your app before you publish.",
     "neverUsed": "Never used",
-    "colKey": "Key",
+    "colKey": "App",
     "name": "Name",
-    "nameHelp": "For example the name of the app that will use the key.",
-    "nameNeeded": "Give the key a name of at most {max} characters.",
-    "testOnly": "You can make test keys. They show the draft, so you can see it in an app before it is published. An admin makes the live keys.",
+    "nameHelp": "For example Shop or Campaign site.",
+    "nameNeeded": "Write a name of at most {max} characters.",
+    "testOnly": "You can connect apps with test keys. They show the draft, so you can see it in an app before it is published. An admin makes the live keys.",
     "colEnv": "Use",
     "colLastUsed": "Last used",
     "colCreated": "Made",
-    "intro": "An app uses a key to get the theme. Give each app its own key, so you can stop one without touching the others.",
-    "typePublishableHint": "Can only read the theme. Safe to have in the code people download (pk_).",
-    "typeSecretHint": "Can change the theme. Treat it like a password, and never put it in an app (sk_).",
-    "kindApp": "App",
-    "kindServer": "Server",
-    "colKind": "For",
+    "intro": "Publish once, and every live app here gets the new version. Each app has its own key, so you can stop one without touching the others.",
+    "colKind": "Kind",
     "colDomains": "Works on",
     "colActions": "Actions",
     "revokedOn": "Stopped {date}",
-    "emptyBody": "Make a key to connect the first app.",
-    "createFailed": "The key could not be made. Try again.",
+    "emptyBody": "Connect the first app, and it gets the theme.",
+    "createFailed": "Nothing was connected, and no key was made. Try again.",
     "noDomainsHelp": "With no domains the key works on every site. Write one on each line, up to 20, such as acme.com or *.acme.com.",
     "domainWrong": "Not a domain: {domain}. Write it as acme.com, with no path.",
     "domainsTooMany": "Write at most {max} domains.",
@@ -799,12 +799,13 @@
     "confirmLastUsed": "Last used: {when}",
     "revokeFailed": "The key was not stopped and still works. Try again.",
     "edit": "Edit",
-    "editTitle": "Edit the key {key}",
+    "editTitle": "Edit {key}",
     "save": "Save",
-    "editFailed": "The key was not changed. Try again.",
+    "editFailed": "Nothing was changed. Try again.",
     "usedLastHour": "Within the last hour",
     "usedAbout": "About {when}",
-    "confirmRevokeCopies": "A browser that already has the theme can show it until its own copy is too old."
+    "confirmRevokeCopies": "A browser that already has the theme can show it until its own copy is too old.",
+    "kind": "Kind of app"
   },
   "members": {
     "title": "People",
@@ -1619,7 +1620,7 @@
     "noKeysBody": "Your app gets the draft with a test key. You see the whole key once, when you make it.",
     "worksOn": "Works on",
     "codeTitle": "Put the code in your app",
-    "codeKey": "Your new key is already in the code. Put it in the head of the page.",
+    "codeKey": "Your new key is already in the code.",
     "codeOld": "Put your own key where it says {place}. If you do not have it, make a new one.",
     "seenTitle": "Has your app asked?",
     "checking": "Checking …",
@@ -1632,5 +1633,27 @@
     "failing": "Cannot check right now",
     "failingBody": "We try again on our own. The key and the code still work.",
     "edit": "Edit the key"
+  },
+  "appKinds": {
+    "website": {
+      "label": "Any website",
+      "help": "Also WordPress and other systems where you can put code in the head of the page."
+    },
+    "vue": {
+      "label": "Vue and Nuxt",
+      "help": "Apps made with Vue, with or without Nuxt."
+    },
+    "react": {
+      "label": "React and Next.js",
+      "help": "Apps made with React, with or without Next.js."
+    },
+    "javascript": {
+      "label": "Other JavaScript",
+      "help": "Svelte, Angular, Solid and others that start from an HTML file."
+    },
+    "server": {
+      "label": "A server or a build",
+      "help": "Not an app: this key can change the theme. Treat it like a password, and never put it in an app (sk_)."
+    }
   }
 }

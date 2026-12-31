@@ -1,6 +1,5 @@
 <script setup lang="ts">
   import { keyLabel, showsDraft } from '~~/utils/app-key'
-  import { stylesheetLink } from '~~/utils/install-snippets'
 
   // The way from a saved draft to seeing it in the person's own app: a test key,
   // the code, and whether the app has asked. For editors; the page asks first.
@@ -13,7 +12,6 @@
     liveVersion: number | null
   }>()
   const { t, locale } = useI18n()
-  const cdnBase = useCdnBase()
 
   const { keys, refresh } = await useApiKeys(props.projectId)
   const testKeys = computed(() => keys.value.filter((k) => showsDraft(k) && !k.revokedAt))
@@ -40,13 +38,6 @@
   const wholeKey = computed(() =>
     created.value && created.value.id === chosen.value?.id ? created.value.plaintext : null,
   )
-  const code = computed(() =>
-    stylesheetLink({
-      cdnBase: cdnBase.value,
-      sampleKey: wholeKey.value ?? t('install.keyPlace'),
-    }),
-  )
-
   const { activity, failing } = useKeyActivity(
     props.projectId,
     computed(() => chosen.value?.id ?? null),
@@ -133,6 +124,7 @@
           v-if="testKeys.length > 1"
           :model-value="chosen.id"
           :label="t('tryDraft.choose')"
+          placeholder=""
           :options="
             testKeys.map((k) => ({
               value: k.id,
@@ -169,7 +161,7 @@
               : t('tryDraft.codeOld', { place: t('install.keyPlace') })
           }}
         </p>
-        <CodeBlock :code="code" language="html" label="index.html" />
+        <ConnectCode :kind="chosen.appKind!" :api-key="wholeKey" />
       </section>
 
       <section class="flex flex-col gap-4">
