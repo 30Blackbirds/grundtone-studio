@@ -4,7 +4,7 @@
   import type { TeamUse } from '~~/server/lib/team-use'
   import type { Usage, UsageApp } from '~~/server/lib/usage'
   import { fieldStyle } from '~~/utils/tones'
-  import { addUp, changeInPercent, dataSize, shortDay } from '~~/utils/usage-view'
+  import { addUp, changePerDay, dataSize, shortDay } from '~~/utils/usage-view'
 
   // The numbers of a team, a client or a brand, for the chosen period.
   const props = defineProps<{
@@ -16,7 +16,7 @@
   const { t, locale } = useI18n()
   const number = (n: number) => n.toLocaleString(locale.value)
   const sums = computed(() => addUp(props.usage.days))
-  const change = computed(() => changeInPercent(sums.value.files, props.usage.before.files))
+  const change = computed(() => changePerDay(props.usage.days, props.usage.before))
   const quiet = computed(() => !sums.value.files && !sums.value.api)
 
   const figures = computed(() => [

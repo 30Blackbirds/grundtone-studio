@@ -42,8 +42,11 @@ const team = {
   versions: 7,
 }
 const usage = (over: Partial<Props['usage']> = {}): Props['usage'] => ({
-  days: [{ day: '2026-12-31', files: 150, api: 7, refused: 1, bytes: 2_000_000 }],
-  before: { files: 100, api: 0, refused: 0, bytes: 0 },
+  days: [
+    { day: '2026-12-30', files: 150, api: 7, refused: 1, bytes: 2_000_000 },
+    { day: '2026-12-31', files: 0, api: 0, refused: 0, bytes: 0 },
+  ],
+  before: { files: 200, api: 0, refused: 0, bytes: 0 },
   files: [{ kind: 'theme', calls: 150, bytes: 2_000_000 }],
   answeredByCdn: 0,
   apps: [],
@@ -65,9 +68,9 @@ const board = (over: Partial<Props['usage']> = {}) =>
 
 describe('the dashboard', () => {
   it('compares with the period before', () => {
-    expect(board().text()).toContain('usage.more 50/1')
-    const less = board({ before: { files: 300, api: 0, refused: 0, bytes: 0 } })
-    expect(less.text()).toContain('usage.less 50/1')
+    expect(board().text()).toContain('usage.more 50/2')
+    const less = board({ before: { files: 600, api: 0, refused: 0, bytes: 0 } })
+    expect(less.text()).toContain('usage.less 50/2')
     const none = board({ before: { files: 0, api: 0, refused: 0, bytes: 0 } })
     expect(none.text()).not.toMatch(/usage\.(more|less)/)
   })

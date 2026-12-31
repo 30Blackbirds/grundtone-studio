@@ -101,7 +101,6 @@ describe('GET /api/orgs/[orgId]/usage', () => {
     [{ client: C1 }, [BASALT]],
     [{ client: 'none' }, [GRANIT]],
     [{ brand: GRANIT }, [GRANIT]],
-    [{ client: '00000000-0000-4000-8000-0000000000c9' }, []],
   ])('%j is only those brands, without the rest of the team', async (query, brandIds) => {
     role = 'owner'
     const answer = await get(query)
@@ -115,6 +114,8 @@ describe('GET /api/orgs/[orgId]/usage', () => {
       statusCode: 404,
     })
     await expect(get({ brand: GRANIT, client: C1 })).rejects.toMatchObject({ statusCode: 404 })
+    const gone = '00000000-0000-4000-8000-0000000000c9'
+    await expect(get({ client: gone })).rejects.toMatchObject({ statusCode: 404 })
     expect(asked).toEqual([])
   })
 

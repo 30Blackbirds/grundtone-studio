@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addUp, changeInPercent, dataSize, scaleTop, shortDay, usageCsv } from './usage-view'
+import { addUp, changePerDay, dataSize, scaleTop, shortDay, usageCsv } from './usage-view'
 
 const day = (d: string, files: number) => ({ day: d, files, api: 1, refused: 2, bytes: 3 })
 
@@ -15,10 +15,13 @@ describe('the numbers of the dashboard', () => {
     expect(scaleTop(values)).toBe(top)
   })
 
-  it('compares with the period before, unless that had nothing', () => {
-    expect(changeInPercent(150, 100)).toBe(50)
-    expect(changeInPercent(0, 100)).toBe(-100)
-    expect(changeInPercent(10, 0)).toBeNull()
+  it('🔴 compares whole days, so a day that has just begun is no fall', () => {
+    const before = (files: number) => ({ files, api: 0, refused: 0, bytes: 0 })
+    const steady = [day('2026-12-29', 100), day('2026-12-30', 100), day('2026-12-31', 0)]
+    expect(changePerDay(steady, before(300))).toBe(0)
+    expect(changePerDay(steady, before(200))).toBe(50)
+    expect(changePerDay(steady, before(600))).toBe(-50)
+    expect(changePerDay(steady, before(0))).toBeNull()
   })
 
   it('writes sizes in the language', () => {

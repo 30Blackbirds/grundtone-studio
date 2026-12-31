@@ -9,9 +9,16 @@ export function scaleTop(values: number[]): number {
   return [1, 1.6, 2, 3, 4, 6, 8, 10].map((m) => m * unit).find((top) => top >= max)!
 }
 
-/** In whole percent; null when there is nothing to compare with. */
-export const changeInPercent = (now: number, before: number): number | null =>
-  before ? Math.round((now / before - 1) * 100) : null
+/**
+ * Calls for files a day against the same number of days before, in whole percent. Null
+ * when there is nothing to compare. Today is left out: it is not over, and would pull it down.
+ */
+export function changePerDay(days: Usage['days'], before: UsageSums): number | null {
+  const over = days.slice(0, -1)
+  if (!before.files || !over.length) return null
+  const now = addUp(over).files / over.length
+  return Math.round((now / (before.files / days.length) - 1) * 100)
+}
 
 export function dataSize(bytes: number, locale: string): string {
   const [unit, size] =

@@ -1674,8 +1674,8 @@
     "api": "Kald til API'et",
     "data": "Data leveret",
     "refused": "Afviste kald",
-    "more": "{percent} % flere end de {n} dage før",
-    "less": "{percent} % færre end de {n} dage før",
+    "more": "{percent} % flere pr. dag end i de {n} dage før",
+    "less": "{percent} % færre pr. dag end i de {n} dage før",
     "eachDay": "Kald pr. dag",
     "reading": "{n} kald, {day}",
     "readDays": "{title}. Brug venstre og højre piletast til at læse hver dag.",
@@ -1714,6 +1714,8 @@
       "people": "Personer",
       "fontFiles": "Egne skriftfiler",
       "versions": "Publicerede versioner"
-    }
+    },
+    "noAccess": "Du har ikke adgang til dette dashboard",
+    "noAccessBody": "Det kan ses af teamets medlemmer, men ikke med rollen Fakturering."
   }
 }

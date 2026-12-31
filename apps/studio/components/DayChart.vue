@@ -41,9 +41,24 @@
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
     at.value = within(Math.floor(((event.clientX - box.left) / box.width) * props.days.length))
   }
+  // A finger that is lifted leaves too, and the day it chose must stay. So must the day of
+  // somebody who is reading with the keys.
+  function leave(event: PointerEvent) {
+    if (event.pointerType === 'touch' || document.activeElement === event.currentTarget) return
+    at.value = null
+  }
   function press(event: KeyboardEvent) {
+    // Alt and an arrow is the way back in the browser.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const now = at.value ?? last.value
-    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: last.value }[event.key]
+    const to = {
+      ArrowLeft: now - 1,
+      ArrowDown: now - 1,
+      ArrowRight: now + 1,
+      ArrowUp: now + 1,
+      Home: 0,
+      End: last.value,
+    }[event.key]
     if (to === undefined) return
     event.preventDefault()
     at.value = within(to)
@@ -74,7 +89,7 @@
       :aria-valuetext="reading(at ?? last)"
       @pointermove="point"
       @pointerdown="point"
-      @pointerleave="at = null"
+      @pointerleave="leave"
       @focus="at ??= last"
       @blur="at = null"
       @keydown="press"

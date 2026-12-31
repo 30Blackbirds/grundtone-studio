@@ -1674,8 +1674,8 @@
     "api": "Calls to the API",
     "data": "Data delivered",
     "refused": "Refused calls",
-    "more": "{percent}% more than the {n} days before",
-    "less": "{percent}% fewer than the {n} days before",
+    "more": "{percent}% more a day than in the {n} days before",
+    "less": "{percent}% fewer a day than in the {n} days before",
     "eachDay": "Calls for each day",
     "reading": "{n} call, {day} | {n} calls, {day}",
     "readDays": "{title}. Use the left and right arrow keys to read each day.",
@@ -1714,6 +1714,8 @@
       "people": "People",
       "fontFiles": "Own font files",
       "versions": "Published versions"
-    }
+    },
+    "noAccess": "You do not have access to this dashboard",
+    "noAccessBody": "Members of the team can see it, but not with the role Billing."
   }
 }

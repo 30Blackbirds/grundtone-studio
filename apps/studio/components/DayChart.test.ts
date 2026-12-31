@@ -45,6 +45,31 @@ describe('the chart of calls for each day', () => {
     expect(c.get('figcaption').text()).toContain('usage.eachDay')
   })
 
+  it('leaves Alt and an arrow to the browser', async () => {
+    const c = chart()
+    const plot = c.get('[role=slider]')
+    await plot.trigger('focus')
+    await plot.trigger('keydown', { key: 'ArrowLeft', altKey: true })
+    expect(said(c)).toBe('1,234 on Dec 3')
+    await plot.trigger('keydown', { key: 'ArrowDown' })
+    expect(said(c)).toBe('0 on Dec 2')
+  })
+
+  it('🔴 keeps the day a finger chose, and forgets the one a mouse leaves', async () => {
+    const c = chart()
+    const plot = c.get('[role=slider]')
+    plot.element.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect
+    await plot.trigger('pointerdown', { clientX: 10, pointerType: 'touch' })
+    await plot.trigger('pointerleave', { pointerType: 'touch' })
+    await plot.trigger('focus')
+    expect(c.get('figcaption').text()).toContain('10 on Dec 1')
+    await plot.trigger('blur')
+    await plot.trigger('pointermove', { clientX: 150, pointerType: 'mouse' })
+    expect(c.get('figcaption').text()).toContain('0 on Dec 2')
+    await plot.trigger('pointerleave', { pointerType: 'mouse' })
+    expect(c.get('figcaption').text()).toContain('usage.eachDay')
+  })
+
   it('🔴 forgets the day it was on when the period gets shorter', async () => {
     const c = chart()
     await c.get('[role=slider]').trigger('focus')
