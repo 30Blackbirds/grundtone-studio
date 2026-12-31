@@ -65,9 +65,10 @@ export default defineEventHandler(async (event) => {
       (!client || (p.clientId ?? NO_CLIENT) === client) &&
       (!brand || p.id === brand),
   )
-  // Also a brand the caller may not see: which it is, is not told.
-  if (brand && !chosen.length) {
-    throw createError({ statusCode: 404, statusMessage: 'Brand not found' })
+  // Also a brand the caller may not see: which it is, is not told. Zeros would look like
+  // brands nobody uses.
+  if ((brand || client) && !chosen.length) {
+    throw createError({ statusCode: 404, statusMessage: 'No such brand' })
   }
   const brandIds = chosen.map((p) => p.id)
   const wholeTeam = !client && !brand

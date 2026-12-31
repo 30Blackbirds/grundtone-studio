@@ -765,3 +765,203 @@ main {
 .person__text {
   overflow-wrap: anywhere;
 }
+
+/* ── Dashboard ───────────────────────────────────────────────────────────
+   The design system has no chart and no large figures. Marks are the primary
+   colour, softened: large areas of it at full strength drown the numbers. */
+.day-chart,
+.usage-kinds {
+  --mark: color-mix(in srgb, var(--color-primary) 70%, var(--color-surface-alt));
+}
+
+.usage-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 16rem));
+  gap: 1rem;
+}
+
+.usage-figures {
+  display: grid;
+  grid-template-columns: 1.7fr repeat(3, 1fr);
+  gap: 1.5rem 2rem;
+  margin: 0;
+}
+
+.usage-figures dt {
+  color: var(--color-text-secondary);
+}
+
+.usage-figures dd {
+  margin: 0;
+}
+
+.usage-figures .usage-figures__value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.usage-figures__lead .usage-figures__value {
+  font-size: clamp(2.5rem, 7vw, 3.5rem);
+  line-height: 1.05;
+}
+
+.day-chart {
+  display: grid;
+  grid-template: auto 15rem auto / 3rem minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.day-chart--small {
+  grid-template-rows: auto 9rem auto;
+}
+
+.day-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.day-chart__scale,
+.day-chart__dates {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-chart__scale {
+  flex-direction: column;
+  margin: -0.6em 0;
+  text-align: right;
+}
+
+.day-chart__dates {
+  grid-column: 2;
+}
+
+.day-chart__plot {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  background:
+    linear-gradient(var(--color-border-light) 0 0) top / 100% 1px no-repeat,
+    linear-gradient(var(--color-border-light) 0 0) center / 100% 1px no-repeat;
+  border-bottom: 1px solid var(--color-border-strong);
+
+  /* A finger can read the days sideways and still scroll the page. */
+  touch-action: pan-y;
+}
+
+.day-chart__plot--dense {
+  gap: 1px;
+}
+
+.day-chart__plot:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 4px;
+}
+
+.day-chart__day {
+  flex: 1;
+  max-width: 1.5rem;
+  height: calc(var(--share) * 100%);
+  margin: 0 auto;
+  background-color: var(--mark);
+  border-radius: 4px 4px 0 0;
+}
+
+.day-chart__plot--dense .day-chart__day {
+  border-radius: 2px 2px 0 0;
+}
+
+.day-chart__plot:has(.day-chart__day--on) .day-chart__day:not(.day-chart__day--on) {
+  opacity: 0.45;
+}
+
+.usage-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem 3.5rem;
+}
+
+.usage-kinds li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.875rem;
+}
+
+.usage-kinds li::after {
+  content: '';
+  grid-column: 1 / -1;
+  width: calc(var(--share) * 100%);
+  min-width: 2px;
+  height: 0.5rem;
+  background-color: var(--mark);
+  border-radius: 0 4px 4px 0;
+}
+
+.usage-team {
+  max-width: 40rem;
+}
+
+.usage-facts {
+  margin: 0;
+}
+
+.usage-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.usage-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.usage-text {
+  overflow-wrap: anywhere;
+}
+
+.usage-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.usage-brand__color {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background-color: var(--field, var(--color-surface-alt));
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--radius-sm);
+}
+
+@media (width < 768px) {
+  .usage-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .usage-figures__lead {
+    grid-column: 1 / -1;
+  }
+
+  .usage-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day-chart {
+    grid-template-rows: auto 11rem auto;
+  }
+}

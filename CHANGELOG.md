@@ -25,11 +25,16 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **A dashboard for each team,** for everyone in it but billing: calls for files and calls to the
+  API for each day, data delivered, refused calls, what apps fetch, each app against its limit, and
+  what the team uses. Choose 7, 30 or 90 days, a client or a brand, and get the days as CSV. An app
+  that met its limit is named with the day. Behind a CDN whose calls are not counted, the page says
+  so.
 - **Calls are counted for each key:** calls, refusals and bytes for each day (UTC) and kind of file
   (theme, image, font), and calls to the API with a server key. Only sums are kept, never an
   address, a browser or a visitor, and they are deleted after 13 months. Counting happens after the
-  answer is sent and is written once a minute, so it cannot delay or stop a delivery. Nothing shows
-  the numbers yet. Adds the tables `call_count` and `cdn_log_read`.
+  answer is sent and is written once a minute, so it cannot delay or stop a delivery. Adds the
+  tables `call_count` and `cdn_log_read`.
 - **How close each key comes to its limit is kept too:** the most calls in a minute and how many
   were turned away, for each day. `GET /api/orgs/{id}/usage` answers with the numbers of a team, a
   client or a brand for 7, 30 or 90 days. Adds the table `key_load`.
