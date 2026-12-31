@@ -71,18 +71,20 @@ beforeEach(() => {
   role = 'member'
   may = {
     can_view: { [BASALT]: 'allowed', [GRANIT]: 'allowed', [SKIFER]: 'denied' },
-    can_edit: { [BASALT]: 'allowed', [GRANIT]: 'denied', [SKIFER]: 'denied' },
+    can_edit: { [BASALT]: 'allowed', [GRANIT]: 'allowed', [SKIFER]: 'denied' },
+    can_admin: { [BASALT]: 'allowed', [GRANIT]: 'denied', [SKIFER]: 'denied' },
   }
 })
 
 describe('GET /api/orgs/[orgId]/usage', () => {
-  it('🔴 gives sums for what the caller may see, and apps for what they may edit', async () => {
+  it('🔴 gives sums for what the caller may see, apps for what they may edit, and all keys as an admin', async () => {
     const answer = await get()
     expect(wheres).toEqual([{ col: 'org', val: 'org-1' }])
     expect(scope()).toEqual({
       organizationId: 'org-1',
       brandIds: [BASALT, GRANIT],
-      appBrandIds: [BASALT],
+      appBrandIds: [BASALT, GRANIT],
+      adminBrandIds: [BASALT],
       teamKeys: 'sums',
     })
     expect(asked[0]!.days).toBe(30)
@@ -133,8 +135,8 @@ describe('GET /api/orgs/[orgId]/usage', () => {
     expect(asked).toEqual([])
   })
 
-  it('says so when permissions cannot be read', async () => {
-    may.can_edit![GRANIT] = 'unavailable'
+  it.each(['can_view', 'can_edit', 'can_admin'])('says so when %s cannot be read', async (what) => {
+    may[what]![GRANIT] = 'unavailable'
     await expect(get()).rejects.toMatchObject({ statusCode: 503 })
   })
 })

@@ -23,8 +23,8 @@ defineRouteMeta({
     summary: 'What the brands of a team use: calls, data and refusals for each day.',
     description:
       'Sums for the last 7, 30 or 90 days (UTC) and the same number of days before, for the whole team or for one ' +
-      'client or brand. Everyone in the team but billing gets the sums. Apps are listed one by one for the brands the ' +
-      'caller may edit. `team` is there only for the whole team.',
+      'client or brand. Everyone in the team but billing gets the sums. Apps are listed one by one: an editor ' +
+      'of a brand gets its test keys, an admin all of them. `team` is there only for the whole team.',
     tags: ['Org'],
   },
 })
@@ -45,12 +45,13 @@ export default defineEventHandler(async (event) => {
     .from(project)
     .where(eq(project.organizationId, orgId))
   const allIds = all.map((p) => p.id)
-  const [view, edit] = await Promise.all([
+  const [view, edit, admin] = await Promise.all([
     batchCheckProjects(event, allIds, 'can_view'),
     batchCheckProjects(event, allIds, 'can_edit'),
+    batchCheckProjects(event, allIds, 'can_admin'),
   ])
   // An outage must not look like brands nobody uses.
-  if ([view, edit].some((r) => Object.values(r).includes('unavailable'))) {
+  if ([view, edit, admin].some((r) => Object.values(r).includes('unavailable'))) {
     throw createError({
       statusCode: 503,
       statusMessage: 'Permission service unavailable',
@@ -77,6 +78,7 @@ export default defineEventHandler(async (event) => {
         organizationId: orgId,
         brandIds,
         appBrandIds: brandIds.filter((id) => edit[id] === 'allowed'),
+        adminBrandIds: brandIds.filter((id) => admin[id] === 'allowed'),
         teamKeys: !wholeTeam ? 'none' : orgRoleHelpers.canCreateProjects(role) ? 'listed' : 'sums',
       },
       days,

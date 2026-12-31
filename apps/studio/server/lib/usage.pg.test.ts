@@ -87,6 +87,7 @@ describe.skipIf(!DATABASE_URL)('what a team uses (real Postgres)', () => {
     organizationId,
     brandIds: [basalt, granit],
     appBrandIds: [basalt, granit],
+    adminBrandIds: [basalt, granit],
     teamKeys: 'listed',
   })
 
@@ -141,24 +142,51 @@ describe.skipIf(!DATABASE_URL)('what a team uses (real Postgres)', () => {
       sum(maker, { calls: 700, kind: 'api' }),
     ])
     const one = await readUsage(
-      { organizationId, brandIds: [basalt], appBrandIds: [basalt], teamKeys: 'none' },
+      {
+        organizationId,
+        brandIds: [basalt],
+        appBrandIds: [basalt],
+        adminBrandIds: [basalt],
+        teamKeys: 'none',
+      },
       7,
       NOW,
     )
     expect(one.days.at(-1)).toMatchObject({ files: 3, api: 0 })
     expect(one.apps.map((a) => a.name)).toEqual(['Website'])
 
-    const viewer = await readUsage({ ...all(), appBrandIds: [], teamKeys: 'sums' }, 7, NOW)
+    const viewer = await readUsage(
+      { ...all(), appBrandIds: [], adminBrandIds: [], teamKeys: 'sums' },
+      7,
+      NOW,
+    )
     expect(viewer.days.at(-1)).toMatchObject({ files: 53, api: 700 })
     expect(viewer.apps).toEqual([])
 
     const none = await readUsage(
-      { organizationId, brandIds: [], appBrandIds: [], teamKeys: 'none' },
+      { organizationId, brandIds: [], appBrandIds: [], adminBrandIds: [], teamKeys: 'none' },
       7,
       NOW,
     )
     expect(none.days.every((d) => d.files === 0)).toBe(true)
     expect(none.apps).toEqual([])
+  })
+
+  it('🔴 an editor of a brand gets its test keys and not its other keys', async () => {
+    const key = { projectId: basalt, keyPrefix: 'x', createdBy: 'u' }
+    await db.insert(schema.apiKey).values([
+      { ...key, keyHash: randomUUID(), name: 'Try', environment: 'test' },
+      {
+        ...key,
+        keyHash: randomUUID(),
+        name: 'Server',
+        environment: 'test',
+        keyType: 'secret',
+        appKind: null,
+      },
+    ])
+    const editor = await readUsage({ ...all(), adminBrandIds: [granit] }, 7, NOW)
+    expect(editor.apps.map((a) => a.name).sort()).toEqual(['Maker', 'Shop', 'Try'])
   })
 
   it('says how close an app came to its limit, and the last day it met it', async () => {

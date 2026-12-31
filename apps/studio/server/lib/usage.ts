@@ -1,6 +1,7 @@
 import { and, between, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { apiKey, callCount, keyLoad } from '~~/server/db/schema'
+import { showsDraft } from '~~/utils/app-key'
 import type { AppKind } from '~~/utils/app-kinds'
 import { utcDay, type CallKind } from './call-counts'
 
@@ -51,8 +52,10 @@ export interface Usage {
 export interface UsageScope {
   organizationId: string
   brandIds: string[]
-  /** Those whose apps the reader may see one by one. */
+  /** Those whose test keys the reader may see, as an editor. */
   appBrandIds: string[]
+  /** Those whose keys the reader may all see, as an admin. */
+  adminBrandIds: string[]
   /** Calls with the keys that make brands. */
   teamKeys: 'none' | 'sums' | 'listed'
 }
@@ -131,7 +134,10 @@ export async function readUsage(
       return { kind, calls: row?.calls ?? 0, bytes: row?.bytes ?? 0 }
     }),
     answeredByCdn: byKind.reduce((n, row) => n + row.cdn, 0),
-    apps: keys,
+    // The rule of the page with keys (key-access.ts).
+    apps: keys.filter(
+      (key) => !key.brandId || scope.adminBrandIds.includes(key.brandId) || showsDraft(key),
+    ),
   }
 }
 
@@ -140,6 +146,8 @@ async function readApps(
   first: string,
   last: string,
 ): Promise<UsageApp[]> {
+  // In each sum as well: without it Postgres adds up the keys of every team.
+  const ids = db.select({ id: apiKey.id }).from(apiKey).where(which)
   const calls = db
     .select({
       keyId: callCount.keyId,
@@ -147,7 +155,7 @@ async function readApps(
       refused: sql<number>`sum(${callCount.refused})`.as('refused'),
     })
     .from(callCount)
-    .where(between(callCount.day, first, last))
+    .where(and(inArray(callCount.keyId, ids), between(callCount.day, first, last)))
     .groupBy(callCount.keyId)
     .as('period_calls')
   const load = db
@@ -159,7 +167,7 @@ async function readApps(
       ),
     })
     .from(keyLoad)
-    .where(between(keyLoad.day, first, last))
+    .where(and(inArray(keyLoad.keyId, ids), between(keyLoad.day, first, last)))
     .groupBy(keyLoad.keyId)
     .as('period_load')
 
