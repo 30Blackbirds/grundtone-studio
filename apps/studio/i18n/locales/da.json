@@ -299,6 +299,7 @@
     "parts": {
       "theme": "Tema",
       "versions": "Versioner",
+      "posts": "Opslag og bannere",
       "keys": "API-nøgler",
       "people": "Personer",
       "publish": "Publicér",
@@ -1415,6 +1416,74 @@
       "moved": "Indgangen er flyttet",
       "movedBody": "Brug døren mod nord.",
       "code": "Din billetkode er"
+    }
+  },
+  "posts": {
+    "fromDraft": "Brandet er ikke publiceret endnu",
+    "fromDraftBody": "Billederne bruger kladden. Udseendet kan ændre sig, før du publicerer.",
+    "fromLive": "Billederne bruger version {version}, som er live.",
+    "fromLiveNotDraft": "Billederne bruger version {version}, som er live. De bruger ikke din kladde.",
+    "logoMissing": "Et logo kunne ikke hentes. Billederne vises uden det.",
+    "content": "Indhold",
+    "templateLabel": "Skabelon",
+    "template": {
+      "plain": "Farve",
+      "tones": "Toner",
+      "picture": "Billede"
+    },
+    "groundLabel": "Baggrund",
+    "ground": {
+      "main": "Hovedfarve",
+      "second": "Anden farve",
+      "light": "Lys",
+      "dark": "Mørk"
+    },
+    "heading": "Overskrift",
+    "line": "Linje to",
+    "button": "Knap",
+    "buttonHelp": "Lad feltet stå tomt, hvis der ikke skal være en knap.",
+    "photoChoose": "Vælg et billede",
+    "photoReplace": "Vælg et andet billede",
+    "photoRemove": "Fjern billedet",
+    "photoRules": "JPG, PNG eller WebP. Midten af billedet bruges. Det bliver på din enhed.",
+    "photoTooLarge": "Billedet er større end 10 MB. Vælg et mindre.",
+    "photoFormat": "Filen er ikke et JPG-, PNG- eller WebP-billede.",
+    "photoBroken": "Billedet kunne ikke åbnes. Filen er måske beskadiget.",
+    "needsPhoto": "Vælg et billede, før du downloader.",
+    "tooLong": "Teksten er for lang til nogle størrelser",
+    "tooLongBody": "Den kan ikke læses i: {names}. Gør den kortere, eller download de andre størrelser.",
+    "tooLongHere": "Teksten er for lang til denne størrelse.",
+    "downloadAll": "Download {count} størrelse | Download {count} størrelser",
+    "download": "Download",
+    "downloadOne": "Download {size}",
+    "downloaded": "Billedet er downloadet | {count} billeder er downloadet",
+    "downloadFailed": "Billederne kunne ikke laves. Prøv igen.",
+    "pictureLabel": "{size} for {brand}: {text}",
+    "group": {
+      "social": "Sociale medier",
+      "banner": "Bannere"
+    },
+    "size": {
+      "portrait": "Højt opslag",
+      "square": "Kvadratisk opslag",
+      "story": "Story",
+      "link": "Linkbillede",
+      "cover": "Profilcover",
+      "billboard": "Billboard",
+      "leaderboard": "Leaderboard",
+      "rectangle": "Rektangel",
+      "skyscraper": "Skyskraber"
+    },
+    "use": {
+      "portrait": "Instagram og Facebook",
+      "square": "Instagram, Facebook og LinkedIn",
+      "story": "Instagram, Facebook og TikTok",
+      "link": "Vises, når en side deles",
+      "cover": "X og LinkedIn",
+      "billboard": "Bredt banner øverst på en side",
+      "leaderboard": "Smalt banner øverst på en side",
+      "rectangle": "Banner inde i teksten på en side",
+      "skyscraper": "Højt banner i siden af en side"
     }
   },
   "errors": {

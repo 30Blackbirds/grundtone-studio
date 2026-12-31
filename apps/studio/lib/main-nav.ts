@@ -49,7 +49,7 @@ export function isCurrentNavItem(item: MainNavItem, path: string): boolean {
 }
 
 /** The parts of a brand in its menu, in order. */
-export const BRAND_MENU = ['theme', 'versions', 'keys', 'people'] as const
+export const BRAND_MENU = ['theme', 'versions', 'posts', 'keys', 'people'] as const
 /** Each is an address under the brand. The last two are steps on the way, not places in the menu. */
 export const BRAND_PARTS = [...BRAND_MENU, 'try', 'publish'] as const
 export type BrandPart = (typeof BRAND_PARTS)[number]

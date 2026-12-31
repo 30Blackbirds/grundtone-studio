@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import { saveFile } from '~~/utils/save-file'
+
   const { t } = useI18n()
 
   const pending = ref(false)
@@ -20,12 +22,7 @@
         headers: useRequestHeaders(['cookie']) as HeadersInit,
       })
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `grundtone-studio-export-${Date.now()}.json`
-      a.click()
-      URL.revokeObjectURL(url)
+      saveFile(blob, `grundtone-studio-export-${Date.now()}.json`)
     } catch (err) {
       error.value = message(err)
     } finally {

@@ -237,12 +237,19 @@
       if (to === 'theme' && (mode === 'dark' || mode === 'base')) editorMode.value = mode
       // Somebody else may have saved since this page was opened, and what is
       // looked at here is what goes live or what an app gets.
-      if ((to === 'publish' || to === 'try') && from && !isDirty.value) void reloadEditor()
+      if ((to === 'publish' || to === 'try' || to === 'posts') && from && !isDirty.value)
+        void reloadEditor()
     },
     { immediate: true },
   )
 
   const hasDraft = computed(() => Boolean(config.value?.draft))
+  /** What posts and banners look like: what is live, or the draft until then. */
+  const look = computed(() => {
+    const { active, draft, defaults } = config.value ?? {}
+    const saved = active ?? draft
+    return { tokens: saved?.tokens ?? defaults ?? {}, seeds: saved?.seeds ?? null }
+  })
   const draftState = computed(() => {
     if (isDirty.value) return t('project.state.unsaved')
     if (hasDraft.value) return t('project.state.draft')
@@ -445,6 +452,18 @@
         />
       </template>
 
+      <PostsAndBanners
+        v-else-if="part === 'posts' && config"
+        :key="project.id"
+        :project-id="project.id"
+        :brand-name="project.name"
+        :slug="project.slug"
+        :tokens="look.tokens"
+        :seeds="look.seeds"
+        :version="config.active?.version ?? null"
+        :has-draft="isDirty || hasDraft"
+      />
+
       <template v-else-if="part === 'versions'">
         <GTAlert
           v-if="isDirty && canEdit"
@@ -460,7 +479,7 @@
         />
       </template>
 
-      <template v-else>
+      <template v-else-if="part === 'people'">
         <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
       </template>
 

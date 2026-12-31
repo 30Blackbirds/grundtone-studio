@@ -13,6 +13,7 @@
     timeOfDay,
     type PeriodFilter,
   } from '~~/utils/audit-view'
+  import { saveFile } from '~~/utils/save-file'
 
   definePageMeta({ layout: 'app' })
 
@@ -208,13 +209,8 @@
         toast.error(res.status === 413 ? t('audit.exportTooLarge') : t('audit.exportFailed'))
         return
       }
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `audit-${activeOrg.value.slug}-${new Date().toISOString().slice(0, 10)}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
+      const day = new Date().toISOString().slice(0, 10)
+      saveFile(await res.blob(), `audit-${activeOrg.value.slug}-${day}.csv`)
     } finally {
       exporting.value = false
     }

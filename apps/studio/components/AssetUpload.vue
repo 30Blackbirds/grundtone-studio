@@ -3,13 +3,17 @@
 
   // Files for a brand. The library's field lists what was chosen; here a file is
   // stored at once and shown where it belongs, so the field starts over.
-  defineProps<{
-    label: string
-    accept: string
-    help: string
-    error: string | null
-    multiple?: boolean
-  }>()
+  withDefaults(
+    defineProps<{
+      label: string
+      accept: string
+      help: string
+      error: string | null
+      multiple?: boolean
+      maxSize?: number
+    }>(),
+    { maxSize: MAX_ASSET_BYTES },
+  )
   const emit = defineEmits<{ files: [files: File[], tooLarge: string[]] }>()
 
   const { t, locale } = useI18n()
@@ -50,7 +54,7 @@
     :accept="accept"
     :multiple="multiple"
     :too-large-message="(name) => name"
-    :max-size="MAX_ASSET_BYTES"
+    :max-size="maxSize"
     :locale="locale"
     :help-text="help"
     :error-text="error ?? undefined"

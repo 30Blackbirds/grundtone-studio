@@ -166,6 +166,13 @@ async function open() {
           ApiKeyManager: leaf('ApiKeyManager', ['projectId', 'canManage', 'base', 'published']),
           TryDraft: leaf('TryDraft', ['base', 'hasDraft', 'unsaved', 'liveVersion']),
           ProjectMembersManager: leaf('ProjectMembersManager', ['projectId', 'canManage']),
+          PostsAndBanners: leaf('PostsAndBanners', [
+            'tokens',
+            'seeds',
+            'version',
+            'hasDraft',
+            'slug',
+          ]),
           DtcgExport: leaf('DtcgExport', ['projectId', 'hasDraft', 'hasActive', 'revision']),
         },
       },
@@ -567,7 +574,7 @@ describe('the parts', () => {
     const { page } = await open()
     await goTo('versions')
     expect(links(page)).toEqual(
-      ['theme', 'versions', 'keys', 'people'].map((id) => ({
+      ['theme', 'versions', 'posts', 'keys', 'people'].map((id) => ({
         to: `/orgs/org/projects/main/${id}`,
         current: id === 'versions' ? 'page' : undefined,
       })),
@@ -614,6 +621,47 @@ describe('the parts', () => {
     const { page } = await open()
     await goTo('keys')
     expect(propsOf(page.findComponent({ name: 'ApiKeyManager' })).canManage).toBe(false)
+  })
+})
+
+describe('posts and banners', () => {
+  const posts = async (unsaved?: unknown) => {
+    route.params.part = 'theme'
+    const { page, edit } = await open()
+    if (unsaved) edit(unsaved)
+    await goTo('posts')
+    return propsOf(page.findComponent({ name: 'PostsAndBanners' }))
+  }
+
+  it('use what is live, and not the draft or what is not saved', async () => {
+    const live = { tokens: colors('#111111'), version: 1 }
+    expect(await posts()).toMatchObject({ ...live, hasDraft: false })
+    expect(await posts(colors('#333333'))).toMatchObject({ ...live, hasDraft: true })
+    server.draft = { id: 'd', version: 2, tokens: colors('#222222'), seeds: null }
+    expect(await posts()).toMatchObject({ ...live, hasDraft: true })
+  })
+
+  it('use the draft when nothing is live', async () => {
+    server.active = null
+    server.draft = { id: 'd', version: 2, tokens: colors('#222222'), seeds: null }
+    expect(await posts()).toMatchObject({ tokens: colors('#222222'), version: null })
+  })
+
+  it('get a version someone else has published since', async () => {
+    const { page } = await open()
+    server.active = { id: 'v2', version: 2, tokens: colors('#444444'), seeds: null }
+    await goTo('posts')
+    expect(propsOf(page.findComponent({ name: 'PostsAndBanners' }))).toMatchObject({
+      tokens: colors('#444444'),
+      version: 2,
+    })
+  })
+
+  it('are open to a person who can only look', async () => {
+    canEdit.value = false
+    canManage.value = false
+    role.value = 'viewer'
+    expect(await posts()).toMatchObject({ version: 1 })
   })
 })
 

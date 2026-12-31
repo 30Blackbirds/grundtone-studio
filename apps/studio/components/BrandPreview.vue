@@ -1,10 +1,10 @@
 <script setup lang="ts">
   import { applyThemeToDOM } from '@grundtone/vue'
+  import { useBrandFonts } from '~~/composables/useBrandFonts'
   import type { Tokens } from '~~/server/lib/tokens'
   import { brandFileUrl, pictureOf, type Picture } from '~~/utils/brand-files'
-  import { loadCuratedFont } from '~~/utils/curated-font-css'
   import { FONT_SLOTS, SLOT_FAMILY } from '~~/utils/fonts'
-  import { previewFamily, previewFontFamily, previewTheme } from '~~/utils/preview-theme'
+  import { previewFontFamily, previewTheme } from '~~/utils/preview-theme'
   import { fieldStyle } from '~~/utils/tones'
 
   // A brand's theme on real components: as a page, as a set of components, and
@@ -23,8 +23,11 @@
 
   const root = useTemplateRef<HTMLDivElement>('root')
   const failed = ref(false)
-  const missingFonts = ref<string[]>([])
 
+  const { missing: missingFonts } = useBrandFonts(
+    () => props.projectId,
+    () => props.tokens,
+  )
   const slots = computed(() => props.tokens.typography?.slots ?? {})
   const primary = computed(() => previewTheme(props.tokens, props.mode).colors.primary)
   // A new file has a new address, so one that failed never hides the next.
@@ -70,49 +73,8 @@
   // The element is new when the view changes.
   watch(view, apply, { flush: 'post' })
 
-  let faces: FontFace[] = []
-  function dropFaces() {
-    for (const face of faces) document.fonts.delete(face)
-    faces = []
-  }
-  let run = 0
-  async function loadFonts() {
-    const mine = ++run
-    const loaded: FontFace[] = []
-    const missing: string[] = []
-    for (const role of FONT_SLOTS) {
-      const slot = slots.value[role]
-      if (!slot) continue
-      try {
-        if (slot.source === 'curated') {
-          await loadCuratedFont(slot.family, slot.weights)
-          continue
-        }
-        for (const [weight, file] of Object.entries(slot.files)) {
-          const url = brandFileUrl(props.projectId, file)
-          loaded.push(await new FontFace(previewFamily(role), `url("${url}")`, { weight }).load())
-        }
-      } catch {
-        missing.push(slot.family)
-      }
-    }
-    if (mine !== run) return
-    dropFaces()
-    faces = loaded
-    for (const face of loaded) document.fonts.add(face)
-    missingFonts.value = missing
-  }
-  watch(() => JSON.stringify(slots.value), loadFonts)
-
-  onMounted(() => {
-    apply()
-    void loadFonts()
-  })
-  onBeforeUnmount(() => {
-    run++
-    clearTimeout(timer)
-    dropFaces()
-  })
+  onMounted(apply)
+  onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
