@@ -218,6 +218,21 @@ export const callCount = pgTable(
   ],
 )
 
+// How close each key came to its own limit (server/lib/call-counts.ts). For the key
+// and not for each kind of file, because the limit is for all its calls together.
+export const keyLoad = pgTable(
+  'key_load',
+  {
+    keyId: uuid()
+      .notNull()
+      .references(() => apiKey.id, { onDelete: 'cascade' }),
+    day: date().notNull(),
+    busiest: integer().notNull(),
+    limited: bigint({ mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.keyId, t.day] }), index('key_load_day_idx').on(t.day)],
+)
+
 // How far the log of a CDN is read (server/lib/cdn-counts.ts). Calls after this
 // time that the CDN answered are not in `call_count` yet.
 export const cdnLogRead = pgTable('cdn_log_read', {

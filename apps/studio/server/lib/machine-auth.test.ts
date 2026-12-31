@@ -51,8 +51,10 @@ vi.mock('./key-usage', () => ({
 }))
 
 const counted: [string, string][] = []
+const loads: string[] = []
 vi.mock('./call-counts', () => ({
   countCall: (_event: unknown, keyId: string, kind: string) => counted.push([keyId, kind]),
+  countLoad: (keyId: string) => loads.push(keyId),
 }))
 
 let exchangeOk = true
@@ -67,7 +69,7 @@ const event = () => ({ context: {} }) as unknown as Parameters<typeof authentica
 beforeEach(() => {
   headers = {}
   nextRows = []
-  recorded.length = counted.length = 0
+  recorded.length = counted.length = loads.length = 0
   dbCalls = 0
   exchangeOk = true
   process.env.AUTH_INTERNAL_URL = 'http://auth:3000'
@@ -96,6 +98,7 @@ describe('authenticateMachineKey', () => {
     await authenticateMachineKey(e)
     expect(recorded).toEqual(['hash(sk_live_abc)'])
     expect(counted).toEqual([['key-1', 'api']])
+    expect(loads).toEqual(['key-1'])
     expect(e.context.auth).toEqual({ sub: 'machine:key-1', tenant: 'org-1' })
   })
 

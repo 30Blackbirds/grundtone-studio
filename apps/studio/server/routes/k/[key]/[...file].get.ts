@@ -12,7 +12,7 @@ import {
 import { db } from '~~/server/db'
 import { apiKey, orgSuspension, project } from '~~/server/db/schema'
 import { hashApiKey } from '~~/server/lib/api-keys'
-import { countCall, kindOfFile } from '~~/server/lib/call-counts'
+import { countCall, countLoad, kindOfFile } from '~~/server/lib/call-counts'
 import { draftFile } from '~~/server/lib/draft-files'
 import { callingDomain, recordKeyUse, recordTestKeyUse } from '~~/server/lib/key-usage'
 import { recordCdnGraceCut } from '~~/server/lib/metrics'
@@ -148,6 +148,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const limit = rateLimiter.check(hash, meta.rateLimit)
+  countLoad(meta.id, meta.rateLimit, limit)
   if (!limit.ok) {
     setHeader(event, 'Retry-After', Math.ceil((limit.resetAt - Date.now()) / 1000))
     throw createError({ statusCode: 429, statusMessage: 'Rate limit exceeded' })

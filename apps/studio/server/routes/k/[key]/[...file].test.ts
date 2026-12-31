@@ -70,9 +70,15 @@ vi.mock('~~/server/lib/key-usage', async (original) => ({
 }))
 // How a call is counted is call-counts.test.ts; here only that it is, and as what.
 const counted: [string, string][] = []
+const loads: unknown[][] = []
 vi.mock('~~/server/lib/call-counts', async (original) => ({
   ...(await original<typeof import('~~/server/lib/call-counts')>()),
   countCall: (_event: unknown, keyId: string, kind: string) => counted.push([keyId, kind]),
+  countLoad: (
+    keyId: string,
+    limit: number,
+    { ok, remaining }: { ok: boolean; remaining: number },
+  ) => loads.push([keyId, limit, ok, remaining]),
 }))
 // What the draft holds is draft-files.test.ts; here only when it is asked.
 let draft: Record<string, string> | null = null
@@ -138,7 +144,7 @@ beforeEach(() => {
   onPurge = () => {}
   duringRead = null
   draft = null
-  counted.length = 0
+  counted.length = loads.length = 0
 })
 
 describe('counting calls', () => {
@@ -166,6 +172,10 @@ describe('counting calls', () => {
     await expect(call()).rejects.toMatchObject({ statusCode: 403 })
     await expect(call()).rejects.toMatchObject({ statusCode: 429 })
     expect(counted).toHaveLength(2)
+    expect(loads).toEqual([
+      [row.id, 1, true, 0],
+      [row.id, 1, false, 0],
+    ])
   })
 
   it('counts nothing for a key that does not exist', async () => {

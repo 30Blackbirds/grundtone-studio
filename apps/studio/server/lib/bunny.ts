@@ -37,6 +37,9 @@ function cdn() {
   return apiToken && base ? { apiToken, base } : null
 }
 
+/** Whether there is a CDN in front of Studio that it can clear. */
+export const hasCdn = () => cdn() !== null
+
 /**
  * Clears what the CDN keeps for these keys. False when it did not for one of
  * them; true also when there is no CDN to clear. Never throws.

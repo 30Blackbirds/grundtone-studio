@@ -2,7 +2,7 @@ import { Agent, createServer, request, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createApp, createError, defineEventHandler, toNodeListener, type H3Event } from 'h3'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CallSum } from './call-counts'
+import type { CallSum, KeyLoad } from './call-counts'
 
 // Over real connections, because status and bytes are read from them. What is
 // saved is call-counts.pg.test.ts; here only what is handed to the database.
@@ -29,7 +29,8 @@ vi.mock('~~/server/db', () => ({
   },
 }))
 
-const { countCall, isRefusal, kindOfFile, saveCallCounts, utcDay } = await import('./call-counts')
+const { countCall, countLoad, isRefusal, kindOfFile, saveCallCounts, utcDay } =
+  await import('./call-counts')
 
 let server: Server
 let base: number
@@ -269,6 +270,35 @@ describe('saving what is counted', () => {
     go()
     await last
     expect(written.flat()).toMatchObject([{ calls: 1 }])
+  })
+})
+
+describe('how close a key is to its limit', () => {
+  const answer = (ok: boolean, remaining: number) => ({ ok, remaining, resetAt: 0 })
+  const loads = async () => (await saved()) as unknown as KeyLoad[]
+
+  it('keeps the most in a minute and adds up what is turned away, for each key', async () => {
+    countLoad('a', 600, answer(true, 599))
+    countLoad('a', 600, answer(true, 0))
+    countLoad('a', 600, answer(false, 0))
+    countLoad('a', 600, answer(false, 0))
+    countLoad('a', 600, answer(true, 400))
+    countLoad('b', 10, answer(true, 7))
+    const day = utcDay(new Date())
+    expect(await loads()).toEqual([
+      { keyId: 'a', day, busiest: 600, limited: 2 },
+      { keyId: 'b', day, busiest: 3, limited: 0 },
+    ])
+    expect(await loads()).toHaveLength(2)
+  })
+
+  it('🔴 is kept too when it cannot be saved', async () => {
+    countLoad('a', 600, answer(false, 0))
+    fails = new Error('down')
+    await saveCallCounts()
+    fails = null
+    countLoad('a', 600, answer(false, 0))
+    expect(await loads()).toMatchObject([{ busiest: 600, limited: 2 }])
   })
 })
 
