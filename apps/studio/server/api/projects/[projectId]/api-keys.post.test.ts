@@ -41,6 +41,7 @@ vi.mock('~~/server/db', () => ({
               name: vals.name,
               keyPrefix: vals.keyPrefix,
               keyType: vals.keyType,
+              appKind: vals.appKind,
               environment: vals.environment,
               allowedOrigins: vals.allowedOrigins,
               rateLimit: vals.rateLimit,
@@ -169,6 +170,32 @@ describe('minting an API key', () => {
   it('defaults to a live key for apps', async () => {
     await mint({})
     expect(inserted).toMatchObject({ keyType: 'publishable', rateLimit: 1000 })
+  })
+
+  it('keeps the kind of app, also in the activity, and takes any website when none is given', async () => {
+    const made = await mint({ appKind: 'vue' })
+    expect(made.appKind).toBe('vue')
+    expect(inserted).toMatchObject({ appKind: 'vue' })
+    expect(auditEvents[0]).toMatchObject({ after: { appKind: 'vue' } })
+    await mint({})
+    expect(inserted).toMatchObject({ appKind: 'website' })
+  })
+
+  it.each(['wordpress', 'android', ''])(
+    'refuses the kind %o, which has no package',
+    async (kind) => {
+      await expect(mint({ appKind: kind })).rejects.toMatchObject({ statusCode: 400 })
+      expect(inserted).toBeNull()
+    },
+  )
+
+  it('says nothing about a kind of app for a server key', async () => {
+    await mint({ keyType: 'secret' })
+    expect(inserted).toMatchObject({ appKind: null })
+    expect(auditEvents[0]!.after).not.toHaveProperty('appKind')
+    await expect(mint({ keyType: 'secret', appKind: 'vue' })).rejects.toMatchObject({
+      statusCode: 400,
+    })
   })
 
   it('400s on an invalid body and inserts nothing', async () => {

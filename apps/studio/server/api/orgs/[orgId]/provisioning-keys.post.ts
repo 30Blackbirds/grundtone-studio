@@ -76,6 +76,7 @@ export default defineEventHandler(async (event) => {
       keyHash: generated.hash,
       keyPrefix: generated.prefix,
       keyType: 'provisioning',
+      appKind: null,
       environment: parsed.data.environment,
       rateLimit: parsed.data.rateLimit,
       createdBy: access.userId,

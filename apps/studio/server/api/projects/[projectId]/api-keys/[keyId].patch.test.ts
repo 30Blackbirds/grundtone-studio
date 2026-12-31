@@ -16,6 +16,7 @@ interface Stored {
   keyPrefix: string
   keyHash: string
   keyType: string
+  appKind: string
   environment: string
   allowedOrigins: string[]
   revokedAt: Date | null
@@ -82,6 +83,7 @@ beforeEach(() => {
     keyPrefix: 'pk_live_abcd',
     keyHash: 'hash-1',
     keyType: 'publishable',
+    appKind: 'vue',
     environment: 'live',
     allowedOrigins: ['acme.com'],
     revokedAt: null,
@@ -117,8 +119,19 @@ describe('changing a key', () => {
     })
   })
 
+  it('a new kind is in the activity, and what the app gets is the same', async () => {
+    await expect(change({ appKind: 'react' })).resolves.toMatchObject({ appKind: 'react' })
+    expect(stored).toMatchObject({ name: null, allowedOrigins: ['acme.com'] })
+    expect(auditEvents[0]).toMatchObject({
+      before: { appKind: 'vue' },
+      after: { appKind: 'react' },
+    })
+    expect(auditEvents[0]!.after).toEqual({ appKind: 'react' })
+    expect(cleared).toEqual([])
+  })
+
   it('writes nothing in the activity when nothing changed', async () => {
-    await change({ allowedOrigins: ['acme.com'] })
+    await change({ appKind: 'vue', allowedOrigins: ['acme.com'] })
     expect(auditEvents).toEqual([])
     expect(cleared).toEqual([])
   })
@@ -127,17 +140,19 @@ describe('changing a key', () => {
     {},
     { name: '  ' },
     { name: 'x'.repeat(61) },
+    { appKind: 'wordpress' },
     { allowedOrigins: Array.from({ length: 21 }, (_, i) => `a${i}.dk`) },
   ])('refuses %o', async (body) => {
     await expect(change(body)).rejects.toMatchObject({ statusCode: 400 })
     expect(auditEvents).toEqual([])
   })
 
-  it('a server key has a name but no domains', async () => {
+  it('a server key has a name but no domains and no kind', async () => {
     stored = { ...stored!, keyType: 'secret', allowedOrigins: [] }
     await expect(change({ allowedOrigins: ['acme.com'] })).rejects.toMatchObject({
       statusCode: 400,
     })
+    await expect(change({ appKind: 'vue' })).rejects.toMatchObject({ statusCode: 400 })
     await expect(change({ name: 'Build' })).resolves.toMatchObject({ name: 'Build' })
   })
 

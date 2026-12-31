@@ -9,7 +9,7 @@
     :code="code"
     :language="language"
     :label="label"
-    :copy-label="t('apiKeys.copyCode')"
+    :copy-label="label ? `${t('apiKeys.copyCode')}, ${label}` : t('apiKeys.copyCode')"
     :copied-label="t('apiKeys.copied')"
     :copy-text="t('apiKeys.copy')"
     :copied-text="t('apiKeys.copied')"

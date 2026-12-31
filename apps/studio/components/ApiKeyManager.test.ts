@@ -5,6 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { Suspense, defineComponent, h, ref } from 'vue'
 import { uiStubs } from '../tests/helpers/ui-stubs'
 import { useApiKeys } from '../composables/useApiKeys'
+import { APP_KINDS } from '../utils/app-kinds'
 import ApiKeyManager from './ApiKeyManager.vue'
 import KeyDialog from './KeyDialog.vue'
 import NewKeyNotice from './NewKeyNotice.vue'
@@ -26,8 +27,8 @@ vi.stubGlobal('useI18n', () => ({
 
 const InstallSnippet = defineComponent({
   name: 'InstallSnippet',
-  props: ['apiKey', 'publishPath'],
-  template: `<div data-snippet :data-publish="publishPath">{{ apiKey }}</div>`,
+  props: ['apiKey', 'kind', 'draft', 'publishPath'],
+  template: `<div data-snippet :data-kind="kind" :data-draft="draft" :data-publish="publishPath">{{ apiKey }}</div>`,
 })
 
 const key = (over: object = {}) => ({
@@ -35,6 +36,7 @@ const key = (over: object = {}) => ({
   name: null,
   keyPrefix: 'pk_live_abc',
   keyType: 'publishable',
+  appKind: 'website',
   environment: 'live',
   allowedOrigins: ['acme.com'],
   rateLimit: 1000,
@@ -43,6 +45,11 @@ const key = (over: object = {}) => ({
   createdAt: '2026-05-19T08:00:00Z',
   ...over,
 })
+
+const kindsOffered = (w: { findAllComponents: ReturnType<typeof mount>['findAllComponents'] }) =>
+  (w.findAllComponents({ name: 'GTSelect' })[0]!.props('options') as { value: string }[]).map(
+    (o) => o.value,
+  )
 
 let keys: unknown[]
 let onWrite: () => unknown
@@ -83,7 +90,7 @@ async function open(canManage = true, published = true) {
 
 beforeEach(() => {
   keys = [key()]
-  onWrite = () => ({ keyType: 'publishable', plaintext: 'pk_live_abc_full' })
+  onWrite = () => ({ keyType: 'publishable', appKind: 'vue', plaintext: 'pk_live_abc_full' })
   request.mockReset()
   request.mockImplementation(async (_url: string, opts?: { method?: string }) =>
     opts?.method ? onWrite() : keys,
@@ -96,7 +103,7 @@ describe('the list', () => {
     const row = w.find('table tr').text()
     for (const text of [
       'pk_live_abc…',
-      'apiKeys.kindApp',
+      'appKinds.website.label',
       'apiKeys.envLive',
       'acme.com',
       '"n":1000',
@@ -108,10 +115,15 @@ describe('the list', () => {
   })
 
   it('says it when a key works on every site, and that a server key is not for browsers', async () => {
-    keys = [key({ allowedOrigins: [] }), key({ id: 'k2', keyType: 'secret' })]
+    keys = [
+      key({ allowedOrigins: [], appKind: 'react' }),
+      key({ id: 'k2', keyType: 'secret', appKind: null }),
+    ]
     const { w } = await open()
     const rows = w.findAll('table tr').map((r) => r.text())
     expect(rows[0]).toContain('apiKeys.anyOrigin')
+    expect(rows[0]).toContain('appKinds.react.label')
+    expect(rows[1]).toContain('appKinds.server.label')
     expect(rows[1]).toContain('apiKeys.domainsServer')
     expect(rows[1]).not.toContain('apiKeys.rateLimitBadge')
   })
@@ -144,6 +156,7 @@ describe('making a key', () => {
             name: 'Black Dog shop',
             environment: 'live',
             keyType: 'publishable',
+            appKind: 'website',
             allowedOrigins: [],
             rateLimit: 1000,
           },
@@ -153,6 +166,29 @@ describe('making a key', () => {
     expect(w.find('[role="dialog"]').exists()).toBe(false)
     expect(w.find('[data-gt="GTCopyBox"]').text()).toContain('pk_live_abc_full')
     expect(w.findAll('[data-snippet]').map((s) => s.text())).toEqual(['pk_live_abc_full'])
+    // Known before the list has the new app.
+    expect(w.find('[data-snippet]').attributes('data-kind')).toBe('vue')
+  })
+
+  it('shows how to connect the kind that was chosen, also when it is changed afterwards', async () => {
+    onWrite = () => {
+      keys = [key({ id: 'k9', name: 'Shop', appKind: 'vue' })]
+      return { id: 'k9', keyType: 'publishable', appKind: 'vue', plaintext: 'pk_live_abc_full' }
+    }
+    const { w, press, set, submit, create } = await open()
+    await create()
+    await set('GTSelect', 'vue')
+    await submit()
+    expect(writes()[0]![1].body.appKind).toBe('vue')
+    const kind = () => w.find('[data-snippet]').attributes('data-kind')
+    expect(kind()).toBe('vue')
+
+    onWrite = () => (keys = [key({ id: 'k9', name: 'Shop', appKind: 'react' })])
+    await press('apiKeys.edit')
+    await set('GTSelect', 'react')
+    await submit()
+    expect(kind()).toBe('react')
+    expect(w.find('[data-snippet]').text()).toBe('pk_live_abc_full')
   })
 
   it('needs a name of at most 60 characters', async () => {
@@ -174,8 +210,8 @@ describe('making a key', () => {
     const { w, submit, create } = await open(false)
     expect(w.text()).toContain('apiKeys.testOnly')
     await create()
-    expect(w.findAllComponents({ name: 'GTRadioGroup' })).toHaveLength(0)
-    expect(w.findAllComponents({ name: 'GTSelect' })).toHaveLength(0)
+    expect(kindsOffered(w)).toEqual(APP_KINDS)
+    expect(w.findAllComponents({ name: 'GTSelect' })).toHaveLength(1)
     await submit()
     expect(writes()[0]![1].body).toMatchObject({ environment: 'test', keyType: 'publishable' })
   })
@@ -203,15 +239,19 @@ describe('making a key', () => {
   })
 
   it('a server key has no domains and is never put in code for an app', async () => {
-    onWrite = () => ({ keyType: 'secret', plaintext: 'sk_live_full' })
+    onWrite = () => ({ keyType: 'secret', appKind: null, plaintext: 'sk_live_full' })
     const { w, set, submit, create } = await open()
     await create()
     await set('GTTextarea', 'not a domain/')
-    await set('GTRadioGroup', 'secret')
+    expect(kindsOffered(w)).toEqual([...APP_KINDS, 'server'])
+    await set('GTSelect', 'server')
+    expect(w.find('form').text()).toContain('appKinds.server.help')
     await submit()
     expect(writes()[0]![1].body).toMatchObject({ keyType: 'secret', allowedOrigins: [] })
+    expect(writes()[0]![1].body).not.toHaveProperty('appKind')
     expect(w.text()).toContain('sk_live_full')
     expect(w.findAll('[data-snippet]').map((s) => s.text())).toEqual([''])
+    expect(w.find('[data-snippet]').attributes('data-kind')).toBeUndefined()
   })
 
   it('says it when the key could not be made, and keeps the form', async () => {
@@ -268,14 +308,20 @@ describe('changing a key', () => {
     return page
   }
 
-  it('starts with what the key has, and sends only the name and the domains', async () => {
-    const { w, set, submit } = await edit()
+  it('starts with what the key has, and sends only the name, the kind and the domains', async () => {
+    const { w, set, submit } = await edit({ appKind: 'vue' })
     const value = (name: string) => w.findComponent({ name }).props('modelValue')
-    expect([value('GTInput'), value('GTTextarea')]).toEqual(['Black Dog shop', 'acme.com'])
-    expect(w.findComponent({ name: 'GTRadioGroup' }).exists()).toBe(false)
-    expect(w.findComponent({ name: 'GTSelect' }).exists()).toBe(false)
+    expect([value('GTSelect'), value('GTInput'), value('GTTextarea')]).toEqual([
+      'vue',
+      'Black Dog shop',
+      'acme.com',
+    ])
+    expect(w.findAllComponents({ name: 'GTSelect' })).toHaveLength(1)
+    // A key for an app never becomes a server key, or the other way.
+    expect(kindsOffered(w)).toEqual(APP_KINDS)
     expect(w.findAllComponents({ name: 'GTInput' })).toHaveLength(1)
 
+    await set('GTSelect', 'react')
     await set('GTInput', 'Second shop')
     await set('GTTextarea', 'acme.com\n*.acme.com')
     await submit()
@@ -284,7 +330,11 @@ describe('changing a key', () => {
         '/api/projects/p1/api-keys/k1',
         {
           method: 'PATCH',
-          body: { name: 'Second shop', allowedOrigins: ['acme.com', '*.acme.com'] },
+          body: {
+            name: 'Second shop',
+            appKind: 'react',
+            allowedOrigins: ['acme.com', '*.acme.com'],
+          },
         },
       ],
     ])
@@ -292,8 +342,9 @@ describe('changing a key', () => {
   })
 
   it('a server key has a name only, and an old key gets one', async () => {
-    const { w, set, submit } = await edit({ name: null, keyType: 'secret' })
+    const { w, set, submit } = await edit({ name: null, keyType: 'secret', appKind: null })
     expect(w.findComponent({ name: 'GTTextarea' }).exists()).toBe(false)
+    expect(w.findComponent({ name: 'GTSelect' }).exists()).toBe(false)
     await submit()
     expect(w.text()).toContain('apiKeys.nameNeeded')
     await set('GTInput', 'Nightly build')
@@ -311,11 +362,11 @@ describe('changing a key', () => {
   })
 
   it('making a key afterwards starts empty', async () => {
-    const { w, press } = await edit()
+    const { w, press } = await edit({ appKind: 'vue' })
     await press('app.cancel')
     await press('apiKeys.create')
     expect(w.findComponent({ name: 'GTInput' }).props('modelValue')).toBe('')
-    expect(w.findComponent({ name: 'GTRadioGroup' }).exists()).toBe(true)
+    expect(w.findComponent({ name: 'GTSelect' }).props('modelValue')).toBe('website')
   })
 })
 
@@ -337,6 +388,7 @@ describe('before anything is live', () => {
     await create()
     await submit()
     expect(w.find('[data-snippet]').text()).toBe('pk_test_full')
+    expect(w.find('[data-snippet]').attributes('data-draft')).toBe('true')
     expect(publish(w)).toBeUndefined()
   })
 })

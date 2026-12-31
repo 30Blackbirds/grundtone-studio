@@ -1,8 +1,12 @@
+import type { AppKind } from '~~/utils/app-kinds'
+
 export interface ApiKeyRow {
   id: string
   name: string | null
   keyPrefix: string
   keyType: 'publishable' | 'secret'
+  /** Null for a server key. */
+  appKind: AppKind | null
   environment: 'live' | 'test'
   allowedOrigins: string[]
   rateLimit: number
@@ -15,6 +19,7 @@ export interface ApiKeyRow {
 export interface NewApiKey {
   id: string
   keyType: 'publishable' | 'secret'
+  appKind: AppKind | null
   plaintext: string
 }
 

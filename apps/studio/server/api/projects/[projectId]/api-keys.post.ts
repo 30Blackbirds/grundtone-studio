@@ -7,6 +7,7 @@ import { generateApiKey } from '~~/server/lib/api-keys'
 import { API_KEY_ENVIRONMENTS } from '~~/server/lib/constants'
 import { grantMachineProjectRole } from '~~/server/lib/authorizer'
 import {
+  appKindSchema,
   assertMayHandle,
   auditKeyLabel,
   keyDomainsSchema,
@@ -20,6 +21,8 @@ const bodySchema = z.object({
   // `publishable` (pk_) = read-only CDN key. `secret` (sk_) = editor-write key
   // for headless token management (CLI); its editor grant is a PDP machine tuple.
   keyType: z.enum(['publishable', 'secret']).default('publishable'),
+  // Which steps the screen shows for the app. A secret key has none.
+  appKind: appKindSchema.optional(),
   allowedOrigins: keyDomainsSchema.default([]),
   // Per-key requests-per-minute cap enforced by the /k/[key] handler.
   // Default matches the DB default (1000) so existing callers that omit
@@ -34,7 +37,7 @@ defineRouteMeta({
     summary:
       'Genererer en ny API-nøgle med et navn (returnerer plaintext én gang); kræver projekt-editor.',
     description:
-      'Genererer en ny API-nøgle og returnerer plaintext-værdien én gang (kun hash gemmes). name er påkrævet, 1-60 tegn. En editor kan lave testnøgler, som viser kladden; alle andre nøgler kræver projekt-admin.',
+      'Genererer en ny API-nøgle og returnerer plaintext-værdien én gang (kun hash gemmes). name er påkrævet, 1-60 tegn. appKind er website (standard), vue, react eller javascript. En editor kan lave testnøgler, som viser kladden; alle andre nøgler kræver projekt-admin.',
     tags: ['API-keys'],
   },
 })
@@ -52,6 +55,11 @@ export default defineEventHandler(async (event) => {
 
   assertMayHandle(access, parsed.data)
 
+  const forApp = parsed.data.keyType === 'publishable'
+  if (!forApp && parsed.data.appKind) {
+    throw createError({ statusCode: 400, statusMessage: 'Only a key for apps has a kind' })
+  }
+
   const generated = generateApiKey(parsed.data.environment, parsed.data.keyType)
 
   const [created] = await db
@@ -62,6 +70,7 @@ export default defineEventHandler(async (event) => {
       keyHash: generated.hash,
       keyPrefix: generated.prefix,
       keyType: parsed.data.keyType,
+      appKind: forApp ? (parsed.data.appKind ?? 'website') : null,
       environment: parsed.data.environment,
       allowedOrigins: parsed.data.allowedOrigins,
       rateLimit: parsed.data.rateLimit,
@@ -73,6 +82,7 @@ export default defineEventHandler(async (event) => {
       name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
+      appKind: apiKey.appKind,
       environment: apiKey.environment,
       allowedOrigins: apiKey.allowedOrigins,
       rateLimit: apiKey.rateLimit,
@@ -101,6 +111,7 @@ export default defineEventHandler(async (event) => {
     after: {
       name: created.name,
       keyType: created.keyType,
+      ...(created.appKind && { appKind: created.appKind }),
       environment: created.environment,
       allowedOrigins: created.allowedOrigins,
       rateLimit: created.rateLimit,

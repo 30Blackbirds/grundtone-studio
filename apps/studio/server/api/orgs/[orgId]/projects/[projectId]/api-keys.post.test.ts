@@ -109,6 +109,12 @@ describe('AC-C1: minting a pk_ key', () => {
     expect(String(res.plaintext).startsWith('pk_')).toBe(true)
   })
 
+  it('keeps the kind of app, and takes any website when none is given', async () => {
+    await call({ body: { appKind: 'react' } })
+    await call({ body: {} })
+    expect(inserted.map((row) => row.appKind)).toEqual(['react', 'website'])
+  })
+
   it('attributes the key to the provisioning key, not to a person', async () => {
     await call()
     expect(inserted[0]!.createdBy).toBe('machine:k-1')

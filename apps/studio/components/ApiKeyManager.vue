@@ -83,8 +83,7 @@
       ? t('apiKeys.usedLastHour')
       : t('apiKeys.usedAbout', { when })
   }
-  const kindOf = (k: ApiKeyRow) =>
-    k.keyType === 'secret' ? t('apiKeys.kindServer') : t('apiKeys.kindApp')
+  const kindOf = (k: ApiKeyRow) => t(`appKinds.${k.appKind ?? 'server'}.label`)
 
   const keyRows = computed(() =>
     activeKeys.value.map((k) => ({
@@ -109,11 +108,12 @@
   const snippetKey = computed(() =>
     created.value?.keyType === 'publishable' ? created.value.plaintext : null,
   )
+  // From the list when it is there: the kind can be changed while the code is open.
+  const createdRow = computed(() => keys.value.find((k) => k.id === created.value?.id))
   // A new test key works at once: it gets the draft.
+  const createdTest = computed(() => Boolean(createdRow.value && showsDraft(createdRow.value)))
   const publishPath = computed(() =>
-    props.published || keys.value.some((k) => k.id === created.value?.id && showsDraft(k))
-      ? undefined
-      : `${props.base}/publish`,
+    props.published || createdTest.value ? undefined : `${props.base}/publish`,
   )
 </script>
 
@@ -129,7 +129,13 @@
       <p class="m-0">{{ t(canManage ? 'apiKeys.intro' : 'apiKeys.testOnly') }}</p>
 
       <NewKeyNotice v-if="created" :plaintext="created.plaintext" @close="created = null">
-        <InstallSnippet v-if="snippetKey" :api-key="snippetKey" :publish-path="publishPath" />
+        <InstallSnippet
+          v-if="snippetKey"
+          :api-key="snippetKey"
+          :kind="createdRow?.appKind ?? created.appKind ?? undefined"
+          :draft="createdTest"
+          :publish-path="publishPath"
+        />
       </NewKeyNotice>
 
       <GTTable

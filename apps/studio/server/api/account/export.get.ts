@@ -124,6 +124,7 @@ async function exportOf(
       name: apiKey.name,
       keyPrefix: apiKey.keyPrefix,
       keyType: apiKey.keyType,
+      appKind: apiKey.appKind,
       environment: apiKey.environment,
       rateLimit: apiKey.rateLimit,
       createdAt: apiKey.createdAt,
