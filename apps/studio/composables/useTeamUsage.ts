@@ -3,7 +3,11 @@ import type { CountingSource } from '~~/server/lib/cdn-counts'
 import type { TeamUse } from '~~/server/lib/team-use'
 import type { Usage } from '~~/server/lib/usage'
 
-export type TeamUsage = Usage & { counting: CountingSource; team: TeamUse | null }
+export type TeamUsage = Usage & {
+  counting: CountingSource
+  team: TeamUse | null
+  cdnClearedAt: string | null
+}
 
 export const PERIODS = ['7', '30', '90']
 export const ALL = 'all'

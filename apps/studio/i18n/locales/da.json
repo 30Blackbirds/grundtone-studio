@@ -961,7 +961,8 @@
       "client.created": "Oprettede en kunde",
       "client.renamed": "Omdøbte en kunde",
       "client.deleted": "Slettede en kunde",
-      "project.client_changed": "Skiftede brandets kunde"
+      "project.client_changed": "Skiftede brandets kunde",
+      "cdn.cleared": "Ryddede CDN'en"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1716,6 +1717,21 @@
       "versions": "Publicerede versioner"
     },
     "noAccess": "Du har ikke adgang til dette dashboard",
-    "noAccessBody": "Det kan ses af teamets medlemmer, men ikke med rollen Fakturering."
+    "noAccessBody": "Det kan ses af teamets medlemmer, men ikke med rollen Fakturering.",
+    "cdn": {
+      "title": "CDN",
+      "address": "Adresse",
+      "answered": "CDN'en svarede selv på",
+      "ofCalls": "{percent} % af kaldene",
+      "cleared": "Sidst ryddet af en person",
+      "byItself": "CDN'en ryddes af sig selv, hver gang et brand publiceres. Ryd den her, hvis en app bliver ved med at vise et gammelt udseende.",
+      "clear": "Ryd CDN'en",
+      "done": "CDN'en bliver ryddet nu. Apps henter de filer, der er live, ved næste kald.",
+      "tooSoon": "CDN'en kan ryddes en gang i minuttet. Vent lidt, og prøv igen.",
+      "failed": "CDN'en blev ikke ryddet helt. Prøv igen.",
+      "none": "Studio leverer selv filerne til jeres apps. Der er ingen CDN at rydde.",
+      "elsewhere": "Filerne hentes fra {address}. Hvis der er en CDN på den adresse, kan Studio hverken se dens kald eller rydde den.",
+      "notInLog": "Ikke de seneste 12 måneder"
+    }
   }
 }

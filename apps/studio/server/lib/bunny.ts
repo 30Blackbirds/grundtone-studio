@@ -24,6 +24,8 @@ import { recordCdnPurgeFailed } from './metrics'
 // set both or publishes silently leave the CDN stale.
 
 const PURGE_ENDPOINT = 'https://api.bunny.net/purge'
+/** A person can be waiting for the answer. */
+const ANSWER_WITHIN_MS = 10_000
 
 interface BunnyPurgeOptions {
   // Override the apiKey lookup — passing a list short-circuits the DB query
@@ -56,7 +58,11 @@ export async function purgeKeys(prefixes: string[]): Promise<boolean> {
       const url = `${to.base}/k/${prefix}*`
       const target = `${PURGE_ENDPOINT}?url=${encodeURIComponent(url)}&async=true`
       try {
-        const res = await fetch(target, { method: 'POST', headers: { AccessKey: to.apiToken } })
+        const res = await fetch(target, {
+          method: 'POST',
+          headers: { AccessKey: to.apiToken },
+          signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+        })
         if (res.ok) return true
         const body = await res.text().catch(() => '')
         console.warn(

@@ -52,6 +52,7 @@ const usage = (over: Partial<Props['usage']> = {}): Props['usage'] => ({
   apps: [],
   counting: { cdn: false, cdnReadUntil: null },
   team,
+  cdnClearedAt: null,
   ...over,
 })
 const board = (over: Partial<Props['usage']> = {}) =>
@@ -62,8 +63,16 @@ const board = (over: Partial<Props['usage']> = {}) =>
         { id: 'b1', slug: 'volbeat', name: 'Volbeat', color: null } as Props['brands'][number],
       ],
       slug: 'blackhearts',
+      orgId: 'org-1',
+      isOwner: true,
     },
-    global: { components: uiStubs, stubs: { DayChart: true } },
+    global: {
+      components: uiStubs,
+      stubs: {
+        DayChart: true,
+        UsageCdn: { name: 'UsageCdn', props: ['answered'], template: '<i />' },
+      },
+    },
   })
 
 describe('the dashboard', () => {
@@ -118,6 +127,14 @@ describe('the dashboard', () => {
     expect(board({ counting: { cdn: true, cdnReadUntil: null } }).text()).toContain('studioOnly')
     const read = board({ counting: { cdn: true, cdnReadUntil: '2026-12-31T10:00:00.000Z' } })
     expect(read.text()).toContain('usage.cdnUntil 2026-12-31T10:00:00.000Z')
+  })
+
+  it('🔴 rounds the share of the CDN down, and has none without calls', () => {
+    const share = (b: ReturnType<typeof board>) =>
+      b.getComponent({ name: 'UsageCdn' }).props('answered')
+    const day = { day: '2026-12-31', api: 0, refused: 0, bytes: 1 }
+    expect(share(board({ days: [{ ...day, files: 1000 }], answeredByCdn: 999 }))).toBe(99)
+    expect(share(board({ days: [{ ...day, files: 0 }] }))).toBeNull()
   })
 
   it('without calls it says so in place of empty charts', () => {

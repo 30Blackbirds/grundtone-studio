@@ -5,6 +5,7 @@ import { db } from '~~/server/db'
 import { project } from '~~/server/db/schema'
 import { batchCheckProjects } from '~~/server/lib/authorizer'
 import { countingSource } from '~~/server/lib/cdn-counts'
+import { lastClearedAt } from '~~/server/lib/clear-cdn'
 import { lookupOrgById } from '~~/server/lib/org-lookup'
 import { orgRoleHelpers, requireOrgRole } from '~~/server/lib/project-access'
 import { requirePerson } from '~~/server/lib/require-person'
@@ -73,7 +74,7 @@ export default defineEventHandler(async (event) => {
   const brandIds = chosen.map((p) => p.id)
   const wholeTeam = !client && !brand
 
-  const [usage, counting, team] = await Promise.all([
+  const [usage, counting, team, cdnClearedAt] = await Promise.all([
     readUsage(
       {
         organizationId: orgId,
@@ -88,6 +89,7 @@ export default defineEventHandler(async (event) => {
     wholeTeam
       ? lookupOrgById(event, orgId).then((org) => readTeamUse(orgId, org?.members?.length ?? 0))
       : null,
+    wholeTeam ? lastClearedAt(orgId) : null,
   ])
-  return { ...usage, counting, team }
+  return { ...usage, counting, team, cdnClearedAt }
 })

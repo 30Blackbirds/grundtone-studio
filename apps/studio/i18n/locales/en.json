@@ -961,7 +961,8 @@
       "client.created": "Created a client",
       "client.renamed": "Renamed a client",
       "client.deleted": "Deleted a client",
-      "project.client_changed": "Changed the client of the brand"
+      "project.client_changed": "Changed the client of the brand",
+      "cdn.cleared": "Cleared the CDN"
     },
     "loadOlder": "Show older",
     "exportCsv": "Download CSV",
@@ -1716,6 +1717,21 @@
       "versions": "Published versions"
     },
     "noAccess": "You do not have access to this dashboard",
-    "noAccessBody": "Members of the team can see it, but not with the role Billing."
+    "noAccessBody": "Members of the team can see it, but not with the role Billing.",
+    "cdn": {
+      "title": "CDN",
+      "address": "Address",
+      "answered": "Answered by the CDN itself",
+      "ofCalls": "{percent}% of calls",
+      "cleared": "Last cleared by a person",
+      "byItself": "The CDN is cleared by itself each time a brand is published. Clear it here if an app keeps showing an old look.",
+      "clear": "Clear the CDN",
+      "done": "The CDN is being cleared now. Apps get the live files at their next call.",
+      "tooSoon": "The CDN can be cleared once a minute. Wait a little and try again.",
+      "failed": "The CDN was not cleared completely. Try again.",
+      "none": "Studio delivers the files to your apps itself. There is no CDN to clear.",
+      "elsewhere": "The files are fetched from {address}. If there is a CDN on that address, Studio can neither see its calls nor clear it.",
+      "notInLog": "Not in the last 12 months"
+    }
   }
 }
