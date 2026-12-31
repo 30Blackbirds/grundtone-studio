@@ -50,7 +50,9 @@ describe('isCurrentNavItem', () => {
 })
 
 it('knows the parts of a brand, and nothing else', () => {
-  expect(['theme', 'versions', 'keys', 'people', 'try', 'publish'].every(isBrandPart)).toBe(true)
+  expect(
+    ['theme', 'versions', 'posts', 'keys', 'people', 'try', 'publish'].every(isBrandPart),
+  ).toBe(true)
   expect(isBrandPart('delete')).toBe(false)
   expect(isBrandPart(undefined)).toBe(false)
 })

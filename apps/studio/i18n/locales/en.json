@@ -299,6 +299,7 @@
     "parts": {
       "theme": "Theme",
       "versions": "Versions",
+      "posts": "Posts and banners",
       "keys": "API keys",
       "people": "People",
       "publish": "Publish",
@@ -1415,6 +1416,74 @@
       "moved": "The entrance has moved",
       "movedBody": "Use the door on the north side.",
       "code": "Your ticket code is"
+    }
+  },
+  "posts": {
+    "fromDraft": "This brand is not published yet",
+    "fromDraftBody": "The pictures use the draft. The look can change before you publish.",
+    "fromLive": "The pictures use version {version}, which is live.",
+    "fromLiveNotDraft": "The pictures use version {version}, which is live. They do not use your draft.",
+    "logoMissing": "A logo could not be loaded. The pictures are shown without it.",
+    "content": "Content",
+    "templateLabel": "Template",
+    "template": {
+      "plain": "Colour",
+      "tones": "Tones",
+      "picture": "Picture"
+    },
+    "groundLabel": "Background",
+    "ground": {
+      "main": "Main colour",
+      "second": "Second colour",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "heading": "Heading",
+    "line": "Second line",
+    "button": "Button",
+    "buttonHelp": "Leave it empty for no button.",
+    "photoChoose": "Choose a picture",
+    "photoReplace": "Choose another picture",
+    "photoRemove": "Remove the picture",
+    "photoRules": "JPG, PNG or WebP. The middle of the picture is used. It stays on your device.",
+    "photoTooLarge": "The picture is larger than 10 MB. Choose a smaller one.",
+    "photoFormat": "The file is not a JPG, PNG or WebP picture.",
+    "photoBroken": "The picture could not be opened. The file may be damaged.",
+    "needsPhoto": "Choose a picture before you download.",
+    "tooLong": "The text is too long for some sizes",
+    "tooLongBody": "It cannot be read in: {names}. Make it shorter, or download the other sizes.",
+    "tooLongHere": "The text is too long for this size.",
+    "downloadAll": "Download {count} size | Download {count} sizes",
+    "download": "Download",
+    "downloadOne": "Download {size}",
+    "downloaded": "The picture is downloaded | {count} pictures are downloaded",
+    "downloadFailed": "The pictures could not be made. Try again.",
+    "pictureLabel": "{size} for {brand}: {text}",
+    "group": {
+      "social": "Social media",
+      "banner": "Banners"
+    },
+    "size": {
+      "portrait": "Portrait post",
+      "square": "Square post",
+      "story": "Story",
+      "link": "Link picture",
+      "cover": "Profile cover",
+      "billboard": "Billboard",
+      "leaderboard": "Leaderboard",
+      "rectangle": "Rectangle",
+      "skyscraper": "Skyscraper"
+    },
+    "use": {
+      "portrait": "Instagram and Facebook",
+      "square": "Instagram, Facebook and LinkedIn",
+      "story": "Instagram, Facebook and TikTok",
+      "link": "Shown when a page is shared",
+      "cover": "X and LinkedIn",
+      "billboard": "Wide banner at the top of a page",
+      "leaderboard": "Narrow banner at the top of a page",
+      "rectangle": "Banner in the text of a page",
+      "skyscraper": "Tall banner at the side of a page"
     }
   },
   "errors": {
