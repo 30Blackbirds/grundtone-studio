@@ -12,6 +12,7 @@ import {
 import { db } from '~~/server/db'
 import { apiKey, orgSuspension, project } from '~~/server/db/schema'
 import { hashApiKey } from '~~/server/lib/api-keys'
+import { countCall, kindOfFile } from '~~/server/lib/call-counts'
 import { draftFile } from '~~/server/lib/draft-files'
 import { callingDomain, recordKeyUse, recordTestKeyUse } from '~~/server/lib/key-usage'
 import { recordCdnGraceCut } from '~~/server/lib/metrics'
@@ -99,6 +100,7 @@ export default defineEventHandler(async (event) => {
   const meta = await servedKey(hash, async () => {
     const [row] = await db
       .select({
+        id: apiKey.id,
         projectId: apiKey.projectId,
         organizationId: project.organizationId,
         allowedOrigins: apiKey.allowedOrigins,
@@ -123,6 +125,8 @@ export default defineEventHandler(async (event) => {
       : null
   })
   if (!meta) throw createError({ statusCode: 401, statusMessage: 'Invalid API key' })
+
+  countCall(event, meta.id, kindOfFile(file))
 
   // Before anything can fail: a refusal must not be kept either.
   if (meta.showsDraft) setHeader(event, 'Cache-Control', 'no-store')

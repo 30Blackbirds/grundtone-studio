@@ -5,6 +5,7 @@ import { fakeEvent, mockH3, type FakeEvent } from '~~/tests/helpers/endpoint-fix
 // same shape as the real Drizzle chain — select().from().innerJoin().where()
 // resolves to whatever the current test pushed in.
 interface KeyRow {
+  id: string
   projectId: string
   organizationId: string
   allowedOrigins: string[]
@@ -42,6 +43,7 @@ vi.mock('~~/server/db', () => ({
 }))
 vi.mock('~~/server/db/schema', () => ({
   apiKey: {
+    id: 'key_id',
     projectId: 'project_id',
     allowedOrigins: 'allowed_origins',
     rateLimit: 'rate_limit',
@@ -65,6 +67,12 @@ vi.mock('~~/server/lib/key-usage', async (original) => ({
   recordTestKeyUse: (_hash: string, call: object) => {
     testKeyCalls.push(call)
   },
+}))
+// How a call is counted is call-counts.test.ts; here only that it is, and as what.
+const counted: [string, string][] = []
+vi.mock('~~/server/lib/call-counts', async (original) => ({
+  ...(await original<typeof import('~~/server/lib/call-counts')>()),
+  countCall: (_event: unknown, keyId: string, kind: string) => counted.push([keyId, kind]),
 }))
 // What the draft holds is draft-files.test.ts; here only when it is asked.
 let draft: Record<string, string> | null = null
@@ -112,6 +120,7 @@ function fresh(opts: Partial<KeyRow> = {}): { key: string; projectId: string; ro
   const key = `pk_live_${testCounter.toString().padStart(4, '0')}`
   const projectId = `proj-${testCounter}`
   const row: KeyRow = {
+    id: `key-${testCounter}`,
     projectId,
     organizationId: `org-${testCounter}`,
     allowedOrigins: opts.allowedOrigins ?? [],
@@ -129,6 +138,42 @@ beforeEach(() => {
   onPurge = () => {}
   duringRead = null
   draft = null
+  counted.length = 0
+})
+
+describe('counting calls', () => {
+  it.each([
+    ['tokens.css', 'theme'],
+    ['logo.svg', 'image'],
+    ['fonts/basalt.woff2', 'font'],
+  ])('counts %s for its key as %s', async (file, kind) => {
+    const { key, row } = fresh()
+    nextDbRows = [row]
+    await handler(fakeEvent({ params: { key, file } })).catch(() => {})
+    expect(counted).toEqual([[row.id, kind]])
+  })
+
+  it('counts a call that is refused, by the limit and by the site', async () => {
+    const { key, row } = fresh({ rateLimit: 1, allowedOrigins: ['basalt.dk'] })
+    nextDbRows = [row]
+    const call = () =>
+      handler(
+        fakeEvent({
+          params: { key, file: 'tokens.css' },
+          headers: { origin: 'https://granit.dk' },
+        }),
+      )
+    await expect(call()).rejects.toMatchObject({ statusCode: 403 })
+    await expect(call()).rejects.toMatchObject({ statusCode: 429 })
+    expect(counted).toHaveLength(2)
+  })
+
+  it('counts nothing for a key that does not exist', async () => {
+    await expect(
+      handler(fakeEvent({ params: { key: 'pk_live_nobody', file: 'tokens.css' } })),
+    ).rejects.toMatchObject({ statusCode: 401 })
+    expect(counted).toEqual([])
+  })
 })
 
 describe('GET /k/[key]/[file]', () => {

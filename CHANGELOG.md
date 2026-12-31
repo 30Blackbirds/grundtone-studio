@@ -23,6 +23,12 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **Calls are counted for each key:** calls, refusals and bytes for each day (UTC) and kind of file
+  (theme, image, font), and calls to the API with a server key. Only sums are kept, never an
+  address, a browser or a visitor, and they are deleted after 13 months. Counting happens after the
+  answer is sent and is written once a minute, so it cannot delay or stop a delivery. Behind a CDN
+  this counts only the calls that reach Studio. Nothing shows the numbers yet. Adds the table
+  `call_count`.
 - **Posts and banners in nine sizes** from one heading, line and button, in the look of the brand:
   five for social media and four banners. Three templates, four backgrounds and a picture of your
   own. A size where the text cannot be read is named and left out. Drawn in the browser and only

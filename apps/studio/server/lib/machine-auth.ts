@@ -3,6 +3,7 @@ import { getRequestHeader, type H3Event } from 'h3'
 import { db } from '~~/server/db'
 import { apiKey, project } from '~~/server/db/schema'
 import { hashApiKey } from './api-keys'
+import { countCall } from './call-counts'
 import { enforceKeyRateLimit } from './key-rate-limit'
 import { recordKeyUse } from './key-usage'
 import { actAsMachine } from './machine-principal'
@@ -45,6 +46,7 @@ export async function authenticateMachineKey(event: H3Event): Promise<void> {
   // key screen keep reading "never used" while the `pk_` rows next to them are
   // right — a wrong answer made harder to spot, not easier.
   recordKeyUse(keyHash)
+  countCall(event, row.id, 'api')
 
   enforceKeyRateLimit(event, keyHash, row.rateLimit)
 
