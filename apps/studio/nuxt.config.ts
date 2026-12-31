@@ -93,6 +93,7 @@ export default defineNuxtConfig({
     scheduledTasks: {
       '17 * * * *': ['audit:retention'],
       '*/10 * * * *': ['brand:clean-up'],
+      '41 * * * *': ['calls:hourly'],
     },
     // Jura-fund 2026-08-03 (consent-spec §1a) + CTO-ruling: /_swagger +
     // /_scalar var OFFENTLIGE i prod (loadede cdn.jsdelivr.net = consent-

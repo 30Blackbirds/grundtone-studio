@@ -4,6 +4,7 @@ import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
 import { hashApiKey } from './api-keys'
 import { requireProvisioningFeature } from './entitlements'
+import { countCall } from './call-counts'
 import { enforceKeyRateLimit } from './key-rate-limit'
 import { recordKeyUse } from './key-usage'
 import { actAsMachine } from './machine-principal'
@@ -79,6 +80,7 @@ export async function authenticateProvisioningKey(event: H3Event): Promise<void>
   // is exactly the question a leaked-key investigation asks (KH-987). Throttled
   // and fire-and-forget; never awaited.
   recordKeyUse(keyHash)
+  countCall(event, row.id, 'api')
 
   enforceKeyRateLimit(event, keyHash, row.rateLimit)
 

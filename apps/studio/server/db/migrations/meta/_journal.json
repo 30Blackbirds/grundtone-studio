@@ -218,6 +218,13 @@
       "when": 1798728625937,
       "tag": "0030_app_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798748673280,
+      "tag": "0031_call_count",
+      "breakpoints": true
     }
   ]
 }

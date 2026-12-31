@@ -1,16 +1,20 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { CallKind, CallSource } from '../../lib/call-counts'
 import type { ProjectLink } from '../../lib/project-link'
 import type { AppKind } from '../../../utils/app-kinds'
 import type { ContrastWarning } from '../../../utils/contrast-pairs'
@@ -189,6 +193,28 @@ export const apiKey = pgTable(
       sql`(${t.projectId} IS NOT NULL AND ${t.organizationId} IS NULL)
           OR (${t.projectId} IS NULL AND ${t.organizationId} IS NOT NULL)`,
     ),
+  ],
+)
+
+// How much a key was used on a day (UTC), for each kind of file. `source` is who
+// answered: Studio, or the CDN without asking Studio, so the two are added up.
+// Sums only: no address, browser or visitor. Written by server/lib/call-counts.ts.
+export const callCount = pgTable(
+  'call_count',
+  {
+    keyId: uuid()
+      .notNull()
+      .references(() => apiKey.id, { onDelete: 'cascade' }),
+    day: date().notNull(),
+    kind: text().$type<CallKind>().notNull(),
+    source: text().$type<CallSource>().notNull(),
+    calls: bigint({ mode: 'number' }).notNull(),
+    refused: bigint({ mode: 'number' }).notNull(),
+    bytes: bigint({ mode: 'number' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.keyId, t.day, t.kind, t.source] }),
+    index('call_count_day_idx').on(t.day),
   ],
 )
 

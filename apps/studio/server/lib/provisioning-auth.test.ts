@@ -59,6 +59,11 @@ vi.mock('./key-usage', () => ({
   },
 }))
 
+const counted: [string, string][] = []
+vi.mock('./call-counts', () => ({
+  countCall: (_event: unknown, keyId: string, kind: string) => counted.push([keyId, kind]),
+}))
+
 // The plan gate (KH-964 AC-E). Its verdicts are measured in entitlements.test.ts;
 // here only WHERE it sits: which org it is asked about, and that a refusal stops
 // the key before it becomes a principal. `null` = the org may provision.
@@ -104,7 +109,7 @@ beforeEach(() => {
   headers = {}
   rows = []
   wheres.length = 0
-  used.length = 0
+  used.length = counted.length = 0
   exchange = 'ok'
   exchanges.length = 0
   setHeaders = {}
@@ -199,6 +204,7 @@ describe('usage signal', () => {
     rows = [{ id: 'k1', organizationId: 'org-1' }]
     await authenticateProvisioningKey(event())
     expect(used).toEqual(['hash(prov_live_abc)'])
+    expect(counted).toEqual([['k1', 'api']])
   })
 
   it('does NOT record a use for an unknown or revoked key', async () => {
@@ -206,6 +212,7 @@ describe('usage signal', () => {
     rows = []
     await authenticateProvisioningKey(event())
     expect(used).toEqual([])
+    expect(counted).toEqual([])
   })
 })
 
@@ -337,9 +344,10 @@ describe('🔴 AC-F: the per-key rate limit is actually enforced', () => {
     rows = [{ id: 'k1', organizationId: 'org-1', rateLimit: 1 }]
     present('throttled-but-used')
     await authenticateProvisioningKey(event())
-    used.length = 0
+    used.length = counted.length = 0
     await expect(authenticateProvisioningKey(event())).rejects.toMatchObject({ statusCode: 429 })
     expect(used).toEqual(['hash(prov_throttled-but-used)'])
+    expect(counted).toEqual([['k1', 'api']])
   })
 })
 

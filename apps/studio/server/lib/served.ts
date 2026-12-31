@@ -7,6 +7,7 @@ import { TTLCache } from './ttl-cache'
 // One process, like TTLCache; with more of them the others wait for the times below.
 
 export interface ServedKey {
+  id: string
   projectId: string
   organizationId: string
   allowedOrigins: string[]
