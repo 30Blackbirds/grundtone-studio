@@ -533,7 +533,8 @@
     },
     "font": {
       "base": "Brødtekst",
-      "heading": "Overskrifter"
+      "heading": "Overskrifter",
+      "mono": "Kode"
     },
     "modeLabel": "Tema",
     "modeBase": "Lys",
@@ -653,16 +654,17 @@
     },
     "logoRules": "SVG eller PNG. Scripts og henvisninger til andre steder fjernes fra en SVG.",
     "iconRules": "En kvadratisk SVG eller PNG. En PNG skal være mindst {min} pixels på hver side.",
-    "fontRules": "En .woff2-fil. Hver fil er én tykkelse, så upload dem én ad gangen.",
+    "fontRules": "En eller flere .woff2-filer, én for hver tykkelse. Studio aflæser tykkelsen i filens navn, og du kan ændre den bagefter.",
     "remove": "Fjern",
     "uploading": "Uploader…",
+    "modeNone": "Ikke valgt. Jeres app bruger sin egen",
     "modeCurated": "Biblioteket",
-    "modeCustom": "Din egen fil",
+    "modeCustom": "Jeres egne filer",
     "familyLabel": "Skrifttype",
     "customFamilyLabel": "Skrifttypens navn",
     "weightsLabel": "Tykkelser",
     "weightsHint": "Dine besøgende henter kun dem, du vælger.",
-    "weightForFile": "Hvilken tykkelse er filen?",
+    "weightOf": "Tykkelse for {file}",
     "license": "Jeg indestår for, at jeg har ret til at bruge denne skrifttype og til at lade Grundtone distribuere den til de brugere, der besøger mine brands.",
     "licenseHelp": "Webdistribution kræver som regel en anden licens end den, der følger med en skrifttype købt til din egen computer. Tjek din licens for webfont, web embedding eller web use.",
     "licenseMore": "Læs mere om font-licenser",
@@ -671,8 +673,11 @@
     "errNotSquare": "Billedet skal være kvadratisk. Det her er {width} gange {height}.",
     "errTooSmall": "Billedet skal være mindst {min} pixels på hver side. Det her er {width}.",
     "errFontFormat": "Studio kunne ikke bruge filen. Den skal være en .woff2-fil.",
+    "errItalic": "Studio bruger ikke kursive skrifttypefiler endnu.",
     "errLicenceRequired": "Bekræft licensen, før du uploader filen.",
     "errFamilyFirst": "Skriv først skrifttypens navn.",
+    "errSameWeight": "Den ligner samme tykkelse som {other}, {weight}. Skift tykkelsen på den fil, og vælg så denne igen.",
+    "errTooMany": "Brandet har ikke plads til flere skrifttypefiler. | Brandet har plads til én skrifttypefil mere. Vælg færre filer. | Brandet har plads til {count} skrifttypefiler mere. Vælg færre filer.",
     "slot": {
       "heading": {
         "title": "Overskrifter",
@@ -682,6 +687,11 @@
       "body": {
         "title": "Brødtekst",
         "role": "Skrifttypen i almindelig tekst.",
+        "fallbackExpl": "Bruges, mens skrifttypen indlæses, og hvis den ikke kan hentes."
+      },
+      "mono": {
+        "title": "Kode",
+        "role": "Skrifttypen i kode, og hvor alle tegn skal være lige brede.",
         "fallbackExpl": "Bruges, mens skrifttypen indlæses, og hvis den ikke kan hentes."
       }
     },
@@ -700,7 +710,7 @@
     "budgetFull": "Brandet har alle de skrifttypefiler, det kan have. Fjern en for at tilføje en anden.",
     "budgetCounter": "Brandet bruger {used} af {max} skrifttypefiler.",
     "modeLabel": "Hvor kommer skrifttypen fra?",
-    "fontFile": "Skrifttypefil",
+    "fontFile": "Skrifttypefiler",
     "removeWeight": "Fjern {weight}",
     "weight": {
       "400": "Normal (400)",
@@ -1403,7 +1413,8 @@
       "doors": "Dørene åbner kl. 19",
       "seats": "Pladserne er ikke nummereret.",
       "moved": "Indgangen er flyttet",
-      "movedBody": "Brug døren mod nord."
+      "movedBody": "Brug døren mod nord.",
+      "code": "Din billetkode er"
     }
   },
   "errors": {
@@ -1426,6 +1437,8 @@
     "max": "Højst {size}",
     "drop": "Slip filen her, eller",
     "browse": "vælg den på din enhed",
+    "dropMany": "Slip filerne her, eller",
+    "browseMany": "vælg dem på din enhed",
     "remove": "Fjern {file}"
   },
   "newBrand": {

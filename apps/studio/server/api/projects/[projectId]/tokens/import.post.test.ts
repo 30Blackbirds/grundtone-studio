@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { exportTokens } from '@grundtone-studio/dtcg'
 import { fakeEvent, mockH3, PROJECT, ORG } from '~~/tests/helpers/endpoint-fixtures'
 
 // Last of the six (869fbuf68). The audit for this door lives in
@@ -161,6 +162,30 @@ describe('🔴 a foreign document may not produce a 500', () => {
     expect((dry.report as { parseErrors: unknown[] }).parseErrors.length).toBeGreaterThan(0)
     await expect(imp({ base: broken, dryRun: false })).rejects.toMatchObject({ statusCode: 400 })
     expect(saveDraft).not.toHaveBeenCalled()
+  })
+})
+
+describe('a font from the library', () => {
+  const slot = (fallbacks: unknown) => ({
+    typography: {
+      slots: { mono: { source: 'curated', family: 'IBM Plex Mono', weights: [400], fallbacks } },
+    },
+  })
+  const file = (fallbacks: unknown) =>
+    exportTokens(slot(fallbacks) as never, { name: 'p' }).files.base.document
+
+  it.each([
+    ['comes back from a file Studio made', ['serif-classic', 'monospace'], undefined],
+    ['gets the usual fallback when the file has none', undefined, ['monospace']],
+    ['is not refused for a fallback Studio does not know', ['Papyrus', 7], ['monospace']],
+    [
+      'keeps two of three',
+      ['humanist', 'humanist', 'monospace', 'serif-classic'],
+      ['humanist', 'monospace'],
+    ],
+  ])('%s', async (_what, fallbacks, expected) => {
+    await imp({ base: file(fallbacks), dryRun: false })
+    expect(saveDraft.mock.calls[0]![3]).toEqual(slot(expected ?? fallbacks))
   })
 })
 

@@ -1,5 +1,6 @@
 import { PICTURE_NAME, type Picture } from '~~/utils/brand-files'
 import { FALLBACK_STACKS, type FallbackKey } from '~~/utils/font-chain'
+import { FONT_LIBRARY, FONT_SLOTS, LIBRARY_FAMILIES } from '~~/utils/fonts'
 import { z } from 'zod'
 import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
 import { CSS_COLOR_PATTERN, CSS_LENGTH_PATTERN } from '~~/utils/css-values'
@@ -95,30 +96,10 @@ const picture = (kind: Picture) => {
 }
 const fontFile = z.string().regex(/^fonts\/[a-z0-9-]+\.woff2$/, 'must be fonts/<slug>.woff2')
 
-// v1-listen af kuraterede fonte (OFL, SELF-hostede — aldrig Google Fonts CDN).
-export const CURATED_FONTS = [
-  'IBM Plex Sans',
-  'Inter',
-  'Source Sans 3',
-  'Work Sans',
-  'Manrope',
-  'Public Sans',
-] as const
-
-export const FONT_WEIGHTS = [400, 500, 600, 700, 800] as const
-
-// Per-familie vægt-katalog for de kuraterede fonte — IBM Plex Sans stopper
-// ved 700 (@fontsource shipper ingen 800), resten dækker hele spændet.
-// Curated-slot-validering håndhæver kataloget så et publish aldrig kan bede
-// om en fil der ikke findes i pakken.
-export const CURATED_FONT_WEIGHTS: Record<(typeof CURATED_FONTS)[number], readonly number[]> = {
-  'IBM Plex Sans': [400, 500, 600, 700],
-  Inter: [400, 500, 600, 700, 800],
-  'Source Sans 3': [400, 500, 600, 700, 800],
-  'Work Sans': [400, 500, 600, 700, 800],
-  Manrope: [400, 500, 600, 700, 800],
-  'Public Sans': [400, 500, 600, 700, 800],
-}
+/** The weights of each font in the library, for the import of other tools' files. */
+export const CURATED_FONT_WEIGHTS: Record<string, readonly number[]> = Object.fromEntries(
+  LIBRARY_FAMILIES.map((family) => [family, FONT_LIBRARY[family].weights]),
+)
 
 const fontWeight = z.union([
   z.literal(400),
@@ -139,7 +120,7 @@ const fontSlot = z
     z
       .object({
         source: z.literal('curated'),
-        family: z.enum(CURATED_FONTS),
+        family: z.enum(LIBRARY_FAMILIES),
         weights: z.array(fontWeight).min(1),
         fallbacks: z.array(fallbackKey).min(1).max(2),
       })
@@ -194,7 +175,7 @@ const fontSlot = z
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'weights must be unique' })
     }
     if (font.source === 'curated') {
-      const available = CURATED_FONT_WEIGHTS[font.family]
+      const available: readonly number[] = FONT_LIBRARY[font.family].weights
       for (const w of font.weights) {
         if (!available.includes(w)) {
           ctx.addIssue({
@@ -253,6 +234,7 @@ const tokensShape = z
           .object({
             heading: fontSlot.optional(),
             body: fontSlot.optional(),
+            mono: fontSlot.optional(),
           })
           .strict()
           .optional(),
@@ -291,14 +273,14 @@ function capFontFiles(
 ) {
   const slots = tokens.typography?.slots
   if (!slots) return
-  const total = (['heading', 'body'] as const).reduce(
+  const total = FONT_SLOTS.reduce(
     (sum, key) => sum + (slots[key] ? slotFileCount(slots[key]) : 0),
     0,
   )
   if (total > MAX_FONT_FILES_TOTAL) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `at most ${MAX_FONT_FILES_TOTAL} font files in total across both slots`,
+      message: `at most ${MAX_FONT_FILES_TOTAL} font files in total`,
     })
   }
 }

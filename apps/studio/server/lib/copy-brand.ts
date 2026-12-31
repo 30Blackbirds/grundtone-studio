@@ -8,6 +8,7 @@ import { openToTeam } from '~~/server/lib/new-brand'
 import { copyObject, paths } from '~~/server/lib/storage'
 import { loadTokenSource } from '~~/server/lib/token-source'
 import type { Tokens } from '~~/server/lib/tokens'
+import { FONT_SLOTS } from '~~/utils/fonts'
 
 export interface BrandCopy {
   from: { id: string; organizationId: string; clientId?: string | null }
@@ -19,7 +20,7 @@ export interface BrandCopy {
 
 /** One line for each font file the brand has uploaded itself. */
 function ownFonts(tokens: Tokens) {
-  return (['heading', 'body'] as const).flatMap((slot) => {
+  return FONT_SLOTS.flatMap((slot) => {
     const font = tokens.typography?.slots?.[slot]
     if (font?.source !== 'custom') return []
     return Object.entries(font.files).map(([weight, file]) => ({

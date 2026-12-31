@@ -68,8 +68,8 @@ describe('font-licens-afsnittet på /legal (jura §5b)', () => {
     expect(en.legalIndex.fontLicensesWarranty).toContain('let us distribute')
   })
 
-  // OFL-påstanden er verificeret mod alle seks @fontsource-pakkers license-felt
-  // (alle OFL-1.1, 2026-08-04) — se server/lib/curated-fonts.ts. Tilføjes en
+  // OFL-påstanden er verificeret mod alle @fontsource-pakkers license-felt
+  // (alle OFL-1.1) i server/lib/curated-fonts.test.ts. Tilføjes en
   // familie under anden licens, skal denne sætning omformuleres.
   it('claims OFL only for the library, never for uploads', () => {
     expect(da.legalIndex.fontLicensesLibrary).toContain('SIL Open Font License')

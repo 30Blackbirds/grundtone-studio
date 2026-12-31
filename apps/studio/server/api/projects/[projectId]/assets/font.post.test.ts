@@ -137,6 +137,16 @@ describe('POST assets/font — licence attestation gate', () => {
     expect((inserted[1].acceptedAt as Date).toISOString()).toBe('2026-08-04T12:05:00.000Z')
   })
 
+  it('takes a font for code, and no other kind of text', async () => {
+    await upload({ ...VALID_QUERY, slot: 'mono' })
+    expect(inserted[0]).toMatchObject({ slot: 'mono' })
+    expect(stored[0]).toContain('/fonts/mono-asp-grotesk-400-')
+    await expect(upload({ ...VALID_QUERY, slot: 'footer' })).rejects.toMatchObject({
+      statusCode: 400,
+    })
+    expect(stored).toHaveLength(1)
+  })
+
   it('still rejects non-woff2 payloads after the attestation passes', async () => {
     await expect(upload(VALID_QUERY, Buffer.from('not a font'))).rejects.toMatchObject({
       statusCode: 400,

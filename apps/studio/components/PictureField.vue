@@ -54,7 +54,11 @@
     return t('brandAssets.errPictureFormat')
   }
 
-  async function upload(file: File) {
+  async function upload(file: File | undefined) {
+    if (!file) {
+      error.value = t('brandAssets.errTooLarge')
+      return
+    }
     error.value = null
     uploading.value = true
     const route = min.value ? 'icon' : 'logo'
@@ -117,8 +121,7 @@
       accept=".svg,.png,image/svg+xml,image/png"
       :help="min ? t('brandAssets.iconRules', { min }) : t('brandAssets.logoRules')"
       :error="error"
-      @file="upload"
-      @too-large="error = t('brandAssets.errTooLarge')"
+      @files="([file]) => upload(file)"
     />
   </section>
 </template>

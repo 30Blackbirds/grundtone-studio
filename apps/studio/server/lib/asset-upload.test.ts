@@ -138,6 +138,19 @@ describe('hashedName', () => {
 })
 
 describe('referencedAssets (publish-promoveringen, to-slot)', () => {
+  it('has the files of the font for code', () => {
+    const mono = {
+      source: 'custom' as const,
+      family: 'X',
+      weights: [400 as const],
+      files: { '400': 'fonts/mono-x-400.woff2' },
+      fallbacks: ['monospace' as const],
+    }
+    expect(referencedAssets({ typography: { slots: { mono } } })).toMatchObject([
+      { name: 'fonts/mono-x-400.woff2' },
+    ])
+  })
+
   it('collects logo + custom font files across BOTH slots with content types', () => {
     const refs = referencedAssets({
       assets: { logo: { file: 'logo.svg', type: 'svg' } },

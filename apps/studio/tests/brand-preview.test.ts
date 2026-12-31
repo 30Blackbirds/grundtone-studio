@@ -144,6 +144,14 @@ describe('the preview of a brand', () => {
     expect(style()).toContain('brand-preview-heading')
   })
 
+  it('shows code in the font for code', async () => {
+    const mono = { ...rock, files: { 700: 'fonts/mono-rock-700.woff2' } }
+    const { preview, style } = await show({ typography: { slots: { mono } } } as unknown as Tokens)
+    expect(style()).toContain("--font-family-mono: 'brand-preview-mono'")
+    expect([...inPage].map((f) => f.family)).toEqual(['brand-preview-mono'])
+    expect(preview.find('code').exists()).toBe(true)
+  })
+
   it('takes its fonts with it when it is closed', async () => {
     const { preview } = await show(withFont)
     expect(inPage.size).toBe(1)

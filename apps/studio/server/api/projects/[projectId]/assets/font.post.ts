@@ -7,11 +7,11 @@ import { fontFileName, hashedName, validateFontUpload } from '~~/server/lib/asse
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { paths, putObject } from '~~/server/lib/storage'
-import { FONT_WEIGHTS } from '~~/server/lib/tokens'
+import { FONT_SLOTS, FONT_WEIGHTS } from '~~/utils/fonts'
 
 // Custom-font-upload til draft-laget: én .woff2 = én vægt (schemaets
-// files-form er singular by design; flere vægte = flere kald, maks. 4 —
-// grænsen håndhæves af tokens-schemaet når klienten gemmer referencerne).
+// files-form er singular by design; flere vægte = flere kald). The limit on the
+// number of files is in the token schema, which is checked when they are saved.
 // family+weight kommer som query (binær body er reserveret til selve filen).
 //
 // LICENS-ERKLÆRINGEN ER EN HÅRD FORUDSÆTNING (jura-ruling 2026-08-04):
@@ -22,7 +22,7 @@ import { FONT_WEIGHTS } from '~~/server/lib/tokens'
 // genafgives pr. fil (den knytter sig til den enkelte skrifttypes licens).
 
 const querySchema = z.object({
-  slot: z.enum(['heading', 'body']),
+  slot: z.enum(FONT_SLOTS),
   family: z.string().min(1).max(100),
   weight: z.coerce
     .number()
@@ -55,7 +55,7 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 400,
       statusMessage:
-        'slot (heading|body), family, weight (400-800) and the font licence attestation (licenceVersion + licenceAcceptedAt) are required',
+        'slot (heading|body|mono), family, weight (400-800) and the font licence attestation (licenceVersion + licenceAcceptedAt) are required',
       data: { code: 'licence_attestation_required' },
     })
   }

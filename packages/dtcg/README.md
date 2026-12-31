@@ -65,7 +65,7 @@ store, so the export is not a lossless store for arbitrary DTCG.
 pinned commit (see `SOURCE.md`). The tests work in two steps:
 
 1. Check that the vendored schemas classify the official fixtures as their manifests say.
-2. Validate exports against those schemas, including every Studio color slot, a dark layer and both
-   font slots.
+2. Validate exports against those schemas, including every Studio color slot, a dark layer and all
+   three font slots.
 
 `@grundtone-studio/dtcg/testing` exposes the validator for other packages' tests.
