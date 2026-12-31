@@ -218,6 +218,13 @@ export const callCount = pgTable(
   ],
 )
 
+// How far the log of a CDN is read (server/lib/cdn-counts.ts). Calls after this
+// time that the CDN answered are not in `call_count` yet.
+export const cdnLogRead = pgTable('cdn_log_read', {
+  log: text().primaryKey(),
+  readUntil: timestamp({ withTimezone: true }).notNull(),
+})
+
 export const configVersion = pgTable(
   'config_version',
   {

@@ -26,9 +26,11 @@ user-facing change rather than a single release tag. The companion SDK
 - **Calls are counted for each key:** calls, refusals and bytes for each day (UTC) and kind of file
   (theme, image, font), and calls to the API with a server key. Only sums are kept, never an
   address, a browser or a visitor, and they are deleted after 13 months. Counting happens after the
-  answer is sent and is written once a minute, so it cannot delay or stop a delivery. Behind a CDN
-  this counts only the calls that reach Studio. Nothing shows the numbers yet. Adds the table
-  `call_count`.
+  answer is sent and is written once a minute, so it cannot delay or stop a delivery. Nothing shows
+  the numbers yet. Adds the tables `call_count` and `cdn_log_read`.
+- **Calls that Bunny.net answers itself are counted too,** when `BUNNY_PULL_ZONE_ID` is set and
+  logging is on for the pull zone. Studio reads the log once an hour and saves only sums. Without
+  it, and with any other CDN, only the calls that reach Studio are counted.
 - **Posts and banners in nine sizes** from one heading, line and button, in the look of the brand:
   five for social media and four banners. Three templates, four backgrounds and a picture of your
   own. A size where the text cannot be read is named and left out. Drawn in the browser and only
