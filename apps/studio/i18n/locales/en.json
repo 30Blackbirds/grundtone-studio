@@ -1726,12 +1726,13 @@
       "cleared": "Last cleared by a person",
       "byItself": "The CDN is cleared by itself each time a brand is published. Clear it here if an app keeps showing an old look.",
       "clear": "Clear the CDN",
-      "done": "The CDN is being cleared now. Apps get the live files at their next call.",
+      "done": "The CDN is being cleared now. It can take a few minutes before every app shows what is live.",
       "tooSoon": "The CDN can be cleared once a minute. Wait a little and try again.",
       "failed": "The CDN was not cleared completely. Try again.",
       "none": "Studio delivers the files to your apps itself. There is no CDN to clear.",
       "elsewhere": "The files are fetched from {address}. If there is a CDN on that address, Studio can neither see its calls nor clear it.",
-      "notInLog": "Not in the last 12 months"
+      "notInLog": "Not in the last 12 months",
+      "notStarted": "The CDN was not cleared. Reload the page and try again."
     }
   }
 }

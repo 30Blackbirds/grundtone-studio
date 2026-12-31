@@ -41,8 +41,10 @@
       toast.success(t('usage.cdn.done'))
       emit('cleared')
     } catch (err) {
-      const soon = (err as { statusCode?: number }).statusCode === 429
-      toast.error(t(soon ? 'usage.cdn.tooSoon' : 'usage.cdn.failed'))
+      const { statusCode } = err as { statusCode?: number }
+      // Anything else means that no clearing was started.
+      const said = { 429: 'tooSoon', 502: 'failed' }[statusCode ?? 0] ?? 'notStarted'
+      toast.error(t(`usage.cdn.${said}`))
     } finally {
       clearing.value = false
     }

@@ -63,7 +63,9 @@ describe('the CDN on the dashboard', () => {
   it.each([
     [429, 'usage.cdn.tooSoon'],
     [502, 'usage.cdn.failed'],
-  ])('says what went wrong for %i', async (statusCode, text) => {
+    [403, 'usage.cdn.notStarted'],
+    [undefined, 'usage.cdn.notStarted'],
+  ])('says what went wrong for %s', async (statusCode, text) => {
     send.mockRejectedValue({ statusCode })
     const p = part()
     await p.get('button').trigger('click')
