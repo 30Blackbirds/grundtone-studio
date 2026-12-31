@@ -111,35 +111,34 @@ export async function addToSaved(tx: Tx, rows: CallSum[]): Promise<void> {
     .for('key share', { skipLocked: true })
   const ids = new Set(kept.map((key) => key.id))
   const values = rows.filter((row) => ids.has(row.keyId))
-  if (values.length === 0) return
-  await tx
-    .insert(callCount)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [callCount.keyId, callCount.day, callCount.kind, callCount.source],
-      set: {
-        calls: sql`${callCount.calls} + excluded.calls`,
-        refused: sql`${callCount.refused} + excluded.refused`,
-        bytes: sql`${callCount.bytes} + excluded.bytes`,
-      },
-    })
+  for (let i = 0; i < values.length; i += ROWS_AT_ONCE) {
+    await tx
+      .insert(callCount)
+      .values(values.slice(i, i + ROWS_AT_ONCE))
+      .onConflictDoUpdate({
+        target: [callCount.keyId, callCount.day, callCount.kind, callCount.source],
+        set: {
+          calls: sql`${callCount.calls} + excluded.calls`,
+          refused: sql`${callCount.refused} + excluded.refused`,
+          bytes: sql`${callCount.bytes} + excluded.bytes`,
+        },
+      })
+  }
 }
 
 async function writeWaiting(): Promise<void> {
   const rows = waiting.rows()
   waiting = new CallSums()
-  for (let i = 0; i < rows.length; i += ROWS_AT_ONCE) {
-    const some = rows.slice(i, i + ROWS_AT_ONCE)
-    try {
-      await db.transaction((tx) => addToSaved(tx, some))
-    } catch (err) {
-      for (const row of some) waiting.add(row)
-      // The cause only: the outer message repeats the query with its values.
-      const cause = (err as Error)?.cause ?? err
-      console.warn(
-        `[call-counts] not saved, tried again in a minute: ${(cause as Error)?.message ?? String(cause)}`,
-      )
-    }
+  if (rows.length === 0) return
+  try {
+    await db.transaction((tx) => addToSaved(tx, rows))
+  } catch (err) {
+    for (const row of rows) waiting.add(row)
+    // The cause only: the outer message repeats the query with its values.
+    const cause = (err as Error)?.cause ?? err
+    console.warn(
+      `[call-counts] not saved, tried again in a minute: ${(cause as Error)?.message ?? String(cause)}`,
+    )
   }
 }
 

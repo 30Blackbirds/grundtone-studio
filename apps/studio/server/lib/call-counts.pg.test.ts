@@ -70,6 +70,14 @@ describe.skipIf(!DATABASE_URL)('counted calls are saved (real Postgres)', () => 
     expect(await saved()).toEqual([sum(keys[0]!, { calls: 42, refused: 3, bytes: 10_000_000_000 })])
   })
 
+  it('saves more rows than fit in one statement', async () => {
+    const days = Array.from({ length: 10_000 }, (_, i) =>
+      new Date(Date.UTC(2000, 0, 1 + i)).toISOString().slice(0, 10),
+    )
+    await save(days.map((day) => sum(keys[0]!, { day })))
+    expect(await saved()).toHaveLength(10_000)
+  })
+
   it('keeps days and who answered apart', async () => {
     await save([
       sum(keys[0]!),

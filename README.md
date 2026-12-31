@@ -169,9 +169,21 @@ Environment variables (defaults and full commentary live in
 | `ACCOUNT_DELETED_WEBHOOK_SECRET`               | no                    | `better-auth` mode: secret for the account-deletion webhook the auth service calls.                      |
 | `IDENTITY_EXPORT_SERVICE_SECRET`               | no                    | `better-auth` mode: secret for the GDPR data-export call to the auth service.                            |
 | `BUNNY_PURGE_API_KEY`                          | no                    | Bunny.net CDN purge on publish. Leave empty if you do not use Bunny.                                     |
+| `BUNNY_PULL_ZONE_ID`                           | no                    | The number of the Bunny.net pull zone. With it and the key above, calls the CDN answers are counted too. |
 | `NUXT_PUBLIC_SENTRY_DSN`                       | no                    | Sentry error reporting. Empty disables it.                                                               |
 
 Create the S3 bucket before the first start. Studio does not create it.
+
+#### Counting calls
+
+Studio counts calls, refusals and bytes for each key, day (UTC) and kind of file, in the table
+`call_count`. Only sums are saved, never an address, a browser or a visitor, and they are deleted
+after 13 months. They show how much an app uses; they are not exact enough to send a bill from.
+
+A CDN in front of Studio answers most calls without asking, so Studio cannot count those. With
+Bunny.net, switch on logging for the pull zone and set `BUNNY_PULL_ZONE_ID`: once an hour Studio
+reads the calls the CDN answered from its log. Bunny keeps the log for three days, so calls are lost
+if Studio is stopped for longer. With another CDN only the calls that reach Studio are counted.
 
 ### 3. Run
 
