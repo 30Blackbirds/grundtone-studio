@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
 // traceInclude tager FIL-stier, ikke pakkenavne — resolve til entry-filerne
 // (byggefejl "File …/@opentelemetry/sdk-metrics does not exist" ellers).
@@ -69,6 +70,15 @@ export default defineNuxtConfig({
       alias: {
         '@opentelemetry/resources': _require.resolve('@opentelemetry/resources'),
       },
+    },
+  },
+  hooks: {
+    // In a hook because a value under `nitro` would replace Nuxt's own handler, which pages need.
+    'nitro:config': (config) => {
+      config.errorHandler = [
+        fileURLToPath(new URL('./server/error-handlers/files', import.meta.url)),
+        ...[config.errorHandler ?? []].flat(),
+      ]
     },
   },
   nitro: {

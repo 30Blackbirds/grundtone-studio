@@ -254,6 +254,25 @@ for file in v9.js "v$major.99.99.js"; do
   log "✓ /client/$file 404 in boot-smoke"
 done
 
+# An error for a file is a short answer, also for a browser, never the app's error
+# page. The page must still come for an address that is a page, or the first two
+# would pass because pages are gone.
+for path in /k/pk_live_smoke/tokens.css /client/v0.0.0.js; do
+  got=$(curl -s -o "$SDK_TMP/error" -w '%{http_code} %{content_type}' -A Mozilla/5.0 -H 'Accept: text/html,*/*' "http://127.0.0.1:$PORT$path")
+  size=$(wc -c < "$SDK_TMP/error" | tr -d ' ')
+  case "$got" in
+    40[14]\ application/json*) ;;
+    *) log "✗ $path answers a browser with '$got', want 401 or 404 and application/json"; exit 1 ;;
+  esac
+  [ "$size" -lt 1000 ] || { log "✗ the error for $path is $size bytes"; exit 1; }
+  log "✓ $path: '$got', $size bytes"
+done
+got=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -A Mozilla/5.0 -H 'Accept: text/html,*/*' "http://127.0.0.1:$PORT/no-such-page")
+case "$got" in
+  404\ text/html*) log '✓ an unknown page still gets the error page' ;;
+  *) log "✗ /no-such-page answers '$got', want 404 text/html"; exit 1 ;;
+esac
+
 # 4. The integration guide must point at URLs that exist (KH-857 d). Before
 # this, /docs/install linked /client/v1.js and /client/v1.0.0.js for weeks
 # while both were 404: the guide and the artefact never met. The page is

@@ -20,6 +20,8 @@ user-facing change rather than a single release tag. The companion SDK
   that the package cannot be installed yet.
 - **The list of keys says "about"** for a time that can be up to an hour too old, and stopping a key
   says that browsers can show the theme until their own copy is too old.
+- **An error for a theme file is a short JSON answer for browsers too,** under `/k/` and `/client/`.
+  A browser got the app's whole error page before. Status codes and messages are the same.
 
 ### Added
 
