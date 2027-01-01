@@ -33,6 +33,9 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Added
 
+- **[Examples](./examples) for Vue, Nuxt, React, Next.js, Svelte and Angular,** each the smallest
+  app that gets its look from a brand. They are built and opened in a browser when the client
+  changes, and the guide shows the same code. The guide has Angular too.
 - **The CDN on the dashboard:** its address, the share of calls it answered itself, and when a
   person last cleared it. An owner can clear the files of the team, at most once a minute
   (`POST /api/orgs/{id}/cdn/clear`); it is written in the activity log. Works with Bunny.net, the

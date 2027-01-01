@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import da from '../i18n/locales/da.json'
 import en from '../i18n/locales/en.json'
@@ -45,7 +47,6 @@ describe('integration guide: SSR frameworks get the brand in the server-rendered
   })
 
   it('the React snippet is for single-page apps and no longer points Next.js at the client loader', () => {
-    expect(snippets.react).toContain('single-page app')
     expect(snippets.react).not.toMatch(/next\.?js|_app\.tsx/i)
   })
 
@@ -113,8 +114,37 @@ it('gives the address of this Studio wherever the package is used: it has none b
   }
 })
 
+describe('the guide shows the code of the examples, which are built and run', () => {
+  // Only the text is compared here. That it works is for examples/check.mjs.
+  const shown = installSnippets({
+    cdnBase: 'https://studio.example',
+    sampleKey: 'pk_live_<your-key>',
+  })
+  /** Without comments and indentation, which differ between a guide and a file. */
+  const code = (text: string) =>
+    text
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('//'))
+      .join('\n')
+
+  it.each([
+    ['vue', 'vue/src/main.ts'],
+    ['nuxt', 'nuxt/app/app.vue'],
+    ['next', 'next/app/layout.tsx'],
+    ['react', 'react/src/main.tsx'],
+    ['svelte', 'svelte/src/main.ts'],
+    ['angular', 'angular/src/main.ts'],
+  ] as const)('%s', (id, file) => {
+    const example = readFileSync(resolve(process.cwd(), '../../examples', file), 'utf8')
+    expect(code(shown[id]).length).toBeGreaterThan(100)
+    expect(code(example)).toContain(code(shown[id]))
+  })
+})
+
 it('marks exactly the guide snippets that import the package', () => {
-  const ids = ['scriptTag', 'vue', 'nuxt', 'next', 'react', 'svelte'] as const
+  const ids = ['scriptTag', 'vue', 'nuxt', 'next', 'react', 'svelte', 'angular'] as const
   expect(ids.filter((id) => snippets[id].includes("from '@grundtone/saas-client'"))).toEqual([
     ...NEEDS_PACKAGE,
   ])

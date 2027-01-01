@@ -554,6 +554,7 @@ Actions (see [`.github/workflows`](./.github/workflows)).
 | [`packages/brand-fonts`](./packages/brand-fonts) | How a theme names its fonts, for Studio and the SDK.              |
 | [`packages/dtcg`](./packages/dtcg)               | Token conversion to and from the DTCG format.                     |
 | [`packages/tokens-cli`](./packages/tokens-cli)   | Headless token-management CLI.                                    |
+| [`examples`](./examples)                         | The client in six frameworks, built and checked.                  |
 | `docker/`, `Dockerfile`, `Caddyfile`             | Container image, entrypoint and reverse-proxy configuration.      |
 
 ## Contributing

@@ -1,0 +1,18 @@
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family-base);
+}
+
+h1 {
+  font-family: var(--font-family-heading);
+}
+
+button {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1.5rem;
+  font: inherit;
+}

@@ -21,6 +21,7 @@
     { id: 'next', label: 'Next.js', language: 'tsx' },
     { id: 'react', label: 'React (SPA)', language: 'tsx' },
     { id: 'svelte', label: 'Svelte', language: 'ts' },
+    { id: 'angular', label: 'Angular', language: 'ts' },
   ]
 </script>
 

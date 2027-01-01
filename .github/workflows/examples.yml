@@ -1,0 +1,39 @@
+name: Examples
+
+# Builds the example apps with the client and opens them in a browser. Not a
+# required check, so it may have a path filter (see the note in ci.yml). Once a
+# week too: the examples take new versions of the frameworks by themselves.
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - examples/**
+      - packages/saas-client/**
+      - packages/brand-fonts/**
+      - .github/workflows/examples.yml
+  schedule:
+    - cron: '20 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  example:
+    name: Example (${{ matrix.example }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [vue, nuxt, react, next, svelte, angular]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @grundtone/saas-client build
+      - run: npm install --prefix examples --ignore-scripts --no-audit --no-fund
+      - run: npm exec --prefix examples -- playwright install --with-deps chromium
+      - run: node examples/check.mjs ${{ matrix.example }}
