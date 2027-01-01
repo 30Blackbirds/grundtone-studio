@@ -61,3 +61,9 @@ jobs:
           title: 'chore(deps): version SDK packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The action pushes the tags it reads from the output of `changeset tag`, and
+      # it does not know the output of changesets 3: tags were made and then lost.
+      # Without new tags this does nothing.
+      - name: Push the tags
+        run: git push origin --tags
