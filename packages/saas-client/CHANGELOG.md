@@ -27,6 +27,7 @@ The first version that is made to be installed from npm.
   colours for what it had not chosen.
 - `onError` is also called for `loadByApiKey()`, which still rejects, and for a font that cannot be
   loaded.
+- **The licence is MIT,** so the client can be built into any app. It was AGPL-3.0-only.
 - `VERSION` is the real version.
 - The package is an ES module only. Node 22 and newer can also `require()` it.
 

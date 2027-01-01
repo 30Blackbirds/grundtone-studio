@@ -48,6 +48,15 @@ try {
   const installed = JSON.parse(readFileSync(join(app, 'node_modules', name, 'package.json')))
   assert.equal(installed.dependencies, undefined, 'the package needs no other')
 
+  // It is built into other people's apps, so all of it must be MIT.
+  const licence = readFileSync(join(app, 'node_modules', name, 'LICENSE'), 'utf8')
+  assert.match(licence, /^MIT License/, 'the licence file')
+  assert.equal(installed.license, 'MIT', 'the licence of the package')
+  for (const inside of Object.keys(devDependencies).filter((dep) => dep.startsWith('@grundtone'))) {
+    const about = JSON.parse(readFileSync(join(root, 'node_modules', inside, 'package.json')))
+    assert.equal(about.license, 'MIT', `the licence of ${inside}, which is inside`)
+  }
+
   writeFileSync(join(app, 'app.ts'), APP)
   for (const resolution of [
     ['--module', 'esnext', '--moduleResolution', 'bundler'],

@@ -573,6 +573,10 @@ Grundtone Studio is licensed under the [GNU Affero General Public License v3.0](
 (`AGPL-3.0-only`). If you run a modified version as a network service, the AGPL requires you to
 offer its source code to the users of that service.
 
+The JavaScript client, [`packages/saas-client`](./packages/saas-client), and the package it has
+inside, [`packages/brand-fonts`](./packages/brand-fonts), are [MIT](./packages/saas-client/LICENSE),
+so you can build the client into your own apps.
+
 ## Related repositories
 
 - [Grundtone](https://github.com/30Blackbirds/grundtone): the open-source design system and tokens
