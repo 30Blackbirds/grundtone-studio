@@ -1,16 +1,17 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
 import { and, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
-import { appUser, project, projectInvitation, projectMember } from '~~/server/db/schema'
+import { project, projectInvitation, projectMember } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { grantProjectRole } from '~~/server/lib/authorizer'
 import { holdPerson } from '~~/server/lib/hold-person'
 import { assertInvitee } from '~~/server/lib/invitee'
 import { ownsIdentity } from '~~/server/lib/oidc/config'
-import { PROJECT_ROLES, type ProjectRole } from '~~/server/lib/project-access'
+import { authorizerKind } from '~~/server/lib/runtime-flags'
+import { highestRole, isRole, type Role } from '~~/utils/roles'
 
-function asProjectRole(role: string): ProjectRole {
-  return (PROJECT_ROLES as readonly string[]).includes(role) ? (role as ProjectRole) : 'viewer'
+function asProjectRole(role: string): Role {
+  return isRole(role) ? role : 'viewer'
 }
 
 defineRouteMeta({
@@ -49,48 +50,53 @@ export default defineEventHandler(async (event) => {
   // account.
   await assertInvitee(actor, invite.email)
 
-  const role = asProjectRole(invite.role)
-
-  // Grant in the PDP first — it's the source of truth for access. If it fails we
-  // surface the error and don't flip the invite, so the user can retry.
-  await grantProjectRole(event, invite.projectId, actor.sub, role)
-
   const result = await db.transaction(async (tx) => {
-    if (ownsIdentity() && !(await holdPerson(tx, actor.sub))) {
-      // Deleted just now: take back what the grant above may have written. A
-      // disabled person keeps their roles, for when they are enabled again.
-      const known = await tx
-        .select({ id: appUser.id })
-        .from(appUser)
-        .where(eq(appUser.id, actor.sub))
-      if (known.length === 0)
-        await tx
-          .delete(projectMember)
-          .where(
-            and(eq(projectMember.projectId, invite.projectId), eq(projectMember.userId, actor.sub)),
-          )
-      return null
+    if (ownsIdentity() && !(await holdPerson(tx, actor.sub))) return null
+    // Read again and held: being removed from the team ends the invitation too, and must
+    // either come first or see the access this gives.
+    const [open] = await tx
+      .select({ status: projectInvitation.status })
+      .from(projectInvitation)
+      .where(eq(projectInvitation.id, invite.id))
+      .for('update')
+    if (open?.status !== 'pending') {
+      throw createError({
+        statusCode: 409,
+        statusMessage: `Invitation is ${open?.status ?? 'gone'}`,
+      })
     }
+    const mine = and(
+      eq(projectMember.projectId, invite.projectId),
+      eq(projectMember.userId, actor.sub),
+    )
+    const [before] = await tx.select({ role: projectMember.role }).from(projectMember).where(mine)
+    // An older invitation never takes a role away.
+    const role = highestRole([asProjectRole(before?.role ?? ''), asProjectRole(invite.role)])!
+
+    // The permissions service decides in its own mode, so it is told first: when it fails,
+    // the invitation still waits and can be tried again.
+    // With permissions in Studio the row below is the grant.
+    if (authorizerKind(process.env.AUTHORIZER) === 'pdp')
+      await grantProjectRole(event, invite.projectId, actor.sub, role)
     await tx
       .insert(projectMember)
       .values({
         projectId: invite.projectId,
         userId: actor.sub,
         memberEmail: actor.email,
-        role: invite.role,
+        role,
         invitedBy: invite.invitedBy,
       })
       .onConflictDoUpdate({
         target: [projectMember.projectId, projectMember.userId],
-        set: { role: invite.role, memberEmail: actor.email },
+        set: { role, memberEmail: actor.email },
       })
-
     await tx
       .update(projectInvitation)
       .set({ status: 'accepted' })
       .where(eq(projectInvitation.id, invite.id))
 
-    return { projectId: invite.projectId, role: invite.role }
+    return { projectId: invite.projectId, role }
   })
 
   if (!result) throw createError({ statusCode: 401, statusMessage: 'Sign in to accept' })
@@ -109,7 +115,7 @@ export default defineEventHandler(async (event) => {
       targetType: 'project',
       targetId: invite.projectId,
       targetLabel: proj.name,
-      after: { role: invite.role, via: 'invitation', invitationId: invite.id },
+      after: { role: result.role, via: 'invitation', invitationId: invite.id },
     })
   }
   return result

@@ -21,31 +21,26 @@ const event = (sub: string | null) =>
   ({ context: { auth: sub ? { sub, tenant: 'org-1' } : undefined } }) as never
 const P = '00000000-0000-4000-8000-000000000001'
 
-describe('projectAllows: the permissions model, copied', () => {
-  // [orgRole, projectRole, can_view, can_edit, can_admin]
-  it.each([
-    [null, null, false, false, false],
-    ['owner', null, true, true, true],
-    ['manager', null, true, true, true],
-    // Org admin and member map to VIEWER, never to editor (model comment).
-    ['admin', null, true, false, false],
-    ['member', null, true, false, false],
-    // 🔴 Billing gets no project access at all.
-    ['billing', null, false, false, false],
-    [null, 'viewer', true, false, false],
-    [null, 'editor', true, true, false],
-    [null, 'admin', true, true, true],
-    // max(org, project): a direct grant lifts a lower org role…
-    ['member', 'editor', true, true, false],
-    ['billing', 'admin', true, true, true],
-    // …and a lower direct grant does not lower a higher org role.
-    ['owner', 'viewer', true, true, true],
-  ] as const)('org %s + project %s', (orgRole, projectRole, view, edit, admin) => {
-    const g = { orgRole, projectRole }
-    expect(projectAllows(g, 'can_view')).toBe(view)
-    expect(projectAllows(g, 'can_edit')).toBe(edit)
-    expect(projectAllows(g, 'can_admin')).toBe(admin)
+describe('projectAllows: the highest role a person has on a brand', () => {
+  const ROLES = [null, 'viewer', 'editor', 'owner'] as const
+  const rank = (role: string | null) => ROLES.indexOf(role as never)
+  const all = ROLES.flatMap((team) =>
+    ROLES.slice(0, 3).flatMap((client) => ROLES.map((brand) => ({ team, client, brand }))),
+  )
+
+  it.each(all)('team $team, client $client, brand $brand', (g) => {
+    const highest = Math.max(rank(g.team), rank(g.client), rank(g.brand))
+    expect(projectAllows(g, 'can_view')).toBe(highest >= 1)
+    expect(projectAllows(g, 'can_edit')).toBe(highest >= 2)
+    expect(projectAllows(g, 'can_admin')).toBe(highest >= 3)
   })
+
+  it.each(['admin', 'manager', 'member', 'billing', 'root'])(
+    'the old name %s gives nothing',
+    (r) => {
+      expect(projectAllows({ team: r, client: r, brand: r }, 'can_view')).toBe(false)
+    },
+  )
 })
 
 describe('machineAllows', () => {
@@ -91,10 +86,10 @@ describe('three outcomes, like pdp.ts', () => {
     ).resolves.toEqual({ [P]: 'unavailable', 'not-a-uuid': 'unavailable' })
   })
 
-  it('checkOrg is an exact relation: owner does not pass a manager check', async () => {
+  it('checkOrg is an exact relation: owner does not pass an editor check', async () => {
     dbImpl = async () => [{ role: 'owner' }]
     await expect(localAuthorizer.checkOrg(event('u1'), 'org-1', 'owner')).resolves.toBe('allowed')
-    await expect(localAuthorizer.checkOrg(event('u1'), 'org-1', 'manager')).resolves.toBe('denied')
+    await expect(localAuthorizer.checkOrg(event('u1'), 'org-1', 'editor')).resolves.toBe('denied')
   })
 
   it('a machine key never holds an org role', async () => {

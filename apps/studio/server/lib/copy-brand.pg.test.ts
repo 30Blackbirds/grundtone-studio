@@ -29,10 +29,9 @@ vi.mock('~~/server/lib/storage', async (original) => ({
   },
 }))
 vi.mock('~~/server/lib/authorizer', () => ({
-  linkProjectToOrg: async (_e: unknown, id: string) => void grants.push(`team ${id}`),
-  grantProjectRole: async (_e: unknown, id: string, user: string, role: string) => {
+  linkProjectToOrg: async (_e: unknown, id: string, _org: string, maker: string) => {
     if (permissions === 'down') throw new Error('down')
-    grants.push(`${user} ${role} ${id}`)
+    grants.push(`team ${id} by ${maker}`)
   },
   removeProjectLink: async (_id: string, link: unknown) => void removed.push(link),
 }))
@@ -164,7 +163,7 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
     expect(await db.$count(s.apiKey, eq(s.apiKey.projectId, made.id))).toBe(0)
     expect(await db.$count(s.projectMember, eq(s.projectMember.projectId, made.id))).toBe(0)
     expect(await db.$count(s.activeVersion, eq(s.activeVersion.projectId, made.id))).toBe(0)
-    expect(grants).toEqual([`team ${made.id}`, `copier admin ${made.id}`])
+    expect(grants).toEqual([`team ${made.id} by copier`])
     expect(await versions(from.id)).toEqual(before)
   })
 
@@ -235,7 +234,7 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
 
   it.each([
     ['a file cannot be copied', () => (storage = 'down'), 'copy_failed'],
-    ['its maker cannot get access', () => (permissions = 'down'), undefined],
+    ['the team cannot get access', () => (permissions = 'down'), undefined],
   ])('leaves no half brand when %s', async (_what, fail, code) => {
     const from = await brand(themeOf('#0059b3'))
     const count = (await brands()).length
@@ -245,7 +244,7 @@ describe.skipIf(!DATABASE_URL)('copyBrand', () => {
     expect((error as { data?: { code: string } }).data?.code).toBe(code)
     expect(await brands()).toHaveLength(count)
     await vi.waitFor(() => expect(removed).toContainEqual({ kind: 'org', id: team }))
-    expect(removed).toContainEqual({ kind: 'user', id: 'copier', role: 'admin' })
+    expect(removed).toContainEqual({ kind: 'user', id: 'copier', role: 'editor' })
     // The reason in the log names no file.
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('fonts/')
   })

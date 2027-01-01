@@ -311,6 +311,31 @@ export const projectMember = pgTable(
   (t) => [
     uniqueIndex('project_member_unique_idx').on(t.projectId, t.userId),
     index('project_member_user_idx').on(t.userId),
+    check('project_member_role_known', sql`${t.role} IN ('owner', 'editor', 'viewer')`),
+  ],
+)
+
+// Who may reach the brands of one client without a role in the team: a freelancer, or
+// people at the client. It follows the client, so a brand moved there later is included
+// and one moved away is not.
+export const clientMember = pgTable(
+  'client_member',
+  {
+    clientId: uuid()
+      .notNull()
+      .references(() => client.id, { onDelete: 'cascade' }),
+    userId: text().notNull(),
+    // As in project_member: the list renders without the account.
+    memberEmail: text(),
+    memberName: text(),
+    role: text().notNull(),
+    invitedBy: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clientId, t.userId] }),
+    index('client_member_user_idx').on(t.userId),
+    check('client_member_role_known', sql`${t.role} IN ('editor', 'viewer')`),
   ],
 )
 
@@ -324,7 +349,7 @@ export const projectMember = pgTable(
 // not read for access.
 //
 // One role per (org, user): studio's own UI treats org roles as a single rank
-// (ORG_ROLES), even though the permissions model could store several.
+// (ROLES), even though the permissions model could store several.
 export const orgMember = pgTable(
   'org_member',
   {
@@ -339,10 +364,7 @@ export const orgMember = pgTable(
     index('org_member_user_idx').on(t.userId),
     // A role nothing knows would grant nothing and look like a permission bug;
     // refuse it at the write instead.
-    check(
-      'org_member_role_known',
-      sql`${t.role} IN ('owner', 'manager', 'admin', 'member', 'billing')`,
-    ),
+    check('org_member_role_known', sql`${t.role} IN ('owner', 'editor', 'viewer')`),
   ],
 )
 
@@ -449,6 +471,7 @@ export const projectInvitation = pgTable(
   (t) => [
     index('project_invitation_project_idx').on(t.projectId),
     index('project_invitation_email_idx').on(t.email),
+    check('project_invitation_role_known', sql`${t.role} IN ('owner', 'editor', 'viewer')`),
   ],
 )
 
@@ -695,6 +718,9 @@ export const orgInvitation = pgTable(
     // Lower-cased.
     email: text().notNull(),
     role: text().notNull(),
+    // At most one of the two. Both empty: the role is for the whole team.
+    clientIds: uuid().array(),
+    projectIds: uuid().array(),
     tokenHash: text().notNull(),
     invitedBy: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -705,9 +731,7 @@ export const orgInvitation = pgTable(
   (t) => [
     uniqueIndex('org_invitation_token_idx').on(t.tokenHash),
     index('org_invitation_org_idx').on(t.organizationId),
-    check(
-      'org_invitation_role_known',
-      sql`${t.role} IN ('owner', 'manager', 'admin', 'member', 'billing')`,
-    ),
+    check('org_invitation_role_known', sql`${t.role} IN ('owner', 'editor', 'viewer')`),
+    check('org_invitation_one_reach', sql`${t.clientIds} IS NULL OR ${t.projectIds} IS NULL`),
   ],
 )

@@ -3,13 +3,13 @@ import { eq } from 'drizzle-orm'
 import type { Db } from '../db'
 import { appUser, organization } from '../db/schema'
 import { requirePerson } from './require-person'
-import { localeFromEvent, orgInviteEmail } from './email-templates'
+import { localeFromEvent, newOwnerEmail, orgInviteEmail } from './email-templates'
 import * as store from './local-orgs'
 import { LocalOrgError } from './local-orgs'
 import { sendInvitation } from './send-invitation'
 import { readSessionConfig } from './session-config'
-import { canAssignRole, ORG_RANK } from './org-membership-input'
-import type { OrgRole } from './project-access'
+import { canGiveReach } from './reach'
+import type { Role } from '../../utils/roles'
 
 // The oidc-mode half of server/lib/org-membership.ts: the same operations the
 // org routes call, answered by Studio's own tables (local-orgs.ts) instead of
@@ -43,7 +43,11 @@ export function toHttp(err: unknown): never {
         'email_unverified',
       )
     case 'too_many_invitations':
-      throw e(429, 'Too many pending invitations')
+      throw e(429, 'Too many pending invitations', 'too_many_invitations')
+    case 'already_joined':
+      throw e(409, 'The person has accepted the invitation', 'already_joined')
+    case 'no_reach':
+      throw e(409, 'The person has no client or brand to keep; remove them instead', 'no_reach')
   }
 }
 
@@ -85,13 +89,16 @@ export async function createOrganizationLocal(
   }
 }
 
+const appUrl = () => (process.env.NUXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')
+
 export async function inviteMemberLocal(
   db: Db,
   event: H3Event,
   orgId: string,
-  input: { email: string; role: OrgRole },
+  input: store.InvitationInput,
 ) {
   const actor = actorOf(event)
+  if ((input.clientIds || input.projectIds) && !canGiveReach()) reachUnsupported()
   let inv: Awaited<ReturnType<typeof store.createInvitation>>
   try {
     inv = await store.createInvitation(db, actor, orgId, input)
@@ -102,12 +109,11 @@ export async function inviteMemberLocal(
     .select({ name: organization.name })
     .from(organization)
     .where(eq(organization.id, orgId))
-  const base = (process.env.NUXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')
   // The token is the invitation's secret: it travels only in this e-mail (or,
   // in oidc mode with SMTP_HOST empty, the server log), never in the API response.
   const mail = orgInviteEmail(
     {
-      acceptUrl: `${base}/invitations/${inv.token}`,
+      acceptUrl: `${appUrl()}/invitations/${inv.token}`,
       orgName: org?.name ?? '',
       inviterDisplay: actor.email ?? 'Someone',
     },
@@ -117,7 +123,26 @@ export async function inviteMemberLocal(
   return { id: inv.id, expiresAt: inv.expiresAt, emailSent }
 }
 
-export async function acceptInvitationLocal(db: Db, event: H3Event, token: string) {
+export function reachUnsupported(): never {
+  throw createError({
+    statusCode: 400,
+    statusMessage: 'Access to chosen clients or brands needs accounts and permissions in Studio',
+    data: { code: 'reach_unsupported' },
+  })
+}
+
+/** Answers an invitation as the signed-in person, whose address is read from the account. */
+async function answerInvitation<T>(
+  db: Db,
+  event: H3Event,
+  token: string,
+  answer: (
+    db: Db,
+    user: { id: string; email: string | null; emailVerified: boolean },
+    token: string,
+    opts: { requireEmailVerified: boolean },
+  ) => Promise<T>,
+): Promise<T> {
   const actor = actorOf(event)
   const [u] = await db
     .select({ email: appUser.email, emailVerified: appUser.emailVerified })
@@ -125,15 +150,20 @@ export async function acceptInvitationLocal(db: Db, event: H3Event, token: strin
     .where(eq(appUser.id, actor.id))
   if (!u) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   try {
-    return await store.acceptInvitation(
-      db,
-      { id: actor.id, email: u.email, emailVerified: u.emailVerified },
-      token,
-      { requireEmailVerified: readSessionConfig().requireEmailVerified },
-    )
+    return await answer(db, { id: actor.id, ...u }, token, {
+      requireEmailVerified: readSessionConfig().requireEmailVerified,
+    })
   } catch (err) {
     toHttp(err)
   }
+}
+
+export const acceptInvitationLocal = (db: Db, event: H3Event, token: string) =>
+  answerInvitation(db, event, token, store.acceptInvitation)
+
+export async function declineInvitationLocal(db: Db, event: H3Event, token: string) {
+  await answerInvitation(db, event, token, store.declineInvitation)
+  return { ok: true }
 }
 
 export async function changeMemberRoleLocal(
@@ -141,7 +171,7 @@ export async function changeMemberRoleLocal(
   event: H3Event,
   orgId: string,
   memberId: string,
-  role: OrgRole,
+  role: Role | null,
 ) {
   try {
     await store.changeMemberRole(db, actorOf(event), orgId, memberId, role)
@@ -174,30 +204,41 @@ export async function transferOwnershipLocal(
   event: H3Event,
   orgId: string,
   targetUserId: string,
-  stepDownTo?: OrgRole,
+  stepDownTo?: Role,
 ) {
   try {
     await store.transferOwnership(db, actorOf(event), orgId, targetUserId, stepDownTo)
   } catch (err) {
     toHttp(err)
   }
-  return { ok: true }
+  const [[target], [org]] = await Promise.all([
+    db.select({ email: appUser.email }).from(appUser).where(eq(appUser.id, targetUserId)),
+    db
+      .select({ name: organization.name, slug: organization.slug })
+      .from(organization)
+      .where(eq(organization.id, orgId)),
+  ])
+  // The team has its new owner also when the mail cannot be sent.
+  const emailSent =
+    target?.email && org
+      ? await sendInvitation({
+          to: target.email,
+          ...newOwnerEmail(
+            { url: `${appUrl()}/orgs/${org.slug}`, orgName: org.name },
+            localeFromEvent(event),
+          ),
+        })
+      : false
+  return { ok: true, emailSent }
 }
 
-/** The caller's role and the roles it may give, for the member pages. */
-export async function myRolesLocal(db: Db, event: H3Event, orgId: string) {
-  let role: OrgRole
+export async function renameOrganizationLocal(db: Db, event: H3Event, orgId: string, name: string) {
   try {
-    role = await store.roleOf(db, actorOf(event), orgId)
+    await store.renameOrganization(db, actorOf(event), orgId, name)
   } catch (err) {
     toHttp(err)
   }
-  const mayManage = role === 'owner' || role === 'manager'
-  return {
-    role,
-    assignable: mayManage ? ORG_RANK.filter((r) => canAssignRole(role, r)) : [],
-    mayTransferOwnership: role === 'owner',
-  }
+  return { id: orgId, name }
 }
 
 export async function deleteOrganizationLocal(db: Db, event: H3Event, orgId: string) {

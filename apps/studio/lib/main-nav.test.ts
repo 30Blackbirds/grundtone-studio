@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isBrandPart, isCurrentNavItem, mainNav } from './main-nav'
 
 const ids = (ctx: Parameters<typeof mainNav>[0]) => mainNav(ctx).map((i) => i.id)
-const owner = { slug: 'acme', isMember: true, canViewProjects: true, canManageOrgMembers: true }
+const owner = { slug: 'acme', isMember: true, canManageOrgMembers: true }
 
 describe('mainNav', () => {
   it('shows an owner all five sections', () => {
@@ -13,23 +13,15 @@ describe('mainNav', () => {
     expect(ids({ ...owner, canManageOrgMembers: false })).toEqual(['dashboard', 'brands', 'people'])
   })
 
-  it('hides the dashboard from billing, who sees no brands', () => {
-    expect(ids({ ...owner, canViewProjects: false, canManageOrgMembers: false })).toEqual([
+  it('hides the team from someone with access to one brand only', () => {
+    expect(ids({ slug: 'acme', isMember: false, canManageOrgMembers: false })).toEqual([
+      'dashboard',
       'brands',
-      'people',
     ])
   })
 
-  it('hides the team from someone with access to one brand only', () => {
-    expect(
-      ids({ slug: 'acme', isMember: false, canViewProjects: false, canManageOrgMembers: false }),
-    ).toEqual(['brands'])
-  })
-
   it('has no team links for a person with no team', () => {
-    expect(
-      ids({ slug: null, isMember: false, canViewProjects: false, canManageOrgMembers: false }),
-    ).toEqual([])
+    expect(ids({ slug: null, isMember: false, canManageOrgMembers: false })).toEqual([])
   })
 })
 

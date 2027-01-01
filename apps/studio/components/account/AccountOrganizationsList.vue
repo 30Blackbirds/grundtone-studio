@@ -2,6 +2,7 @@
   import { organization, useSession } from '~~/lib/auth-client'
   import { orgWrites } from '~~/lib/org-writes'
   import { serverErrorText } from '~~/lib/server-errors'
+  import { teamRoleFrom } from '~~/utils/roles'
 
   const { t } = useI18n()
   const session = useSession()
@@ -14,23 +15,33 @@
     return res.data ?? []
   })
 
+  // With accounts in Studio the list has the roles. The separate sign-in service gives
+  // them one team at a time.
   const { data: roleByOrg, refresh: refreshRoles } = await useAsyncData(
     'account-org-roles',
-    async () => {
-      const list = orgs.value ?? []
-      const map = new Map<string, string>()
-      for (const org of list) {
-        const full = await organization.getFullOrganization({
-          query: { organizationId: org.id },
-          fetchOptions: { headers: useRequestHeaders(['cookie']) as Record<string, string> },
-        })
-        const member = full.data?.members?.find((m) => m.userId === userId.value)
-        if (member?.role) map.set(org.id, member.role)
-      }
-      return map
-    },
+    async () =>
+      Object.fromEntries(
+        await Promise.all(
+          (orgs.value ?? []).map(async (org) => {
+            const { role } = org as { role?: string | null }
+            if (role !== undefined) return [org.id, teamRoleFrom(role)] as const
+            const full = await organization.getFullOrganization({
+              query: { organizationId: org.id },
+              fetchOptions: { headers: useRequestHeaders(['cookie']) as Record<string, string> },
+            })
+            const me = full.data?.members?.find((m) => m.userId === userId.value)
+            return [org.id, teamRoleFrom(me?.role)] as const
+          }),
+        ),
+      ),
     { watch: [orgs, userId] },
   )
+  const roleText = (orgId: string) => {
+    const role = roleByOrg.value?.[orgId]
+    return role
+      ? t('account.organizations.role', { role: t(`members.roles.${role}`) })
+      : t('memberDetail.onlySome')
+  }
 
   const toast = useToast()
   const leaving = ref<string | null>(null)
@@ -40,12 +51,6 @@
   async function confirmLeaveOrg() {
     const org = pendingLeave.value
     if (!org) return
-    const role = roleByOrg.value?.get(org.id)
-    if (role === 'owner') {
-      error.value = t('account.organizations.ownerBlocked')
-      pendingLeave.value = null
-      return
-    }
     leaving.value = org.id
     error.value = null
     const res = await orgWrites.leave(org.id)
@@ -71,11 +76,7 @@
         <div>
           <strong>{{ org.name }}</strong>
           <p class="m-0 text-sm">
-            {{
-              t('account.organizations.role', {
-                role: t(`members.roles.${roleByOrg?.get(org.id) ?? 'member'}`),
-              })
-            }}
+            {{ roleText(org.id) }}
           </p>
         </div>
         <div class="flex gap-2">
@@ -84,7 +85,6 @@
             <span class="visually-hidden">{{ org.name }}</span>
           </GTButton>
           <GTButton
-            v-if="roleByOrg?.get(org.id) !== 'owner'"
             variant="outlined"
             size="sm"
             :loading="leaving === org.id"

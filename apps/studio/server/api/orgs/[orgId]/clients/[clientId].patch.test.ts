@@ -38,10 +38,10 @@ beforeEach(() => {
 })
 
 describe('PATCH /api/orgs/[orgId]/clients/[clientId]', () => {
-  it('needs a manager', async () => {
+  it('needs an owner', async () => {
     requireOrgRole.mockRejectedValue(no)
     await expect(patch(event({ name: 'New' }))).rejects.toMatchObject({ statusCode: 403 })
-    expect(requireOrgRole).toHaveBeenCalledWith(expect.anything(), ORG.id, 'manager')
+    expect(requireOrgRole).toHaveBeenCalledWith(expect.anything(), ORG.id, 'owner')
     expect(renameClient).not.toHaveBeenCalled()
   })
 

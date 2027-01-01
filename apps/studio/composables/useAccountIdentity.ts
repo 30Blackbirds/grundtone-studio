@@ -9,7 +9,7 @@ import { resolveAccountIdentity, type AuthMode } from '~~/lib/account-identity'
 export function useAccountIdentity() {
   const features = useFetch<{ authMode?: AuthMode }>('/api/features', { key: 'features' })
   const betterAuth = useSession()
-  const mode = computed<AuthMode>(() => features.data.value?.authMode ?? 'better-auth')
+  const mode = computed<AuthMode>(() => features.data.value?.authMode ?? 'local')
   const oidc = useFetch<{ user: { email: string | null; emailVerified: boolean } | null }>(
     '/api/oidc/session',
     { key: 'oidc-session', immediate: false },

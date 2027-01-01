@@ -7,7 +7,7 @@ import { batchCheckProjects } from '~~/server/lib/authorizer'
 import { countingSource } from '~~/server/lib/cdn-counts'
 import { lastClearedAt } from '~~/server/lib/clear-cdn'
 import { lookupOrgById } from '~~/server/lib/org-lookup'
-import { orgRoleHelpers, requireOrgRole } from '~~/server/lib/project-access'
+import { orgRoleHelpers, orgRoleOf } from '~~/server/lib/project-access'
 import { requirePerson } from '~~/server/lib/require-person'
 import { readTeamUse } from '~~/server/lib/team-use'
 import { readUsage, USAGE_PERIODS } from '~~/server/lib/usage'
@@ -24,8 +24,8 @@ defineRouteMeta({
     summary: 'What the brands of a team use: calls, data and refusals for each day.',
     description:
       'Sums for the last 7, 30 or 90 days (UTC) and the same number of days before, for the whole team or for one ' +
-      'client or brand. Everyone in the team but billing gets the sums. Apps are listed one by one: an editor ' +
-      'of a brand gets its test keys, an admin all of them. `team` is there only for the whole team.',
+      'client or brand. Everyone gets the sums of the brands they can see. Apps are listed one by one: an editor ' +
+      'of a brand gets its test keys, an owner all of them. `team` is there only for the whole team, for its people.',
     tags: ['Org'],
   },
 })
@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: query.error.issues[0]?.message })
   }
   const { days, client, brand } = query.data
-  const { role } = await requireOrgRole(event, orgId, 'member')
+  const role = await orgRoleOf(event, orgId)
 
   const all = await db
     .select({ id: project.id, clientId: project.clientId })
@@ -60,6 +60,11 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // Someone with only chosen clients or brands sees what those use. Nobody else gets in.
+  if (!role && !Object.values(view).includes('allowed')) {
+    throw createError({ statusCode: 403, statusMessage: 'Requires org:viewer' })
+  }
+
   const chosen = all.filter(
     (p) =>
       view[p.id] === 'allowed' &&
@@ -72,7 +77,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'No such brand' })
   }
   const brandIds = chosen.map((p) => p.id)
-  const wholeTeam = !client && !brand
+  const wholeTeam = role !== null && !client && !brand
 
   const [usage, counting, team, cdnClearedAt] = await Promise.all([
     readUsage(
@@ -81,7 +86,11 @@ export default defineEventHandler(async (event) => {
         brandIds,
         appBrandIds: brandIds.filter((id) => edit[id] === 'allowed'),
         adminBrandIds: brandIds.filter((id) => admin[id] === 'allowed'),
-        teamKeys: !wholeTeam ? 'none' : orgRoleHelpers.canCreateProjects(role) ? 'listed' : 'sums',
+        teamKeys: !wholeTeam
+          ? 'none'
+          : orgRoleHelpers.canManageOrgMembers(role)
+            ? 'listed'
+            : 'sums',
       },
       days,
     ),

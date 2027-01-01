@@ -31,6 +31,7 @@ vi.mock('~~/server/db', () => ({
 
 vi.mock('~~/server/db/schema', () => ({
   projectMember: { _: { name: 'project_member' }, userId: 'userId' },
+  clientMember: { _: { name: 'client_member' }, userId: 'userId' },
   apiKey: { _: { name: 'api_key' }, createdBy: 'createdBy' },
   configVersion: { _: { name: 'config_version' }, publishedBy: 'publishedBy' },
   activeVersion: { _: { name: 'active_version' }, activatedBy: 'activatedBy' },
@@ -94,7 +95,7 @@ describe('account deleted webhook', () => {
       body: { userId: 'user-42' },
     })
     expect(res).toEqual({ ok: true, userId: 'user-42' })
-    expect(deletes).toContain('project_member')
+    expect(deletes).toEqual(expect.arrayContaining(['project_member', 'client_member']))
     expect(updates.length).toBe(4)
     const redacted = updates.map((u) => u.values)
     expect(redacted.every((v) => Object.values(v).includes('deleted@redacted'))).toBe(true)

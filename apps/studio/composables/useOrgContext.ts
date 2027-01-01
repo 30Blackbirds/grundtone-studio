@@ -1,14 +1,11 @@
 import { organization, useSession } from '~~/lib/auth-client'
 import {
-  type OrgRole,
   canCreateProjects as roleCanCreateProjects,
   canManageBilling as roleCanManageBilling,
   canManageOrgMembers as roleCanManageOrgMembers,
-  canViewProjects as roleCanViewProjects,
   findMemberForUser,
-  isOrgOwner,
-  parseOrgRole,
 } from '~~/lib/org-role'
+import { teamRoleFrom, type Role } from '~~/utils/roles'
 
 interface OrgListItem {
   id: string
@@ -90,23 +87,13 @@ export const useOrgContext = () => {
     { default: noMember, watch: [activeOrg, userId] },
   )
 
-  // Sentry-style 5-tier org roles (see server/lib/project-access.ts for the
-  // canonical mapping). UI gates derive from these flags rather than reading
-  // role strings directly, so a role rename doesn't ripple through templates.
-  //
-  // Better Auth's client types narrow Member.role to 'owner' | 'admin' | 'member',
-  // so we widen via string at the read boundary — the actual values are
-  // validated by the server-side ac config in server/lib/auth.ts.
-  const role = computed<OrgRole | null>(() =>
-    parseOrgRole(activeMember.value?.role as string | undefined),
-  )
-  const isOwner = computed(() => isOrgOwner(role.value))
-  const isManager = computed(() => role.value === 'manager')
-  const isAdmin = computed(() => role.value === 'admin')
+  // Read through the rules of lib/org-role.ts, never compared in a template. Null for
+  // someone who has only clients or brands here. The sign-in service has other names.
+  const role = computed<Role | null>(() => teamRoleFrom(activeMember.value?.role))
+  const isOwner = computed(() => role.value === 'owner')
   const canManageOrgMembers = computed(() => roleCanManageOrgMembers(role.value))
   const canManageBilling = computed(() => roleCanManageBilling(role.value))
   const canCreateProjects = computed(() => roleCanCreateProjects(role.value))
-  const canViewProjects = computed(() => roleCanViewProjects(role.value))
 
   return {
     orgs,
@@ -115,12 +102,9 @@ export const useOrgContext = () => {
     activeMember,
     role,
     isOwner,
-    isManager,
-    isAdmin,
     canManageOrgMembers,
     canManageBilling,
     canCreateProjects,
-    canViewProjects,
     refreshOrgs,
     rememberOrg,
     refreshActiveMember,

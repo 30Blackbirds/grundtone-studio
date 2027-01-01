@@ -30,6 +30,8 @@ describe.skipIf(!DATABASE_URL)('operator disable / enable (real Postgres)', () =
   afterAll(async () => {
     if (!db) return
     if (orgIds.length) {
+      await db.delete(schema.project).where(inArray(schema.project.organizationId, orgIds))
+      await db.delete(schema.client).where(inArray(schema.client.organizationId, orgIds))
       await db.delete(schema.auditLog).where(inArray(schema.auditLog.organizationId, orgIds))
       await db.delete(schema.orgMember).where(inArray(schema.orgMember.organizationId, orgIds))
       await db.delete(schema.organization).where(inArray(schema.organization.id, orgIds))
@@ -133,16 +135,43 @@ describe.skipIf(!DATABASE_URL)('operator disable / enable (real Postgres)', () =
     })
   })
 
+  it('someone with only a client or a brand: the teams of those are told too', async () => {
+    const m = await person()
+    const [viaClient, viaBrand, outside] = [await org(), await org(), await org()]
+    const [client] = await db
+      .insert(schema.client)
+      .values({ organizationId: viaClient, name: 'Perron Nord' })
+      .returning()
+    const [brand] = await db
+      .insert(schema.project)
+      .values({ organizationId: viaBrand, slug: 'b', name: 'B' })
+      .returning()
+    await db
+      .insert(schema.clientMember)
+      .values({ clientId: client!.id, userId: m.id, role: 'viewer' })
+    await db
+      .insert(schema.projectMember)
+      .values({ projectId: brand!.id, userId: m.id, role: 'viewer' })
+    await ua.setUserAccess(db, { id: m.id }, 'disable')
+    const log = await db
+      .select()
+      .from(schema.auditLog)
+      .where(inArray(schema.auditLog.organizationId, [viaClient, viaBrand, outside]))
+    expect(log.map((l) => [l.organizationId, l.action]).toSorted()).toEqual(
+      [viaClient, viaBrand].toSorted().map((id) => [id, 'member.disabled']),
+    )
+  })
+
   it('disable by subject: refused from now, sessions gone, roles kept, audited per organisation', async () => {
     const owner = await person()
     const m = await person()
-    const orgId = await org({ id: owner.id, role: 'owner' }, { id: m.id, role: 'manager' })
+    const orgId = await org({ id: owner.id, role: 'owner' }, { id: m.id, role: 'editor' })
 
     expect(await ua.setUserAccess(db, { sub: m.sub, issuer: ISSUER }, 'disable')).toEqual({
       userId: m.id,
       changed: true,
     })
-    expect(await state(m.id)).toEqual({ disabled: true, sessions: 0, roles: ['manager'] })
+    expect(await state(m.id)).toEqual({ disabled: true, sessions: 0, roles: ['editor'] })
     const audit = await db
       .select({ action: schema.auditLog.action, actor: schema.auditLog.actorEmail })
       .from(schema.auditLog)
@@ -170,7 +199,7 @@ describe.skipIf(!DATABASE_URL)('operator disable / enable (real Postgres)', () =
   it('enable restores the roles but no old session: the person signs in anew', async () => {
     const owner = await person()
     const p = await person()
-    const orgId = await org({ id: owner.id, role: 'owner' }, { id: p.id, role: 'admin' })
+    const orgId = await org({ id: owner.id, role: 'owner' }, { id: p.id, role: 'editor' })
     // Disabled by hand, so a session survives the disable.
     await db
       .update(schema.appUser)
@@ -181,7 +210,7 @@ describe.skipIf(!DATABASE_URL)('operator disable / enable (real Postgres)', () =
       userId: p.id,
       changed: true,
     })
-    expect(await state(p.id)).toEqual({ disabled: false, sessions: 0, roles: ['admin'] })
+    expect(await state(p.id)).toEqual({ disabled: false, sessions: 0, roles: ['editor'] })
     const audit = await db
       .select({ action: schema.auditLog.action })
       .from(schema.auditLog)

@@ -123,7 +123,7 @@ beforeEach(() => {
   revokeMachineProjectRole.mockReset()
   revokeMachineProjectRole.mockResolvedValue(undefined)
   requireProjectAccess.mockReset()
-  as('admin')
+  as('owner')
 })
 
 describe('revoking an API key', () => {

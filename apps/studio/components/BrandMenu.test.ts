@@ -38,7 +38,13 @@ beforeEach(() => {
 const north = { id: 'c1', name: 'Perron Nord' }
 const harbour = { id: 'c2', name: 'Havnekompagniet' }
 const open = (
-  more: { canDelete?: boolean; canCopy?: boolean; canMove?: boolean; unsaved?: boolean } = {},
+  more: {
+    canDelete?: boolean
+    canRename?: boolean
+    canCopy?: boolean
+    canMove?: boolean
+    unsaved?: boolean
+  } = {},
 ) =>
   mount(BrandMenu, {
     props: {
@@ -47,6 +53,7 @@ const open = (
       unsaved: false,
       canCopy: true,
       canMove: true,
+      canRename: true,
       canDelete: true,
       ...more,
     },
@@ -75,6 +82,14 @@ async function save(menu: Menu, name?: string) {
 }
 
 describe('rename in the menu of a brand', () => {
+  it('is not there without a role in the team, and the menu goes when nothing is left', () => {
+    const menu = open({ canRename: false })
+    expect(menu.find('[data-item=rename]').exists()).toBe(false)
+    expect(menu.find('[data-item=copy]').exists()).toBe(true)
+    const none = open({ canRename: false, canCopy: false, canMove: false, canDelete: false })
+    expect(none.findComponent(GTOverflowMenu).exists()).toBe(false)
+  })
+
   it('starts with the name now, sends the new one, and says that keys stay', async () => {
     const menu = open()
     await menu.find('[data-item=rename]').trigger('click')

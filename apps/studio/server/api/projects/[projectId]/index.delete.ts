@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const projectId = getRouterParam(event, 'projectId')
   if (!projectId) throw createError({ statusCode: 400, statusMessage: 'projectId required' })
 
-  const access = await requireProjectAccess(event, projectId, 'admin')
+  const access = await requireProjectAccess(event, projectId, 'owner')
 
   const parsed = bodySchema.safeParse(await readBody(event))
   if (!parsed.success || parsed.data.name !== access.project.name) {

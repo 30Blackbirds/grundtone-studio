@@ -23,10 +23,10 @@ describe('orgWrites: each write goes to studio’s route', () => {
     ['delete', () => orgWrites.delete('o 1'), '/api/orgs/o%201', 'DELETE', undefined],
     [
       'invite',
-      () => orgWrites.inviteMember('o1', { email: 'e@x.test', role: 'member', resend: true }),
+      () => orgWrites.inviteMember('o1', { email: 'e@x.test', role: 'viewer', resend: true }),
       '/api/orgs/o1/invitations',
       'POST',
-      { email: 'e@x.test', role: 'member', resend: true },
+      { email: 'e@x.test', role: 'viewer', resend: true },
     ],
     [
       'accept',
@@ -37,10 +37,10 @@ describe('orgWrites: each write goes to studio’s route', () => {
     ],
     [
       'role',
-      () => orgWrites.updateMemberRole('o1', 'm1', 'admin'),
+      () => orgWrites.updateMemberRole('o1', 'm1', 'editor'),
       '/api/orgs/o1/memberships/m1',
       'PATCH',
-      { role: 'admin' },
+      { role: 'editor' },
     ],
     [
       'remove',

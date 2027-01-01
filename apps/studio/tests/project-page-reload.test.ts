@@ -87,11 +87,12 @@ let leaveGuard: Guard
 vi.stubGlobal('onBeforeRouteLeave', (g: Guard) => (leaveGuard = g))
 vi.stubGlobal('onBeforeRouteUpdate', () => {})
 vi.stubGlobal('useRequestHeaders', () => ({}))
-const role = ref<string | null>('admin')
+const role = ref<string | null>('owner')
 const canEdit = ref(true)
 const canManage = ref(true)
 const canCreateProjects = ref(true)
-vi.stubGlobal('useOrgContext', () => ({ canCreateProjects }))
+const teamRole = ref<string | null>('owner')
+vi.stubGlobal('useOrgContext', () => ({ canCreateProjects, role: teamRole }))
 vi.stubGlobal('useProjectRole', () => ({ role, canEdit, canManage }))
 
 const slot = (name: string, props: string[] = []) =>
@@ -202,9 +203,10 @@ beforeEach(() => {
   deleted.length = 0
   deleteFails = null
   Object.assign(route.params, { projectSlug: 'main', part: 'theme' })
-  role.value = 'admin'
+  role.value = 'owner'
   canEdit.value = true
   canManage.value = true
+  teamRole.value = 'owner'
   projectsError = null
   brandName = 'Main'
   server = {

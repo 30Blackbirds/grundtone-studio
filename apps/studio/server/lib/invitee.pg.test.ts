@@ -93,7 +93,7 @@ describe.skipIf(!DATABASE_URL)('project invitations in oidc mode (real Postgres)
       .values({
         projectId,
         email,
-        role: 'admin',
+        role: 'owner',
         invitedBy: 'owner',
         expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       })
@@ -134,7 +134,15 @@ describe.skipIf(!DATABASE_URL)('project invitations in oidc mode (real Postgres)
   it('a confirmed address accepts and gets the invited role', async () => {
     const p = await invited(true)
     expect(await p.call(accept)).toBe('ok')
-    expect(await p.state()).toEqual({ status: 'accepted', roles: ['admin'] })
+    expect(await p.state()).toEqual({ status: 'accepted', roles: ['owner'] })
+  })
+
+  it('🔴 accepted twice at once: one gets in, the other is told it is used', async () => {
+    const p = await invited(true)
+    const both = await Promise.all([p.call(accept), p.call(accept)])
+    expect(both.filter((r) => r === 'ok')).toHaveLength(1)
+    expect(both).toContainEqual(expect.objectContaining({ status: 409 }))
+    expect(await p.state()).toEqual({ status: 'accepted', roles: ['owner'] })
   })
 
   it('a confirmed address declines', async () => {

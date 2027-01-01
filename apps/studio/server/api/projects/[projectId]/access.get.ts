@@ -1,5 +1,5 @@
 import { batchCheckProjects } from '~~/server/lib/authorizer'
-import type { ProjectRole } from '~~/server/lib/project-access'
+import type { Role } from '~~/utils/roles'
 
 // Returns the current user's effective project role, decided by the PDP. Used
 // by the useProjectRole composable so client-side UI gates match what the
@@ -8,9 +8,9 @@ import type { ProjectRole } from '~~/server/lib/project-access'
 defineRouteMeta({
   openAPI: {
     summary:
-      'Returnerer brugerens effektive projektrolle (admin/editor/viewer) afgjort af PDP — driver UI-gates.',
+      'Returnerer brugerens effektive projektrolle (owner/editor/viewer) afgjort af PDP — driver UI-gates.',
     description:
-      'Returnerer den signed-in brugers effektive projektrolle (admin/editor/viewer) afgjort af PDP. Bruges af useProjectRole til at gate UI.',
+      'Returnerer den signed-in brugers effektive projektrolle (owner/editor/viewer) afgjort af PDP. Bruges af useProjectRole til at gate UI.',
     tags: ['Projects'],
   },
 })
@@ -37,8 +37,8 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  let role: ProjectRole | null = null
-  if (admin[projectId] === 'allowed') role = 'admin'
+  let role: Role | null = null
+  if (admin[projectId] === 'allowed') role = 'owner'
   else if (edit[projectId] === 'allowed') role = 'editor'
   else if (view[projectId] === 'allowed') role = 'viewer'
 

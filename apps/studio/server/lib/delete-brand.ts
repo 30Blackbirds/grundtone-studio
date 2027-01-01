@@ -14,6 +14,7 @@ import { withBrandLock } from '~~/server/lib/brand-lock'
 import { cleanUpBrand } from '~~/server/lib/clean-up-brand'
 import type { ProjectLink } from '~~/server/lib/project-link'
 import { forgetBrand } from '~~/server/lib/served'
+import { SERVICE_BRAND_ROLE, type Role } from '~~/utils/roles'
 
 /**
  * Deletes a brand. All of it in the database in one step, so it is never half
@@ -47,7 +48,7 @@ export async function deleteBrand(brand: { id: string; organizationId: string },
       .select({ id: projectMember.userId, role: projectMember.role })
       .from(projectMember)
       .where(eq(projectMember.projectId, id))
-    // The maker is an admin in the permissions service, but not always a member here.
+    // The maker has a role in the permissions service, but not always a member here.
     const [made] = await tx
       .select({ by: auditLog.actorUserId })
       .from(auditLog)
@@ -81,14 +82,23 @@ export async function deleteBrand(brand: { id: string; organizationId: string },
 
     const running = keys.filter((k) => !k.revokedAt)
     const links: ProjectLink[] = [
-      ...members.map((m) => ({ kind: 'user' as const, id: m.id, role: m.role as 'viewer' })),
+      ...members.map((m) => ({
+        kind: 'user' as const,
+        id: m.id,
+        role: SERVICE_BRAND_ROLE[m.role as Role],
+      })),
       ...running
         .filter((k) => k.keyType === 'secret')
         .map((k) => ({ kind: 'machine' as const, id: k.id, role: 'editor' as const })),
       { kind: 'org', id: organizationId },
     ]
-    if (madeBy && !members.some((m) => m.id === madeBy && m.role === 'admin')) {
-      links.push({ kind: 'user', id: madeBy, role: 'admin' })
+    // Brands from before the three roles made their maker an admin.
+    if (madeBy) {
+      for (const role of ['editor', 'admin'] as const) {
+        if (!links.some((l) => l.kind === 'user' && l.id === madeBy && l.role === role)) {
+          links.push({ kind: 'user', id: madeBy, role })
+        }
+      }
     }
     await tx
       .insert(brandCleanup)

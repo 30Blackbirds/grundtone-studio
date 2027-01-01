@@ -84,23 +84,23 @@
     },
   )
 
-  // Two-layer permissions: effective project role drives every UI gate on
-  // this page. Sentry-style mapping (see server/lib/project-access.ts):
-  // org owner/manager → project:admin; org admin/member → project:viewer;
-  // org billing → no access. Direct project members get exactly the role they
-  // were invited for, and the effective role is max(org-mapped, direct).
+  // The person's role on this brand, from the team, its client or the brand itself.
+  // server/lib/local-authorizer.ts decides it.
   const projectId = computed(() => project.value?.id ?? null)
   const { role, canEdit, canManage } = useProjectRole(projectId)
-  const { canCreateProjects, canViewProjects } = useOrgContext()
+  const { canCreateProjects, role: teamRole } = useOrgContext()
 
   const part = computed(() => route.params.part)
   const base = computed(() => `/orgs/${slug.value}/projects/${projectSlug.value}`)
   const parts = computed(() =>
-    BRAND_MENU.map((id) => ({
-      id,
-      label: t(`project.parts.${id}`),
-      to: `${base.value}/${id}`,
-    })),
+    // Someone with only this brand does not see who else is in the team.
+    BRAND_MENU.filter((id) => id !== 'people' || canManage.value || teamRole.value !== null).map(
+      (id) => ({
+        id,
+        label: t(`project.parts.${id}`),
+        to: `${base.value}/${id}`,
+      }),
+    ),
   )
   // The API answers 404 for a team the person is not in, so a brand that does
   // not exist and one they may not see look the same.
@@ -304,8 +304,9 @@
           :brand="project"
           :team="slug"
           :unsaved="isDirty"
+          :can-rename="teamRole !== null"
           :can-copy="canCreateProjects"
-          :can-move="canViewProjects"
+          :can-move="canCreateProjects"
           :can-delete="canManage"
           @renamed="refreshProject()"
           @moved="refreshProject()"
@@ -480,7 +481,11 @@
       </template>
 
       <template v-else-if="part === 'people'">
-        <ProjectMembersManager :project-id="project.id" :can-manage="canManage" />
+        <ProjectMembersManager
+          :project-id="project.id"
+          :client-name="project.client?.name"
+          :can-manage="canManage"
+        />
       </template>
 
       <GTConfirmDialog

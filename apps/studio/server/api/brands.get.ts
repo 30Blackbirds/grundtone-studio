@@ -6,7 +6,7 @@ import type { AuditAction } from '~~/utils/audit-actions'
 import { batchCheckProjects } from '~~/server/lib/authorizer'
 import { assembleBrands } from '~~/server/lib/brands'
 import { lookupOrgBySlug } from '~~/server/lib/org-lookup'
-import { orgRoleHelpers, type OrgRole } from '~~/server/lib/project-access'
+import { orgRoleHelpers } from '~~/server/lib/project-access'
 
 const ACTIVITY_LIMIT = 8
 
@@ -30,7 +30,7 @@ defineRouteMeta({
     summary: 'The brands of a team with their state, and the latest changes.',
     description:
       'Lists the brands the caller may see in one team: client, live version, waiting draft, main ' +
-      'colour and number of contrast warnings, and the clients of the team. The latest changes are included for managers and owners, ' +
+      'colour and number of contrast warnings, and the clients of the team. The latest changes are included for owners, ' +
       'the same rule as the full log.',
     tags: ['Projects'],
   },
@@ -48,7 +48,7 @@ export default defineEventHandler(async (event) => {
   // Scoped to the caller's own teams, so someone outside the team gets 404.
   const org = await lookupOrgBySlug(event, query.data.organizationSlug)
   if (!org) throw createError({ statusCode: 404, statusMessage: 'Organization not found' })
-  const role = (org.members?.find((m) => m.userId === actor.sub)?.role ?? null) as OrgRole | null
+  const role = org.members?.find((m) => m.userId === actor.sub)?.role ?? null
 
   const [all, clients] = await Promise.all([
     db
@@ -100,35 +100,34 @@ export default defineEventHandler(async (event) => {
       ])
     : [[], []]
 
-  const activity =
-    role && orgRoleHelpers.canManageOrgMembers(role)
-      ? await db
-          .select({
-            id: auditLog.id,
-            action: auditLog.action,
-            actorEmail: auditLog.actorEmail,
-            targetType: auditLog.targetType,
-            targetId: auditLog.targetId,
-            targetLabel: auditLog.targetLabel,
-            createdAt: auditLog.createdAt,
-          })
-          .from(auditLog)
-          .where(
-            and(
-              eq(auditLog.organizationId, org.id),
-              notInArray(auditLog.action, [...FEED_EXCLUDED_ACTIONS]),
-            ),
-          )
-          .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
-          .limit(ACTIVITY_LIMIT)
-      : []
+  const activity = orgRoleHelpers.canManageOrgMembers(role)
+    ? await db
+        .select({
+          id: auditLog.id,
+          action: auditLog.action,
+          actorEmail: auditLog.actorEmail,
+          targetType: auditLog.targetType,
+          targetId: auditLog.targetId,
+          targetLabel: auditLog.targetLabel,
+          createdAt: auditLog.createdAt,
+        })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.organizationId, org.id),
+            notInArray(auditLog.action, [...FEED_EXCLUDED_ACTIONS]),
+          ),
+        )
+        .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+        .limit(ACTIVITY_LIMIT)
+    : []
 
-  // The rule of POST /api/projects: everyone in the team but billing.
-  const canCreate = Boolean(role && role !== 'billing')
+  // The rule of POST /api/projects.
+  const canCreate = orgRoleHelpers.canCreateProjects(role)
   const usedClients = new Set(projects.map((p) => p.clientId))
   return assembleBrands({
     canCreate,
-    canRenameClients: Boolean(role && orgRoleHelpers.canManageOrgMembers(role)),
+    canRenameClients: orgRoleHelpers.canManageOrgMembers(role),
     canDeleteClients: role === 'owner',
     // Whoever makes brands chooses among all of them. Nobody else gets the name of a
     // client whose brands they cannot see.

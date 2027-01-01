@@ -10,7 +10,13 @@ vi.mock('h3', () => mockH3())
 
 const KEYS = [
   { id: 'live', keyType: 'publishable', environment: 'live' },
-  { id: 'test', keyType: 'publishable', environment: 'test' },
+  {
+    id: 'test',
+    keyType: 'publishable',
+    environment: 'test',
+    createdBy: 'joan',
+    createdByEmail: 'joan@example.com',
+  },
   { id: 'build', keyType: 'secret', environment: 'test' },
 ]
 let selected: object
@@ -23,8 +29,11 @@ vi.mock('~~/server/db', () => ({
   },
 }))
 let role: string
+let me = 'user-1'
+let inTeam = true
 vi.mock('~~/server/lib/project-access', () => ({
-  requireProjectAccess: async () => ({ project: PROJECT, organization: ORG, role }),
+  requireProjectAccess: async () => ({ userId: me, project: PROJECT, organization: ORG, role }),
+  seesTeam: async () => inTeam,
 }))
 
 const handler = (await import('./api-keys.get')).default as unknown as (
@@ -35,12 +44,28 @@ const list = async (sub = 'user-1') => {
   return (await handler(fakeEvent({ params: { projectId: PROJECT.id }, context }))).map((k) => k.id)
 }
 
-it('an admin sees every key, an editor the test keys, and never the hash', async () => {
-  role = 'admin'
+it('an owner sees every key, an editor the test keys, and never the hash', async () => {
+  role = 'owner'
   expect(await list()).toEqual(['live', 'test', 'build'])
   expect(Object.keys(selected)).not.toContain('keyHash')
   role = 'editor'
   expect(await list()).toEqual(['test'])
+})
+
+it('🔴 someone with only this brand is not told who made a key, unless they did', async () => {
+  role = 'editor'
+  const context = { auth: { sub: 'user-1', tenant: ORG.id } }
+  const maker = async () => {
+    const [key] = await handler(fakeEvent({ params: { projectId: PROJECT.id }, context }))
+    const { createdBy, createdByEmail } = key as Record<string, unknown>
+    return [createdBy, createdByEmail]
+  }
+  expect(await maker()).toEqual(['joan', 'joan@example.com'])
+  inTeam = false
+  expect(await maker()).toEqual([null, null])
+  me = 'joan'
+  expect(await maker()).toEqual(['joan', 'joan@example.com'])
+  inTeam = true
 })
 
 it('a key cannot list keys', async () => {

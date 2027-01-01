@@ -11,7 +11,7 @@ vi.mock('~~/server/lib/audit', () => ({
 }))
 vi.mock('~~/server/lib/org-lookup', () => ({
   lookupOrgBySlug: () =>
-    Promise.resolve({ ...ORG, members: [{ userId: 'user-1', role: 'member' }] }),
+    Promise.resolve({ ...ORG, members: [{ userId: 'user-1', role: 'editor' }] }),
 }))
 const createBrand = vi.fn()
 vi.mock('~~/server/lib/create-brand', () => ({

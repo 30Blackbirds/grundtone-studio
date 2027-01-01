@@ -73,7 +73,7 @@ describe('POST /api/projects/[projectId]/copy', () => {
   it('asks for editor of the brand, membership of its team, and room for one more', async () => {
     await handler(eventOf({ name: 'Outlet' }))
     expect(access).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'editor')
-    expect(org).toHaveBeenCalledWith(ORG.slug, 'member')
+    expect(org).toHaveBeenCalledWith(ORG.slug, 'editor')
     expect(room).toHaveBeenCalledWith(ORG.id)
   })
 

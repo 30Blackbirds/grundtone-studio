@@ -45,7 +45,6 @@ vi.mock('~~/server/db/schema', () => ({
 
 const requireProjectAccess = vi.fn()
 vi.mock('~~/server/lib/project-access', () => ({
-  PROJECT_ROLES: ['viewer', 'editor', 'admin'],
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
 }))
 
@@ -88,7 +87,7 @@ beforeEach(() => {
     userId: SESSION.user.id,
     project: PROJECT,
     organization: ORG,
-    role: 'admin',
+    role: 'owner',
   })
 })
 
@@ -120,12 +119,12 @@ describe('POST /api/projects/[projectId]/members — audit (riff mfhvuk8515gubxh
       email: 'new@example.com',
       status: 'pending',
     })
-    await invite({ email: 'new@example.com', role: 'admin' })
+    await invite({ email: 'new@example.com', role: 'owner' })
 
     expect(writes.map((w) => w.kind)).toEqual(['update'])
     expect(auditEvents).toHaveLength(1)
     expect(auditEvents[0].payload).toMatchObject({
-      after: { role: 'admin', reinvited: true, invitationId: 'inv-old' },
+      after: { role: 'owner', reinvited: true, invitationId: 'inv-old' },
     })
   })
 

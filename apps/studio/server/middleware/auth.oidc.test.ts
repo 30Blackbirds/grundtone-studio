@@ -67,7 +67,7 @@ describe('auth middleware in AUTH_MODE=oidc', () => {
   })
 
   it('in better-auth mode the OIDC session is not consulted', async () => {
-    vi.stubEnv('AUTH_MODE', '')
+    vi.stubEnv('AUTH_MODE', 'better-auth')
     exchange.mockResolvedValue({})
     await handler({ context: {} })
     expect(authenticateStudioSession).not.toHaveBeenCalled()

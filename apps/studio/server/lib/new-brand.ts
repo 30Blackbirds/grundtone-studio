@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { createError, type H3Event } from 'h3'
 import { db } from '~~/server/db'
 import { project } from '~~/server/db/schema'
-import { grantProjectRole, linkProjectToOrg } from '~~/server/lib/authorizer'
+import { linkProjectToOrg } from '~~/server/lib/authorizer'
 import { deleteBrand } from '~~/server/lib/delete-brand'
 import { evaluateProjectQuota, getStudioEntitlements } from '~~/server/lib/entitlements'
 import { recordQuotaDenial, recordQuotaFailOpen } from '~~/server/lib/metrics'
@@ -36,8 +36,8 @@ export async function assertRoomForBrand(organizationId: string): Promise<void> 
 }
 
 /**
- * Links a new brand to its team, so team roles count, and makes its maker an admin.
- * A brand nobody can manage is of no use: when it fails, the brand goes again.
+ * Links a new brand to its team, so team roles count. A brand nobody can manage is of no
+ * use: when it fails, the brand goes again.
  */
 export async function openToTeam(
   event: H3Event,
@@ -45,8 +45,7 @@ export async function openToTeam(
   userId: string,
 ): Promise<void> {
   try {
-    await linkProjectToOrg(event, brand.id, brand.organizationId)
-    await grantProjectRole(event, brand.id, userId, 'admin')
+    await linkProjectToOrg(event, brand.id, brand.organizationId, userId)
   } catch (err) {
     await deleteBrand(brand, userId)
     throw createError({

@@ -16,7 +16,7 @@ vi.mock('~~/server/lib/org-membership', () => ({
 let orgRole: string | null = 'owner'
 const requireOrgRole = vi.fn()
 vi.mock('~~/server/lib/project-access', () => {
-  const ORG_ROLES = ['billing', 'member', 'admin', 'manager', 'owner'] as const
+  const ORG_ROLES = ['viewer', 'editor', 'owner'] as const
   return {
     ORG_ROLES,
     requireOrgRole: (...a: unknown[]) => {
@@ -48,21 +48,32 @@ describe('PATCH /api/orgs/:orgId/memberships/:memberId', () => {
     const event = fakeEvent({
       headers: SAME_ORIGIN,
       params: { orgId: 'org-1', memberId: 'm-1' },
-      body: { role: 'admin' },
+      body: { role: 'editor' },
       context: { auth: { sub: 'u-1', tenant: 'org-1' } },
     })
     await handler(event as never)
-    expect(op).toHaveBeenCalledWith('DEPS', event, 'owner', 'org-1', 'm-1', 'admin')
+    expect(op).toHaveBeenCalledWith('DEPS', event, 'owner', 'org-1', 'm-1', 'editor')
   })
 
-  it('below org admin: 403, and the operation is never called', async () => {
-    orgRole = 'member'
+  it('takes null, for only the clients and brands the person was given', async () => {
+    const event = fakeEvent({
+      headers: SAME_ORIGIN,
+      params: { orgId: 'org-1', memberId: 'm-1' },
+      body: { role: null },
+      context: { auth: { sub: 'u-1', tenant: 'org-1' } },
+    })
+    await handler(event as never)
+    expect(op.mock.calls[0]![5]).toBeNull()
+  })
+
+  it.each(['viewer', 'editor'])('%s: 403, and the operation is never called', async (role) => {
+    orgRole = role
     await expect(
       handler(
         fakeEvent({
           headers: SAME_ORIGIN,
           params: { orgId: 'org-1', memberId: 'm-1' },
-          body: { role: 'member' },
+          body: { role: 'viewer' },
           context: { auth: { sub: 'u-1', tenant: 'org-1' } },
         }) as never,
       ),
@@ -76,7 +87,7 @@ describe('PATCH /api/orgs/:orgId/memberships/:memberId', () => {
     const event = fakeEvent({
       headers: { origin: 'https://evil.test', host: 'studio.test', 'x-forwarded-proto': 'https' },
       params: { orgId: 'org-1', memberId: 'm-1' },
-      body: { role: 'admin' },
+      body: { role: 'editor' },
       context: { auth: { sub: 'u-1', tenant: 'org-1' } },
     })
     await expect(handler(event as never)).rejects.toMatchObject({
@@ -90,7 +101,7 @@ describe('PATCH /api/orgs/:orgId/memberships/:memberId', () => {
     const event = fakeEvent({
       headers: { host: 'studio.test' },
       params: { orgId: 'org-1', memberId: 'm-1' },
-      body: { role: 'admin' },
+      body: { role: 'editor' },
       context: { auth: { sub: 'u-1', tenant: 'org-1' } },
     })
     await expect(handler(event as never)).rejects.toMatchObject({ statusCode: 403 })

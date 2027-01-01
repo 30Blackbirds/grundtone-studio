@@ -108,7 +108,7 @@ vi.mock('~~/server/lib/project-access', () => ({
       userId: ACTOR,
       project: found,
       organization: { id: found.organizationId },
-      role: 'admin',
+      role: 'owner',
     })
   },
 }))

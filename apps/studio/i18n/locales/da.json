@@ -309,8 +309,8 @@
     "draftWaiting": "Kladde, der ikke er publiceret",
     "notFound": "Brandet blev ikke fundet",
     "loadFailed": "Brandet kunne ikke hentes. Genindlæs siden, og prøv igen.",
-    "keysAdminOnly": "Kun redaktører og administratorer af brandet kan se apps og nøgler",
-    "keysAdminOnlyBody": "Bed en ejer eller manager i teamet om en nøgle eller om at blive redaktør.",
+    "keysAdminOnly": "Kun redaktører og ejere af brandet kan se apps og nøgler",
+    "keysAdminOnlyBody": "Bed en ejer af teamet om en nøgle eller om at blive redaktør.",
     "state": {
       "unsaved": "Ikke gemt",
       "draft": "Kladden er gemt",
@@ -336,29 +336,24 @@
   "projectMembers": {
     "title": "Personer med adgang",
     "invite": "Giv adgang",
-    "pending": "Ventende invitationer",
     "remove": "Fjern",
-    "confirmRemove": "Personen beholder den adgang, teamet giver, hvis de er med i teamet.",
-    "roles": {
-      "viewer": "Læser",
-      "editor": "Redigerer",
-      "admin": "Administrator"
-    },
+    "confirmRemove": "Personen beholder den adgang, teamet eller kunden giver.",
     "roleDescriptions": {
       "viewer": "Kan se temaet og versionerne, men ikke ændre dem.",
-      "editor": "Kan ændre og publicere temaet. Kan ikke styre nøgler eller personer.",
-      "admin": "Kan alt på brandet: tema, nøgler og personer."
+      "editor": "Kan ændre og publicere temaet, og lave testnøgler.",
+      "owner": "Kan alt på brandet: tema, alle nøgler og personer."
     },
-    "intro": "Personer i teamet kan se alle brands. Du kan også give én person adgang til kun dette brand.",
+    "intro": "Personer med en rolle i teamet kan åbne alle brands. Andre kan få adgang til kun en kunde eller kun dette brand.",
     "colVia": "Adgang fra",
     "viaTeam": "Teamet",
     "viaBrand": "Kun dette brand",
     "unknown": "Navn ukendt",
-    "removeTitle": "Fjern adgangen til dette brand?"
+    "removeTitle": "Fjern adgangen til dette brand?",
+    "viaClient": "Kunden {client}"
   },
   "projectInvitation": {
     "title": "Du er inviteret",
-    "body": "Du er inviteret til brandet {project}. Din rolle bliver {role}.",
+    "body": "Du er inviteret til brandet {project}. Din rolle: {role}.",
     "expired": "Invitationen er for gammel. Bed om en ny."
   },
   "onboarding": {
@@ -580,7 +575,7 @@
       "default": "Standard"
     },
     "viewOnly": "Du kan kun se temaet",
-    "viewOnlyBody": "Redaktører og administratorer af brandet kan ændre det.",
+    "viewOnlyBody": "Redaktører og ejere af brandet kan ændre det.",
     "noPicture": "Ikke valgt",
     "families": "Skriv selv en skrifttype",
     "familiesHint": "Til en skrifttype, jeres app allerede har. En skrifttype valgt ovenfor bruges først.",
@@ -662,7 +657,7 @@
     },
     "logoRules": "SVG eller PNG. Scripts og henvisninger til andre steder fjernes fra en SVG.",
     "iconRules": "En kvadratisk SVG eller PNG. En PNG skal være mindst {min} pixels på hver side.",
-    "fontRules": "En eller flere .woff2-filer, én for hver tykkelse. Studio aflæser tykkelsen i filens navn, og du kan ændre den bagefter.",
+    "fontRules": "En eller flere WOFF2-, TTF- eller OTF-filer, én for hver tykkelse. TTF og OTF bliver pakket til WOFF2, som nettet bruger. Studio aflæser tykkelsen i filens navn, og du kan ændre den bagefter.",
     "remove": "Fjern",
     "uploading": "Uploader…",
     "modeNone": "Ikke valgt. Jeres app bruger sin egen",
@@ -680,7 +675,8 @@
     "errPictureFormat": "Studio kunne ikke bruge filen. Den skal være en SVG eller en PNG.",
     "errNotSquare": "Billedet skal være kvadratisk. Det her er {width} gange {height}.",
     "errTooSmall": "Billedet skal være mindst {min} pixels på hver side. Det her er {width}.",
-    "errFontFormat": "Studio kunne ikke bruge filen. Den skal være en .woff2-fil.",
+    "errFontTooLarge": "Skrifttypen er for stor. Den må fylde 512 KB som WOFF2, og en TTF eller OTF må fylde 4 MB, før den pakkes.",
+    "errFontFormat": "Studio kunne ikke bruge filen. Den skal være en WOFF2-, TTF- eller OTF-fil.",
     "errItalic": "Studio bruger ikke kursive skrifttypefiler endnu.",
     "errLicenceRequired": "Bekræft licensen, før du uploader filen.",
     "errFamilyFirst": "Skriv først skrifttypens navn.",
@@ -773,7 +769,7 @@
     "name": "Navn",
     "nameHelp": "Fx Webshop eller Kampagnesite.",
     "nameNeeded": "Skriv et navn på højst {max} tegn.",
-    "testOnly": "Du kan forbinde apps med testnøgler. De viser kladden, så du kan se den i en app, før den publiceres. En administrator laver nøgler til live.",
+    "testOnly": "Du kan forbinde apps med testnøgler. De viser kladden, så du kan se den i en app, før den publiceres. En ejer laver nøgler til live.",
     "colEnv": "Brug",
     "colLastUsed": "Sidst brugt",
     "colCreated": "Lavet",
@@ -816,17 +812,13 @@
     "inviteError": "Kunne ikke sende invitation",
     "roles": {
       "owner": "Ejer",
-      "manager": "Manager",
-      "admin": "Admin",
-      "member": "Medlem",
-      "billing": "Fakturering"
+      "editor": "Redaktør",
+      "viewer": "Læser"
     },
     "roleDescriptions": {
-      "owner": "Kan alt: brands, personer, indstillinger og abonnement.",
-      "manager": "Kan ændre alle brands, og invitere og fjerne personer.",
-      "admin": "Kan se alle brands og lave nye. Kan ændre de brands, de har fået adgang til.",
-      "member": "Kan se alle brands. Kan ændre de brands, de har fået adgang til.",
-      "billing": "Kan kun styre abonnement og betaling. Ser ingen brands."
+      "owner": "Kan alt: brands, nøgler til live apps, personer, aktivitet og indstillinger.",
+      "editor": "Kan lave, ændre og publicere alle brands, og lave testnøgler.",
+      "viewer": "Kan se alle brands, men ikke ændre dem."
     },
     "manage": "Rolle og adgang",
     "colMember": "Navn",
@@ -837,36 +829,70 @@
     "colExpires": "Udløber",
     "confirmCancelTitle": "Træk invitationen tilbage?",
     "confirmCancelMessage": "{email} kan ikke længere sige ja til den. Du kan sende en ny senere.",
-    "intro": "Alle i teamet, og hvad de må.",
+    "intro": "Alle, der har adgang til noget i teamet.",
     "keepInvite": "Behold den",
-    "colActions": "Handlinger"
+    "colActions": "Handlinger",
+    "colReach": "Kan nå",
+    "wholeTeam": "Hele teamet",
+    "disabled": "Lukket konto",
+    "own": "Din adgang",
+    "loadFailed": "Personerne kunne ikke hentes",
+    "onlyTeam": "Kun personer med en rolle i teamet kan se, hvem der er med",
+    "noneFound": "Ingen passer til det, du søger efter.",
+    "search": "Søg efter navn eller e-mail",
+    "searchButton": "Søg",
+    "pages": "Sider med personer",
+    "of": "af",
+    "previous": "Forrige",
+    "next": "Næste",
+    "threeRoles": {
+      "title": "Der er nu tre roller",
+      "body": "Manager er blevet til ejer, admin til redaktør, og medlem og fakturering til læser. Se listen igennem, og ret dem, der skal have en anden rolle."
+    }
   },
   "memberDetail": {
     "loading": "Indlæser…",
     "added": "Kom med",
-    "currentRole": "Rolle",
     "organizationRole": "Rolle i teamet",
-    "projectsHeading": "Adgang til brands",
-    "projectRole": "Rolle",
-    "noProjects": "Ingen ekstra adgang til enkelte brands.",
-    "inheritedNotice": "Som {role} i teamet er personen mindst {projectRole} på alle brands.",
+    "projectsHeading": "Brands, personen kan åbne",
+    "noProjects": "Ingen. Giv en rolle i teamet, eller adgang til et brand.",
     "save": "Gem rolle",
     "saveError": "Rollen kunne ikke gemmes",
     "removeHeading": "Fjern fra teamet",
-    "removeBody": "Personen mister den adgang, teamet giver. Det, de har publiceret, bliver.",
+    "removeBody": "Personen mister al adgang i teamet, også til enkelte kunder og brands. Det, de har lavet, bliver.",
     "removeAction": "Fjern fra teamet",
-    "confirmRemove": "Personen mister den adgang, teamet giver. Det, de har publiceret, bliver.",
-    "cannotManageHierarchy": "Du kan kun ændre rollen for personer under din egen.",
-    "transferAction": "Gør til ejer",
-    "confirmTransfer": "Personen bliver ejer, og du bliver manager. Du kan ikke selv fortryde det.",
+    "transferAction": "Giv ejerskabet videre",
+    "confirmTransfer": "{name} bliver ejer, og du bliver redaktør. Du kan ikke selv fortryde det.",
     "transferError": "Kunne ikke overdrage ejerskabet",
     "chooseRole": "Vælg en rolle",
-    "ownerRole": "Personen er ejer. Giv ejerskabet til en anden for at ændre det.",
-    "brand": "Brand",
-    "directCaption": "Adgang givet til enkelte brands",
-    "noInherited": "Rollen i teamet giver ingen adgang til brands.",
     "removeError": "Personen kunne ikke fjernes",
-    "transferHeading": "Giv ejerskabet videre"
+    "transferHeading": "Giv ejerskabet videre",
+    "notFound": "Personen findes ikke i teamet, eller du kan ikke se siden.",
+    "clientsHeading": "Kunder",
+    "clientsHelp": "Gælder alle kundens brands, også dem, der kommer til senere.",
+    "addClient": "Giv adgang til en kunde",
+    "chooseClient": "Vælg en kunde",
+    "addBrand": "Giv adgang til et brand",
+    "chooseBrand": "Vælg et brand",
+    "give": "Giv adgang",
+    "roleOn": "Rolle på {name}",
+    "accessError": "Adgangen blev ikke ændret. Prøv igen.",
+    "takeTitle": "Fjern adgangen til {name}?",
+    "takeBody": {
+      "client": "Personen kan ikke længere åbne kundens brands, hvis de ikke har adgang på anden måde.",
+      "brand": "Personen kan ikke længere åbne brandet, hvis de ikke har adgang på anden måde."
+    },
+    "onlySome": "Kun udvalgte kunder eller brands",
+    "onlySomeHint": "Ser kun det, der er givet herunder. Ser ikke, hvem der ellers er i teamet.",
+    "onlySomeFirst": "Giv først adgang til en kunde eller et brand herunder.",
+    "fromCompany": "Rollen kommer fra firmaets login. Retter du den her, er den jeres, og firmaets login ændrer den ikke igen.",
+    "disabledBody": "Personen kan ikke logge ind, før den, der driver dette Studio, åbner kontoen igen.",
+    "makeOwnerTitle": "Gør {name} til ejer?",
+    "makeOwnerBody": "En ejer kan alt, også fjerne dig, slette brands og lave nøgler til live apps.",
+    "makeOwner": "Gør til ejer",
+    "transferTitle": "Giv teamet videre til {name}?",
+    "removeTitle": "Fjern {name} fra teamet?",
+    "liveKeys": "Personen har lavet disse nøgler til live apps. De virker stadig. Har personen kopier af dem, så lav nye:"
   },
   "verifyEmail": {
     "title": "Se i din indbakke",
@@ -913,7 +939,7 @@
     "refresh": "Genindlæs",
     "empty": "Der er ikke sket noget endnu",
     "systemActor": "System",
-    "restrictedHeading": "Kun managers og ejere kan se aktiviteten",
+    "restrictedHeading": "Kun ejere kan se aktiviteten",
     "restrictedBody": "Spørg en af dem, hvis du har brug for at vide, hvad der er sket.",
     "actions": {
       "all": "Alle handlinger",
@@ -962,7 +988,10 @@
       "client.renamed": "Omdøbte en kunde",
       "client.deleted": "Slettede en kunde",
       "project.client_changed": "Skiftede brandets kunde",
-      "cdn.cleared": "Ryddede CDN'en"
+      "cdn.cleared": "Ryddede CDN'en",
+      "member.invite_declined": "Afviste invitation",
+      "client.access_changed": "Ændrede adgang til en kunde",
+      "accounts.moved": "Flyttede konti til Studio"
     },
     "loadOlder": "Vis ældre",
     "exportCsv": "Hent CSV",
@@ -1010,14 +1039,16 @@
     "notFound": "Invitationen virker ikke længere. Bed om en ny.",
     "signInRequired": "Log ind med den adresse, invitationen er sendt til.",
     "bodyGeneric": "Et team har inviteret dig.",
-    "later": "Ikke nu",
     "signedInAs": "Du er logget ind som {email}. Det skal være den adresse, invitationen er sendt til.",
     "otherAccount": "Brug en anden konto",
     "toStudio": "Gå til Studio",
     "errors": {
       "invalid": "Denne konto kan ikke bruge invitationen. Den er sendt til en anden adresse, eller den er brugt eller for gammel.",
       "unverified": "Din e-mailadresse er ikke bekræftet endnu. Bekræft den, og åbn invitationen igen."
-    }
+    },
+    "role": "Din rolle: {role}.",
+    "reach": "Du får adgang til: {names}.",
+    "by": "Inviteret af {name}."
   },
   "skip": {
     "toContent": "Spring til hovedindhold"
@@ -1073,9 +1104,8 @@
       "empty": "Du er ikke med i et team.",
       "role": "Rolle: {role}",
       "leave": "Forlad team",
-      "leaveConfirm": "Du kan ikke længere se teamets brands. En ejer kan invitere dig igen.",
+      "leaveConfirm": "Du mister al adgang i teamet, også til enkelte brands. En ejer kan invitere dig igen.",
       "leaveError": "Du kunne ikke forlade teamet",
-      "ownerBlocked": "En ejer kan ikke forlade teamet. Gør først en anden til ejer.",
       "title": "Dine teams",
       "open": "Åbn",
       "leaveAsk": "Forlad {org}?"
@@ -1132,8 +1162,7 @@
     "deleteError": "Teamet kunne ikke slettes",
     "nameHeading": "Navn",
     "slugHelp": "Den sidste del af webadressen. Gamle links holder op med at virke, når du ændrer den.",
-    "renameLater": "Navnet kan ikke ændres her endnu.",
-    "restrictedHeading": "Kun managers og ejere kan åbne indstillingerne",
+    "restrictedHeading": "Kun ejere kan åbne indstillingerne",
     "restrictedBody": "Spørg en af dem, hvis noget skal ændres.",
     "deleteAsk": "Slet {name}?"
   },
@@ -1167,7 +1196,9 @@
     "draftDeleted": "Kladden er slettet. Du ser det, der er live.",
     "draftAlreadyGone": "Kladden var allerede slettet. Du ser det, der er live.",
     "sameAsLive": "Temaet er nu det samme som det, der er live. Der er ingen kladde.",
-    "keyChanged": "Nøglen er ændret. Den virker videre."
+    "keyChanged": "Nøglen er ændret. Den virker videre.",
+    "accessGiven": "Adgangen er givet",
+    "accessRemoved": "Adgangen er fjernet"
   },
   "validation": {
     "cssColor": "Skriv en farve, for eksempel #0059b3",
@@ -1179,7 +1210,18 @@
     "send": "Send invitation",
     "resend": "Send igen",
     "expired": "Udløbet",
-    "expiresIn": "om {n} dage | om {n} dag | om {n} dage"
+    "expiresIn": "om {n} dage | om {n} dag | om {n} dage",
+    "scope": {
+      "label": "Hvad skal personen kunne nå?",
+      "team": "Hele teamet",
+      "clients": "Kun udvalgte kunder",
+      "brands": "Kun udvalgte brands",
+      "clientsHelp": "Gælder alle kundens brands, også dem, der kommer til senere.",
+      "nothing": "Vælg mindst én"
+    },
+    "ownerSure": "Ja, personen skal kunne alt i teamet, også fjerne mig",
+    "resendFailed": "Invitationen blev ikke sendt igen. Den gamle virker stadig, til den udløber.",
+    "cancelFailed": "Invitationen blev ikke trukket tilbage. Prøv igen."
   },
   "help": {
     "publishHelp": {
@@ -1334,7 +1376,7 @@
       "publish": "Publicér. Først da er noget live."
     },
     "firstCta": "Lav dit første brand",
-    "firstViewer": "Der er ingen brands, du kan se. Bed en ejer eller administrator om at lave et eller give dig adgang.",
+    "firstViewer": "Der er ingen brands, du kan se. Bed en ejer eller redaktør om at lave et eller give dig adgang.",
     "waiting": "Venter på dig",
     "waitingNone": "Ingenting. Alle kladder er publiceret, og farverne er lette at læse.",
     "draft": "Kladden er ikke publiceret",
@@ -1503,7 +1545,10 @@
     "copy_failed": "Logoet eller en skrifttype kunne ikke kopieres. Der er ikke lavet noget nyt brand.",
     "client_name_taken": "En anden kunde har dette navn",
     "client_gone": "Kunden findes ikke længere. Genindlæs siden.",
-    "client_not_empty": "Kunden har brands. Flyt eller slet dem først."
+    "client_not_empty": "Kunden har brands. Flyt eller slet dem først.",
+    "too_many_invitations": "Der venter allerede 200 invitationer. Træk nogle tilbage først.",
+    "already_joined": "Personen har allerede sagt ja og er med. Genindlæs siden.",
+    "no_reach": "Giv først adgang til en kunde eller et brand."
   },
   "upload": {
     "max": "Højst {size}",
@@ -1523,7 +1568,7 @@
     "create": "Lav brandet",
     "saved": "Gemt som kladde. Intet er live, før I publicerer.",
     "failed": "Brandet kunne ikke oprettes. Det, du har valgt, står her endnu.",
-    "notAllowed": "Du kan ikke lave brands i dette team. Bed en ejer eller administrator om det."
+    "notAllowed": "Du kan ikke lave brands i dette team. Bed en ejer om det."
   },
   "brandMenu": {
     "open": "Administrér brandet",
@@ -1577,7 +1622,7 @@
     "intro": "Se, hvad der ændrer sig, før du gør det live.",
     "first": "Intet er publiceret endnu. Det her bliver den første version, og apps får temaet, når du publicerer.",
     "editorOnly": "Du kan se kladden, men ikke publicere den",
-    "editorOnlyBody": "Bed en administrator af brandet om rollen Redigerer.",
+    "editorOnlyBody": "Bed en ejer af brandet om rollen redaktør.",
     "same": "Kladden er den samme som det, der er live. Der er ikke noget at publicere.",
     "compare": "Før og efter",
     "live": "Live nu, version {version}",
@@ -1717,7 +1762,7 @@
       "versions": "Publicerede versioner"
     },
     "noAccess": "Du har ikke adgang til dette dashboard",
-    "noAccessBody": "Det kan ses af teamets medlemmer, men ikke med rollen Fakturering.",
+    "noAccessBody": "Det kan kun ses af dem, der har en rolle i teamet.",
     "cdn": {
       "title": "CDN",
       "address": "Adresse",

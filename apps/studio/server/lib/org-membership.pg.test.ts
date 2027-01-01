@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Role } from '~~/utils/roles'
 import type { MembershipDeps } from './org-membership'
 
 // The write ORDER of org-membership.ts against a REAL Postgres: what is left in
@@ -21,10 +22,13 @@ let lib: Lib
 
 const org = `om-${randomUUID()}`
 const otherOrg = `om-${randomUUID()}`
-const event = null as never
+const event = {
+  context: { auth: { sub: 'u-actor' } },
+  node: { req: { headers: {}, socket: {} } },
+} as never
 
 let auth: ReturnType<typeof vi.fn>
-let members: Array<{ id: string; userId: string; role: string }>
+let members: Array<{ id: string; userId: string; role: Role; user?: { email: string } }>
 let failAudit = false
 let invitationOrgId: string | null = null
 
@@ -53,7 +57,7 @@ async function roleOf(o: string, userId: string) {
   return row?.role ?? null
 }
 
-async function put(o: string, userId: string, role: string) {
+async function put(o: string, userId: string, role: Role) {
   await db
     .insert(schema.orgMember)
     .values({ organizationId: o, userId, role })
@@ -106,7 +110,7 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       auth.mockResolvedValue(answer)
       await lib.acceptInvitation(deps(), event, 'u-new', 'inv-1')
       expect(auth).toHaveBeenCalledWith('accept-invitation', { invitationId: 'inv-1' })
-      expect(await roleOf(org, 'u-new')).toBe('admin')
+      expect(await roleOf(org, 'u-new')).toBe('editor')
       expect((await auditActions(org)).map((a) => a.action)).toEqual(['member.invite_accepted'])
     })
 
@@ -114,7 +118,7 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       auth.mockResolvedValue(answer)
       await lib.acceptInvitation(deps(), event, 'u-new', 'inv-1')
       await lib.acceptInvitation(deps(), event, 'u-new', 'inv-1')
-      expect(await roleOf(org, 'u-new')).toBe('admin')
+      expect(await roleOf(org, 'u-new')).toBe('editor')
     })
 
     it('auth refuses: nothing is written, and the caller gets auth’s status', async () => {
@@ -187,8 +191,8 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
 
   describe('revoke: remove member', () => {
     beforeEach(async () => {
-      await put(org, 'u-gone', 'member')
-      members = [{ id: 'm-gone', userId: 'u-gone', role: 'member' }]
+      await put(org, 'u-gone', 'viewer')
+      members = [{ id: 'm-gone', userId: 'u-gone', role: 'viewer' }]
     })
 
     it('auth says yes: the row is gone', async () => {
@@ -206,7 +210,7 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       await expect(lib.removeMember(deps(), event, 'owner', org, 'm-gone')).rejects.toMatchObject({
         statusCode: 403,
       })
-      expect(await roleOf(org, 'u-gone')).toBe('member')
+      expect(await roleOf(org, 'u-gone')).toBe('viewer')
     })
 
     // 🔴 The direction that matters: an unknown answer must leave studio
@@ -265,15 +269,16 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       expect(await roleOf(org, 'u-gone')).toBeNull()
     })
 
-    it('a manager may not remove another manager: refused before auth is asked', async () => {
-      await put(org, 'u-gone', 'manager')
-      members = [{ id: 'm-gone', userId: 'u-gone', role: 'manager' }]
-      await expect(lib.removeMember(deps(), event, 'manager', org, 'm-gone')).rejects.toMatchObject(
-        { statusCode: 403 },
-      )
-      expect(auth).not.toHaveBeenCalled()
-      expect(await roleOf(org, 'u-gone')).toBe('manager')
-    })
+    it.each(['editor', 'viewer'] as const)(
+      '🔴 %s may not: refused before auth is asked',
+      async (r) => {
+        await expect(lib.removeMember(deps(), event, r, org, 'm-gone')).rejects.toMatchObject({
+          statusCode: 403,
+        })
+        expect(auth).not.toHaveBeenCalled()
+        expect(await roleOf(org, 'u-gone')).toBe('viewer')
+      },
+    )
 
     it('a member id auth does not know is 404, and nothing is asked or written', async () => {
       await expect(lib.removeMember(deps(), event, 'owner', org, 'm-nope')).rejects.toMatchObject({
@@ -284,79 +289,54 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
   })
 
   describe('role change: the direction picks the order', () => {
-    const change = (from: string, to: string) => {
+    const change = (from: Role, to: Role) => {
       members = [{ id: 'm-x', userId: 'u-x', role: from }]
-      return lib.changeMemberRole(deps(), event, 'owner', org, 'm-x', to as never)
+      return lib.changeMemberRole(deps(), event, 'owner', org, 'm-x', to)
     }
 
     it('a demotion with an unknown answer leaves NO row: closed, not the new role', async () => {
-      await put(org, 'u-x', 'manager')
+      await put(org, 'u-x', 'owner')
       auth.mockRejectedValue(unknown())
-      await expect(change('manager', 'member')).rejects.toMatchObject({
+      await expect(change('owner', 'viewer')).rejects.toMatchObject({
         data: { code: 'auth_pending' },
       })
       expect(await roleOf(org, 'u-x')).toBeNull()
-    })
-
-    // admin -> billing gains billing but loses project view: a lateral move is
-    // a revoke, so an unknown answer must not leave billing behind either.
-    it('a lateral change (admin -> billing) takes the revoke path', async () => {
-      await put(org, 'u-x', 'admin')
-      auth.mockRejectedValue(unknown())
-      await expect(change('admin', 'billing')).rejects.toMatchObject({
-        data: { code: 'auth_pending' },
-      })
-      expect(await roleOf(org, 'u-x')).toBeNull()
-    })
-
-    // admin -> billing GAINS billing: that right must not be held before auth
-    // holds it, so while auth is asked the member has no row at all.
-    it('a lateral change holds neither role while auth is asked, then the new one', async () => {
-      await put(org, 'u-x', 'admin')
-      let rowWhenAsked: string | null = 'not asked'
-      auth.mockImplementation(async () => {
-        rowWhenAsked = await roleOf(org, 'u-x')
-        return { role: 'billing' }
-      })
-      await change('admin', 'billing')
-      expect(rowWhenAsked).toBeNull()
-      expect(await roleOf(org, 'u-x')).toBe('billing')
     })
 
     it('a demotion refused by auth puts the old role back', async () => {
-      await put(org, 'u-x', 'manager')
+      await put(org, 'u-x', 'owner')
       auth.mockRejectedValue(refused())
-      await expect(change('manager', 'member')).rejects.toMatchObject({ statusCode: 403 })
-      expect(await roleOf(org, 'u-x')).toBe('manager')
+      await expect(change('owner', 'viewer')).rejects.toMatchObject({ statusCode: 403 })
+      expect(await roleOf(org, 'u-x')).toBe('owner')
     })
 
     it('a promotion with an unknown answer leaves the OLD role: nothing was granted', async () => {
-      await put(org, 'u-x', 'member')
+      await put(org, 'u-x', 'viewer')
       auth.mockRejectedValue(unknown())
-      await expect(change('member', 'admin')).rejects.toMatchObject({
+      await expect(change('viewer', 'editor')).rejects.toMatchObject({
         data: { code: 'auth_unavailable' },
       })
-      expect(await roleOf(org, 'u-x')).toBe('member')
+      expect(await roleOf(org, 'u-x')).toBe('viewer')
     })
 
     it('auth says yes: the new role, either way', async () => {
-      await put(org, 'u-x', 'member')
+      await put(org, 'u-x', 'viewer')
       auth.mockResolvedValue({ role: 'admin' })
-      await change('member', 'admin')
-      expect(await roleOf(org, 'u-x')).toBe('admin')
-      auth.mockResolvedValue({ role: 'billing' })
-      await change('admin', 'billing')
-      expect(await roleOf(org, 'u-x')).toBe('billing')
+      await change('viewer', 'editor')
+      expect(await roleOf(org, 'u-x')).toBe('editor')
+      auth.mockResolvedValue({ role: 'member' })
+      await change('editor', 'viewer')
+      expect(await roleOf(org, 'u-x')).toBe('viewer')
     })
 
     // 🔴 SIKKERHED C1: a refused demotion must not put back a row that a
     // concurrent removal has since taken away in auth. A waits on auth with its
     // row removed; B removes the same member and gets auth's yes; then A is
     // refused. Without the per-org lock B runs in A's wait and A's restore
-    // leaves `manager` behind; with it B waits for A, and the row ends gone.
+    // leaves `owner` behind; with it B waits for A, and the row ends gone.
     it('C1: a refused demotion racing a removal leaves NO row', async () => {
-      await put(org, 'u-x', 'manager')
-      members = [{ id: 'm-x', userId: 'u-x', role: 'manager' }]
+      await put(org, 'u-x', 'owner')
+      members = [{ id: 'm-x', userId: 'u-x', role: 'owner' }]
       let refuseA!: (e: unknown) => void
       let aAsked!: () => void
       const aIsWaiting = new Promise<void>((r) => (aAsked = r))
@@ -368,7 +348,7 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
         return Promise.resolve({ member: {} })
       })
       const a = lib
-        .changeMemberRole(deps(), event, 'owner', org, 'm-x', 'member')
+        .changeMemberRole(deps(), event, 'owner', org, 'm-x', 'viewer')
         .catch((e: unknown) => e)
       await aIsWaiting
       const b = lib.removeMember(deps(), event, 'owner', org, 'm-x').catch((e: unknown) => e)
@@ -381,26 +361,82 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       expect(await roleOf(org, 'u-x')).toBeNull()
     })
 
-    it('onlyAdds: admin manages members, so member -> admin only adds', () => {
-      expect(lib.onlyAdds('member', 'admin')).toBe(true)
-      expect(lib.onlyAdds('admin', 'member')).toBe(false)
+    it('the role the person has already: auth is not asked and nothing is written', async () => {
+      await put(org, 'u-x', 'editor')
+      await change('editor', 'editor')
+      expect(auth).not.toHaveBeenCalled()
+      expect(await roleOf(org, 'u-x')).toBe('editor')
+      expect(await auditActions(org)).toEqual([])
     })
 
-    it('onlyAdds: what counts as a grant', () => {
-      expect(lib.onlyAdds('member', 'admin')).toBe(true)
-      expect(lib.onlyAdds('admin', 'manager')).toBe(true)
-      expect(lib.onlyAdds('manager', 'owner')).toBe(true)
-      // manager has no billing right, so owner -> manager takes one away.
-      expect(lib.onlyAdds('owner', 'manager')).toBe(false)
-      expect(lib.onlyAdds('billing', 'member')).toBe(false)
-      expect(lib.onlyAdds('admin', 'billing')).toBe(false)
+    it('onlyAdds: a higher role adds, anything else takes something away', () => {
+      expect(lib.onlyAdds('viewer', 'editor')).toBe(true)
+      expect(lib.onlyAdds('editor', 'owner')).toBe(true)
+      expect(lib.onlyAdds('editor', 'viewer')).toBe(false)
+      expect(lib.onlyAdds('owner', 'editor')).toBe(false)
+    })
+
+    it('auth keeps its own names for the roles', async () => {
+      await put(org, 'u-x', 'viewer')
+      auth.mockResolvedValue({})
+      await change('viewer', 'owner')
+      expect(auth).toHaveBeenCalledWith('update-member-role', {
+        memberId: 'm-x',
+        role: 'manager',
+        organizationId: org,
+      })
+      expect(await roleOf(org, 'u-x')).toBe('owner')
     })
   })
 
   describe('revoke: leave and delete', () => {
+    it.each(['removed', 'leaving'])('a person %s: waiting invitations to them end', async (how) => {
+      const mine = `${randomUUID()}@example.com`
+      await put(org, 'u-me', 'viewer')
+      members = [{ id: 'm-me', userId: 'u-me', role: 'viewer', user: { email: mine } }]
+      const brands = await db
+        .insert(schema.project)
+        .values([org, otherOrg].map((o) => ({ organizationId: o, slug: randomUUID(), name: 'B' })))
+        .returning()
+      const invite = (projectId: string, email: string) => ({
+        projectId,
+        email,
+        role: 'viewer',
+        invitedBy: 'x',
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+      const [ends, ...stay] = await db
+        .insert(schema.projectInvitation)
+        .values([
+          invite(brands[0]!.id, mine),
+          invite(brands[0]!.id, 'other@example.com'),
+          invite(brands[1]!.id, mine),
+        ])
+        .returning()
+      auth.mockResolvedValue({})
+      await (how === 'removed'
+        ? lib.removeMember(deps(), event, 'owner', org, 'm-me')
+        : lib.leaveOrganization(deps(), event, 'u-me', org))
+      const status = async (id: string) =>
+        (
+          await db
+            .select()
+            .from(schema.projectInvitation)
+            .where(eq(schema.projectInvitation.id, id))
+        )[0]?.status
+      expect(await status(ends!.id)).toBe('cancelled')
+      for (const { id } of stay) expect(await status(id)).toBe('pending')
+      await db.delete(schema.project).where(
+        inArray(
+          schema.project.id,
+          brands.map((b) => b.id),
+        ),
+      )
+    })
+
     it('leave with an unknown answer: the row stays removed (auth fires no hook on leave)', async () => {
-      await put(org, 'u-me', 'member')
-      members = [{ id: 'm-me', userId: 'u-me', role: 'member' }]
+      await put(org, 'u-me', 'viewer')
+      members = [{ id: 'm-me', userId: 'u-me', role: 'viewer' }]
       auth.mockRejectedValue(unknown())
       await expect(lib.leaveOrganization(deps(), event, 'u-me', org)).rejects.toMatchObject({
         data: { code: 'auth_pending' },
@@ -409,18 +445,18 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
     })
 
     it('leave removes only the caller’s row', async () => {
-      await put(org, 'u-me', 'member')
-      members = [{ id: 'm-me', userId: 'u-me', role: 'member' }]
-      await put(org, 'u-other', 'member')
+      await put(org, 'u-me', 'viewer')
+      members = [{ id: 'm-me', userId: 'u-me', role: 'viewer' }]
+      await put(org, 'u-other', 'viewer')
       auth.mockResolvedValue({})
       await lib.leaveOrganization(deps(), event, 'u-me', org)
       expect(await roleOf(org, 'u-me')).toBeNull()
-      expect(await roleOf(org, 'u-other')).toBe('member')
+      expect(await roleOf(org, 'u-other')).toBe('viewer')
     })
 
     it('delete removes every row of that org and none of another', async () => {
       await put(org, 'u-1', 'owner')
-      await put(org, 'u-2', 'member')
+      await put(org, 'u-2', 'viewer')
       await put(otherOrg, 'u-1', 'owner')
       auth.mockResolvedValue({})
       await lib.deleteOrganization(deps(), event, org)
@@ -476,8 +512,8 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
 
     it('pool size + 1 leaves on ONE org: an unrelated query is answered, all settle, the rest get 503 busy', async () => {
       const users = Array.from({ length: POOL + 1 }, (_, i) => `burst-${i}`)
-      for (const u of users) await put(org, u, 'member')
-      members = users.map((u) => ({ id: `m-${u}`, userId: u, role: 'member' }))
+      for (const u of users) await put(org, u, 'viewer')
+      members = users.map((u) => ({ id: `m-${u}`, userId: u, role: 'viewer' }))
       auth.mockImplementation(() => sleep(150).then(() => ({})))
       const started = Date.now()
       const all = users.map((u) =>
@@ -495,8 +531,8 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
 
     it('pool size + 1 writes on DIFFERENT orgs: an unrelated query is answered, all settle', async () => {
       const orgs = Array.from({ length: POOL + 1 }, () => `burst-${randomUUID()}`)
-      for (const o of orgs) await put(o, 'u-b', 'member')
-      members = [{ id: 'm-b', userId: 'u-b', role: 'member' }]
+      for (const o of orgs) await put(o, 'u-b', 'viewer')
+      members = [{ id: 'm-b', userId: 'u-b', role: 'viewer' }]
       auth.mockImplementation(() => sleep(150).then(() => ({})))
       const all = orgs.map((o) =>
         lib
@@ -511,11 +547,11 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
     })
 
     it('a write waiting on its org gets 503 org_write_busy within the bound', async () => {
-      await put(org, 'u-hold', 'member')
-      await put(org, 'u-wait', 'member')
+      await put(org, 'u-hold', 'viewer')
+      await put(org, 'u-wait', 'viewer')
       members = [
-        { id: 'm-hold', userId: 'u-hold', role: 'member' },
-        { id: 'm-wait', userId: 'u-wait', role: 'member' },
+        { id: 'm-hold', userId: 'u-hold', role: 'viewer' },
+        { id: 'm-wait', userId: 'u-wait', role: 'viewer' },
       ]
       let release!: () => void
       let held!: () => void
@@ -549,8 +585,8 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
       const one = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false })
       const tiny = drizzle(one, { schema, casing: 'snake_case' }) as unknown as Db
       try {
-        await put(org, 'u-one', 'member')
-        members = [{ id: 'm-one', userId: 'u-one', role: 'member' }]
+        await put(org, 'u-one', 'viewer')
+        members = [{ id: 'm-one', userId: 'u-one', role: 'viewer' }]
         auth.mockResolvedValue({})
         const done = await Promise.race([
           lib.removeMember(deps({ db: tiny }), event, 'owner', org, 'm-one').then(() => 'done'),
@@ -566,11 +602,11 @@ describe.skipIf(!DATABASE_URL)('org membership writes (real Postgres)', () => {
     // A2 (Sikkerhed): if the unlock does not say true, the connection holding
     // the session lock must not go back to the pool still holding it.
     it('a failed unlock ends that backend, and the org is not left busy', async () => {
-      await put(org, 'u-ul', 'member')
-      await put(org, 'u-next', 'member')
+      await put(org, 'u-ul', 'viewer')
+      await put(org, 'u-next', 'viewer')
       members = [
-        { id: 'm-ul', userId: 'u-ul', role: 'member' },
-        { id: 'm-next', userId: 'u-next', role: 'member' },
+        { id: 'm-ul', userId: 'u-ul', role: 'viewer' },
+        { id: 'm-next', userId: 'u-next', role: 'viewer' },
       ]
       vi.spyOn(console, 'error').mockImplementation(() => {})
       auth.mockResolvedValue({})

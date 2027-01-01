@@ -4,6 +4,8 @@
 // throws AuthConfigError with a message that names the variable. See
 // docs/design/standalone-oidc.md.
 
+import { GIVEN_ROLES, teamRoleFrom, type GivenRole } from '../../../utils/roles'
+
 export type AuthMode = 'better-auth' | 'oidc' | 'local'
 
 export class AuthConfigError extends Error {
@@ -39,18 +41,15 @@ export interface OidcConfig {
   roleMapping: RoleMapping | null
 }
 
-export type ClaimRole = 'billing' | 'member' | 'admin' | 'manager'
 export interface RoleMapping {
   claim: string
   /** claim value -> grants (org slug + role). */
-  grants: Map<string, Array<{ orgSlug: string; role: ClaimRole }>>
+  grants: Map<string, Array<{ orgSlug: string; role: GivenRole }>>
 }
-
-const CLAIM_ROLES: readonly ClaimRole[] = ['billing', 'member', 'admin', 'manager']
 
 /**
  * `OIDC_ROLE_MAP` is a comma-separated list of `value=org-slug:role`, e.g.
- * `studio-admins=acme:admin,acme-billing=acme:billing`. Owner is refused here:
+ * `designers=acme:editor,acme-everyone=acme:viewer`. Owner is refused here:
  * ownership is only ever given inside Studio.
  */
 export function parseRoleMapping(
@@ -66,7 +65,7 @@ export function parseRoleMapping(
   if (!/^[A-Za-z0-9_.:/-]{1,100}$/.test(claim)) {
     throw new AuthConfigError('OIDC_ROLE_CLAIM must be a plain claim name')
   }
-  const grants = new Map<string, Array<{ orgSlug: string; role: ClaimRole }>>()
+  const grants = new Map<string, Array<{ orgSlug: string; role: GivenRole }>>()
   for (const entry of map
     .split(',')
     .map((e) => e.trim())
@@ -77,13 +76,16 @@ export function parseRoleMapping(
         `OIDC_ROLE_MAP entry ${JSON.stringify(entry)} must be value=org-slug:role`,
       )
     const [, value, orgSlug, role] = m as unknown as [string, string, string, string]
-    if (!CLAIM_ROLES.includes(role as ClaimRole)) {
+    if (!(GIVEN_ROLES as readonly string[]).includes(role)) {
+      // Not translated in silence: a manager became an owner, which a claim may not give.
+      const now = role === 'owner' ? null : teamRoleFrom(role)
       throw new AuthConfigError(
-        `OIDC_ROLE_MAP role ${JSON.stringify(role)} must be one of ${CLAIM_ROLES.join(', ')} (never owner)`,
+        `OIDC_ROLE_MAP role ${JSON.stringify(role)} must be one of ${GIVEN_ROLES.join(', ')} (never owner)` +
+          (now ? `; write ${now === 'owner' ? 'editor' : now} instead of ${role}` : ''),
       )
     }
     const list = grants.get(value) ?? []
-    list.push({ orgSlug, role: role as ClaimRole })
+    list.push({ orgSlug, role: role as GivenRole })
     grants.set(value, list)
   }
   if (grants.size === 0) throw new AuthConfigError('OIDC_ROLE_MAP has no entries')
@@ -103,14 +105,20 @@ const ASYMMETRIC_ALGS = [
   'EdDSA',
 ]
 
+/** True when AUTH_ISSUER alone chose the separate sign-in service: a deployment from before own accounts. */
+export function usesServiceByDefault(env: Env = process.env): boolean {
+  return !env.AUTH_MODE?.trim() && Boolean(env.AUTH_ISSUER?.trim())
+}
+
 /**
- * Which identity source this process uses. Unset means `better-auth`, so an
- * existing deployment needs no change; an unknown value refuses to start rather
- * than quietly falling back to the other mode.
+ * Which identity source this process uses. Unset means Studio's own accounts, or
+ * the separate service where AUTH_ISSUER names one, so an existing deployment
+ * needs no change. An unknown value refuses to start rather than quietly falling
+ * back to another mode.
  */
 export function authMode(env: Env = process.env): AuthMode {
   const raw = env.AUTH_MODE?.trim()
-  if (raw === undefined || raw === '') return 'better-auth'
+  if (!raw) return usesServiceByDefault(env) ? 'better-auth' : 'local'
   if (raw === 'better-auth' || raw === 'oidc' || raw === 'local') return raw
   throw new AuthConfigError(
     `refusing to start: AUTH_MODE is ${JSON.stringify(raw)}; set it to better-auth, oidc or local.`,

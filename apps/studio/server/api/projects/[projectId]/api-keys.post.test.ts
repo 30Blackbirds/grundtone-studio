@@ -107,7 +107,7 @@ beforeEach(() => {
   grantMachineProjectRole.mockReset()
   grantMachineProjectRole.mockResolvedValue(undefined)
   requireProjectAccess.mockReset()
-  as('admin')
+  as('owner')
 })
 
 describe('minting an API key', () => {
@@ -129,7 +129,7 @@ describe('minting an API key', () => {
     as('editor')
     await expect(mint(body)).rejects.toMatchObject({
       statusCode: 403,
-      data: { code: 'admin_required' },
+      data: { code: 'owner_required' },
     })
     expect(inserted).toBeNull()
   })

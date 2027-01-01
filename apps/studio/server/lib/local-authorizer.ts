@@ -1,30 +1,27 @@
 import type { H3Event } from 'h3'
 import { and, eq, inArray } from 'drizzle-orm'
-import { orgMember, project, projectMachineGrant, projectMember } from '../db/schema'
+import { atLeast, highestRole, isRole, type Role } from '../../utils/roles'
+import { clientMember, orgMember, project, projectMachineGrant, projectMember } from '../db/schema'
 import { isDevBypassSubject } from './dev-auth-bypass'
 import type { Authorizer } from './authorizer'
-import type { OrgRelation, PdpVerdict, ProjectAction } from './pdp'
+import type { PdpVerdict, ProjectAction } from './pdp'
 
 // The LOCAL authorizer: the same questions pdp.ts asks the permissions service,
 // answered from studio's own Postgres (AUTHORIZER=local).
 //
-// 🔴 THE RULES ARE THE PERMISSIONS MODEL'S, NOT NEW ONES. They are copied from
-// 30Blackbirds/permissions model/klanghaus.fga (bddb430a, 2026-10-10), so the two
-// authorizers give the same verdict for the same grants:
+// 🔴 THIS IS THE ONE PLACE THAT SAYS WHO MAY DO WHAT WITH A BRAND. A person has the
+// highest of three roles on it: the one in the team, the one for the brand's client and
+// the one for the brand alone. Then
 //
-//   organization  owner, admin, manager, member, billing are SEPARATE direct
-//                 relations: owner does not imply manager. checkOrg asks for
-//                 one exact relation; project-access.ts ranks them.
-//   can_admin     project admin, or org owner or manager
-//   can_edit      project editor (user or machine), or can_admin
-//   can_view      project viewer, or can_edit, or org admin or member
-//                 org billing gets NO project access.
+//   can_view    any role
+//   can_edit    editor or owner; also a secret key on the brand it was made for
+//   can_admin   owner
 //
-// Where the grants live:
-//   org roles        org_member (new; nothing else in studio records them)
-//   project roles    project_member (already written on invite accept)
-//   machine roles    project_machine_grant (new; editor only)
-//   project → org    project.organizationId, so linkProjectToOrg writes nothing
+// Where the roles live:
+//   team          org_member
+//   client        client_member, through project.clientId
+//   brand alone   project_member
+//   secret key    project_machine_grant (editor only)
 //
 // Same three outcomes as pdp.ts: a database error is `unavailable`, never
 // `allowed` and never `denied`, so an outage still reads as a 503.
@@ -47,19 +44,22 @@ function unavailable(err: unknown, helper: string): 'unavailable' {
   return 'unavailable'
 }
 
-type ProjectGrants = {
-  orgRole: string | null
-  projectRole: string | null
+export interface BrandGrants {
+  team: string | null
+  client: string | null
+  brand: string | null
 }
 
-/** The model's computed project relations, from one actor's direct grants. */
-export function projectAllows(grants: ProjectGrants, action: ProjectAction): boolean {
-  const { orgRole, projectRole } = grants
-  const canAdmin = projectRole === 'admin' || orgRole === 'owner' || orgRole === 'manager'
-  const canEdit = projectRole === 'editor' || canAdmin
-  if (action === 'can_admin') return canAdmin
-  if (action === 'can_edit') return canEdit
-  return projectRole === 'viewer' || canEdit || orgRole === 'admin' || orgRole === 'member'
+const NEEDS = { can_view: 'viewer', can_edit: 'editor', can_admin: 'owner' } as const
+
+/** The role a person has on a brand. A name nobody knows gives nothing. */
+export function roleOnBrand({ team, client, brand }: BrandGrants): Role | null {
+  return highestRole([team, client, brand].filter(isRole))
+}
+
+export function projectAllows(grants: BrandGrants, action: ProjectAction): boolean {
+  const role = roleOnBrand(grants)
+  return role !== null && atLeast(role, NEEDS[action])
 }
 
 /** A machine principal is editor on the projects it was granted, nothing more. */
@@ -67,17 +67,15 @@ export function machineAllows(granted: boolean, action: ProjectAction): boolean 
   return granted && (action === 'can_edit' || action === 'can_view')
 }
 
-async function userGrants(
-  userId: string,
-  projectIds: string[],
-): Promise<Map<string, ProjectGrants>> {
+async function userGrants(userId: string, projectIds: string[]): Promise<Map<string, BrandGrants>> {
   const rows = await (
     await database()
   )
     .select({
       projectId: project.id,
-      orgRole: orgMember.role,
-      projectRole: projectMember.role,
+      team: orgMember.role,
+      client: clientMember.role,
+      brand: projectMember.role,
     })
     .from(project)
     .leftJoin(
@@ -85,11 +83,15 @@ async function userGrants(
       and(eq(orgMember.organizationId, project.organizationId), eq(orgMember.userId, userId)),
     )
     .leftJoin(
+      clientMember,
+      and(eq(clientMember.clientId, project.clientId), eq(clientMember.userId, userId)),
+    )
+    .leftJoin(
       projectMember,
       and(eq(projectMember.projectId, project.id), eq(projectMember.userId, userId)),
     )
     .where(inArray(project.id, projectIds))
-  return new Map(rows.map((r) => [r.projectId, { orgRole: r.orgRole, projectRole: r.projectRole }]))
+  return new Map(rows.map(({ projectId, ...grants }) => [projectId, grants]))
 }
 
 async function machineGrants(keyId: string, projectIds: string[]): Promise<Set<string>> {
@@ -123,7 +125,7 @@ async function decideProjects(
   const grants = await userGrants(sub, projectIds)
   for (const id of projectIds) {
     // A project that does not exist has no grants: denied, as in the model.
-    const g = grants.get(id) ?? { orgRole: null, projectRole: null }
+    const g = grants.get(id) ?? { team: null, client: null, brand: null }
     result[id] = projectAllows(g, action) ? 'allowed' : 'denied'
   }
   return result
@@ -148,7 +150,7 @@ export const localAuthorizer: Authorizer = {
     }
   },
 
-  async checkOrg(event, orgId, relation: OrgRelation): Promise<PdpVerdict> {
+  async checkOrg(event, orgId, role): Promise<PdpVerdict> {
     const actor = getActor(event)
     if (!actor) return 'denied'
     if (isDevBypassSubject(event, actor.sub)) return 'allowed'
@@ -161,7 +163,7 @@ export const localAuthorizer: Authorizer = {
         .select({ role: orgMember.role })
         .from(orgMember)
         .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, actor.sub)))
-      return row?.role === relation ? 'allowed' : 'denied'
+      return row?.role === role ? 'allowed' : 'denied'
     } catch (err) {
       return unavailable(err, 'checkOrg')
     }
@@ -244,7 +246,8 @@ export const localAuthorizer: Authorizer = {
   },
 
   async linkProjectToOrg() {
-    // project.organizationId already is the link; there is nothing to write.
+    // project.organizationId already is the link, and the role in the team already counts
+    // on the new brand.
   },
 
   async removeProjectLink() {

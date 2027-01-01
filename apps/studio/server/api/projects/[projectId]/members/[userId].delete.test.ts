@@ -43,7 +43,6 @@ vi.mock('~~/server/lib/pdp', () => ({
 
 const requireProjectAccess = vi.fn()
 vi.mock('~~/server/lib/project-access', () => ({
-  PROJECT_ROLES: ['viewer', 'editor', 'admin'],
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
 }))
 
@@ -55,11 +54,11 @@ vi.mock('~~/server/lib/audit', () => ({
   },
 }))
 
-const handler = (await import('./[memberId].delete')).default as unknown as (
+const handler = (await import('./[userId].delete')).default as unknown as (
   event: unknown,
 ) => Promise<{ id: string }>
 
-const remove = () => handler(fakeEvent({ params: { projectId: PROJECT.id, memberId: 'm-1' } }))
+const remove = () => handler(fakeEvent({ params: { projectId: PROJECT.id, userId: 'user-9' } }))
 
 beforeEach(() => {
   deletedRow = null
@@ -72,11 +71,11 @@ beforeEach(() => {
     userId: SESSION.user.id,
     project: PROJECT,
     organization: ORG,
-    role: 'admin',
+    role: 'owner',
   })
 })
 
-describe('DELETE /api/projects/[projectId]/members/[memberId] — audit (riff mfhvuk8515gubxh30puab9ch)', () => {
+describe('DELETE /api/projects/[projectId]/members/[userId] — audit (riff mfhvuk8515gubxh30puab9ch)', () => {
   it('a removal writes exactly one project.member.removed after the PDP revoke', async () => {
     deletedRow = { id: 'm-1', userId: 'user-9', role: 'editor', memberEmail: 'member@example.com' }
     await expect(remove()).resolves.toEqual({ id: 'm-1' })
@@ -109,7 +108,7 @@ describe('DELETE /api/projects/[projectId]/members/[memberId] — audit (riff mf
     expect(auditEvents).toHaveLength(0)
   })
 
-  it('a caller without admin access (403) deletes and audits nothing', async () => {
+  it('a caller without owner access (403) deletes and audits nothing', async () => {
     requireProjectAccess.mockRejectedValue(
       Object.assign(new Error('Forbidden'), { statusCode: 403 }),
     )

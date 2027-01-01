@@ -109,15 +109,16 @@ opposite of what it was:
 
 - **All API endpoints validate via zod.** No raw `readBody()`.
 - **All project endpoints go through `requireProjectAccess(event, projectId, min='viewer')`** in
-  `server/lib/project-access.ts`. The third argument is the minimum project role required: `viewer`
-  for reads, `editor` for tokens/publish/activate, `admin` for keys + members.
-- **Org roles** are Sentry-style 5-tier: `billing → member → admin → manager → owner`. Skaberen af
-  en org får `owner`. Org-level helpers (`canManageOrgMembers`, `canManageBilling`,
-  `canCreateProjects`) live in `useOrgRoles` (client) and `orgRoleHelpers` (server).
-- **Effective project role** = `max(org-role-mapped, direct-project-role)`. Org `owner`/`manager` →
-  project `admin`; org `admin`/`member` → project `viewer`; org `billing` → `null`. Direct project
-  members get exactly the role they were invited for. `getProjectRole` is the only place this
-  mapping is allowed to live.
+  `server/lib/project-access.ts`. The third argument is the minimum role on that brand: `viewer` for
+  reads, `editor` for tokens/publish/activate/test keys, `owner` for live keys, people and deleting.
+- **Three roles** (`utils/roles.ts`): `viewer → editor → owner`, for a team, a client (never owner)
+  and a brand. Whoever makes a team is its `owner`. Team-level helpers live in `lib/org-role.ts`
+  (client) and `orgRoleHelpers` (server). The older names (`manager`, `admin`, `member`, `billing`)
+  exist only where Studio talks to the separate sign-in and permissions services.
+- **Effective brand role** = the highest of the person's role in the team, for the brand's client
+  and on the brand itself. `server/lib/local-authorizer.ts` is the only place this is allowed to
+  live. Someone with no team role sees only what they were given: never people, settings or
+  activity.
 - **API keys: hash SHA-256 at rest, plaintext shown once.** Don't change the storage format.
 - **Storage paths:** `p/{projectId}/v{n}/tokens.{json,css}` are immutable;
   `p/{projectId}/current.{json,css}` is overwritten each publish.

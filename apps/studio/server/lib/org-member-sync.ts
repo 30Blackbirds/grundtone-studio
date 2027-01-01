@@ -4,7 +4,7 @@ import { auditLog, orgMember } from '../db/schema'
 import type { AuditAction } from '../../utils/audit-actions'
 import { auditRow } from './audit'
 import { onlyAdds, withOrgLockOn } from './org-membership'
-import { ORG_ROLES, type OrgRole } from './project-access'
+import { isRole, teamRoleFrom, type Role } from '../../utils/roles'
 
 // Comparing auth's org members with studio's org_member, and the two things
 // done with the difference:
@@ -75,26 +75,13 @@ export interface MemberSource {
   readOrg(orgId: string): Promise<AuthOrg | null>
 }
 
-/**
- * The single role studio records for auth's raw role: the highest known role
- * by ORG_ROLES rank. Unknown parts are ignored; nothing known means null.
- */
-/** Every role in auth's raw string that studio knows. */
-export function authRoles(raw: string): OrgRole[] {
-  return raw
-    .split(',')
-    .map((r) => r.trim())
-    .filter((r): r is OrgRole => (ORG_ROLES as readonly string[]).includes(r))
+/** Every role in auth's raw string, by the name Studio has for it. */
+export function authRoles(raw: string): Role[] {
+  return raw.split(',').flatMap((part) => teamRoleFrom(part) ?? [])
 }
 
-export function heldRole(raw: string): OrgRole | null {
-  const known = raw
-    .split(',')
-    .map((r) => r.trim())
-    .filter((r): r is OrgRole => (ORG_ROLES as readonly string[]).includes(r))
-  if (!known.length) return null
-  return known.reduce((a, b) => (ORG_ROLES.indexOf(b) > ORG_ROLES.indexOf(a) ? b : a))
-}
+/** The single role studio records for auth's raw role: the highest known one, or null. */
+export const heldRole = teamRoleFrom
 
 export type Difference =
   /** studio has a row; auth has no such member (or no such org). */
@@ -120,7 +107,7 @@ function diffOrg(orgId: string, studio: Row[], auth: AuthOrg | null): Difference
     }
     // Studio records one role; it agrees with auth when that role is one of
     // the roles auth holds (Sikkerhed A1 on #391: compare against the SET).
-    if (!authRoles(raw).includes(r.role as OrgRole)) {
+    if (!authRoles(raw).includes(r.role as Role)) {
       out.push({ kind: 'role_differs', orgId, userId: r.userId, studioRole: r.role, authRole: raw })
     }
   }
@@ -190,8 +177,8 @@ async function auditSync(
  * place always exceeds, and so does an auth role set studio knows nothing of.
  */
 function exceeds(studioRole: string, authRaw: string): boolean {
-  if (!(ORG_ROLES as readonly string[]).includes(studioRole)) return true
-  return !authRoles(authRaw).some((r) => onlyAdds(studioRole as OrgRole, r))
+  if (!isRole(studioRole)) return true
+  return !authRoles(authRaw).some((r) => onlyAdds(studioRole, r))
 }
 
 /**
@@ -524,7 +511,7 @@ export async function backfillOrgMembers(
       const fence = fenceFrom
         ? await fencedMembers(db, org.orgId, fenceFrom)
         : { all: false, users: new Set<string>() }
-      const toInsert: Array<{ userId: string; role: OrgRole }> = []
+      const toInsert: Array<{ userId: string; role: Role }> = []
       for (const m of org.members) {
         if (have.has(m.userId)) {
           c.existing++

@@ -1,66 +1,102 @@
 <script setup lang="ts">
+  import type { Invite } from '~~/components/InviteMemberModal.vue'
+  import type { PendingInvitation } from '~~/components/PendingInvitations.vue'
+  import { organization, useSession } from '~~/lib/auth-client'
+  import { orgWrites, orThrow } from '~~/lib/org-writes'
   import { serverErrorText } from '~~/lib/server-errors'
-  import { organization } from '~~/lib/auth-client'
-  import { orgWrites } from '~~/lib/org-writes'
-  import { ASSIGNABLE_ORG_ROLES } from '~~/composables/useOrgRoles'
-  import { daysUntil } from '~~/utils/invite-expiry'
+  import type { BrandsPayload } from '~~/server/lib/brands'
+  import type { PeoplePage } from '~~/server/lib/people'
   import { dayOnly } from '~~/utils/relative-time'
+  import { teamRoleFrom } from '~~/utils/roles'
 
   definePageMeta({ layout: 'app' })
 
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const route = useRoute()
+  const router = useRouter()
   const slug = computed(() => route.params.slug as string)
-
   const { activeOrg, canManageOrgMembers } = useOrgContext()
 
-  // Inviting as owner is not offered: ownership moves in a flow of its own.
-  const ASSIGNABLE_ROLES = ASSIGNABLE_ORG_ROLES.map((value) => ({
-    value,
-    label: t(`members.roles.${value}`),
-    description: t(`members.roleDescriptions.${value}`),
-  }))
+  type People = PeoplePage & {
+    invitations: PendingInvitation[] | null
+    rolesRenamed: boolean
+    canGiveReach: boolean
+  }
 
-  const { data: members } = await useAsyncData(
-    () => `members-${slug.value}`,
+  // In the address, so that going back from a person keeps the search.
+  const search = computed(() => (route.query.q as string) ?? '')
+  const page = computed(() => Number(route.query.page) || 1)
+  const show = (query: { q?: string; page?: number }) =>
+    router.replace({ query: { q: query.q || undefined, page: query.page } })
+
+  // No default: a list that never came must not look like an empty team.
+  const { data, error, refresh } = await useAsyncData<People | null>(
+    () => `people-${slug.value}`,
     async () => {
-      if (!activeOrg.value?.id) return []
-      const res = await organization.listMembers({
-        query: { organizationId: activeOrg.value.id },
-        fetchOptions: { headers: useRequestHeaders(['cookie']) as HeadersInit },
-      })
-      return res.data?.members ?? []
+      const id = activeOrg.value?.id
+      if (!id) return null
+      const people = await ($fetch as (url: string, o: object) => Promise<People>)(
+        `/api/orgs/${encodeURIComponent(id)}/people`,
+        { query: { q: search.value || undefined, page: page.value } },
+      )
+      // The separate sign-in service keeps its own invitations.
+      if (people.invitations === null && canManageOrgMembers.value) {
+        const res = await organization.listInvitations({ query: { organizationId: id } })
+        if (res.error) throw createError({ statusCode: res.error.status ?? 502 })
+        people.invitations = (res.data ?? [])
+          .filter((i) => i.status === 'pending')
+          .map((i) => ({
+            id: i.id,
+            email: i.email,
+            role: teamRoleFrom(i.role) ?? 'viewer',
+            createdAt: new Date(i.createdAt).toISOString(),
+            expiresAt: new Date(i.expiresAt).toISOString(),
+          }))
+      }
+      return people
     },
-    { default: () => [], watch: [activeOrg] },
+    { default: () => null, watch: [() => activeOrg.value?.id, canManageOrgMembers, search, page] },
   )
 
-  const { data: pendingInvitations, refresh: refreshInvitations } = await useAsyncData(
-    () => `invitations-${slug.value}`,
-    async () => {
-      if (!activeOrg.value?.id) return []
-      const res = await organization.listInvitations({
-        query: { organizationId: activeOrg.value.id },
-        fetchOptions: { headers: useRequestHeaders(['cookie']) as HeadersInit },
-      })
-      return (res.data ?? []).filter((i) => i.status === 'pending')
-    },
-    { default: () => [], watch: [activeOrg] },
+  const rows = computed(() =>
+    (data.value?.people ?? []).map((p) => ({
+      id: p.userId,
+      name: p.name || p.email || t('projectMembers.unknown'),
+      email: p.email ?? '–',
+      role: p.role ? t(`members.roles.${p.role}`) : '–',
+      disabled: p.disabled,
+      reach: p.role
+        ? t('members.wholeTeam')
+        : [...p.clients, ...p.brands].map((r) => r.name).join(', '),
+      added: p.joinedAt ? dayOnly(new Date(p.joinedAt), locale.value) : '–',
+    })),
   )
+  // Everyone may open their own page; an owner all of them.
+  const session = useSession()
+  const mayOpen = (id: unknown) => canManageOrgMembers.value || id === session.value.data?.user?.id
 
-  const toast = useToast()
   const inviteToast = useInviteToast()
   const showInvite = ref(false)
   const inviting = ref(false)
   const inviteError = ref<string | null>(null)
+  const choices = ref<Pick<BrandsPayload, 'clients' | 'brands'>>({ clients: [], brands: [] })
 
-  async function sendInvite(payload: { email: string; role: string }) {
+  async function openInvite() {
+    inviteError.value = null
+    if (data.value?.canGiveReach) {
+      // Without them the whole team can still be given.
+      choices.value = await $fetch<BrandsPayload>('/api/brands', {
+        query: { organizationSlug: slug.value },
+      }).catch(() => ({ clients: [], brands: [] }))
+    }
+    showInvite.value = true
+  }
+
+  async function sendInvite(invite: Invite) {
     if (!activeOrg.value?.id) return
     inviting.value = true
     inviteError.value = null
-    const res = await orgWrites.inviteMember(activeOrg.value.id, {
-      email: payload.email,
-      role: payload.role,
-    })
+    const res = await orgWrites.inviteMember(activeOrg.value.id, invite)
     inviting.value = false
     if (res.error) {
       inviteError.value = serverErrorText(t, res.error, 'members.inviteError')
@@ -68,192 +104,126 @@
     }
     showInvite.value = false
     inviteToast(res.data, 'inviteSent')
-    await refreshInvitations()
+    await refresh()
   }
 
-  const resendingId = ref<string | null>(null)
-
-  // Better Auth re-sends an existing pending invitation when `resend` is set
-  // (same email+org) instead of erroring on the duplicate.
-  async function resendInvite(inv: { id: string; email: string; role: string }) {
-    if (!activeOrg.value?.id) return
-    resendingId.value = inv.id
-    try {
-      const res = await orgWrites.inviteMember(activeOrg.value.id, {
-        email: inv.email,
-        role: inv.role,
+  const resend = ({ email, role, clientIds, projectIds }: PendingInvitation) =>
+    orThrow(
+      orgWrites.inviteMember(activeOrg.value!.id, {
+        email,
+        role,
         resend: true,
-      })
-      if (!res.error) inviteToast(res.data, 'inviteResent')
-      await refreshInvitations()
-    } finally {
-      resendingId.value = null
-    }
-  }
-
-  async function cancelInvite(invitationId: string) {
-    await organization.cancelInvitation({ invitationId })
-    await refreshInvitations()
-    toast.success(t('toasts.inviteCancelled'))
-  }
-
-  const { locale } = useI18n()
-  const dateOf = (value: unknown): string =>
-    value ? dayOnly(new Date(value as string), locale.value) : '–'
-
-  // Rows for GTTable. The component takes plain records and renders a
-  // `cell-<key>` slot per column, so the objects carry only what the cells read.
-  const memberRows = computed(() =>
-    (members.value ?? []).map((m) => ({
-      id: m.id,
-      name: m.user?.name || m.user?.email || '',
-      email: m.user?.email ?? '',
-      role: m.role,
-      added: dateOf((m as { createdAt?: unknown }).createdAt),
-    })),
-  )
-
-  const inviteRows = computed(() =>
-    (pendingInvitations.value ?? []).map((inv) => ({
-      id: inv.id,
-      email: inv.email,
-      role: inv.role,
-      invited: dateOf((inv as { createdAt?: unknown }).createdAt),
-      expiresAt: inv.expiresAt,
-    })),
-  )
-
-  function expiryOf(expiresAt: unknown): string {
-    const n = daysUntil(expiresAt as string)
-    return n < 0 ? t('invite.expired') : t('invite.expiresIn', { n }, n)
-  }
-
-  const cancelTarget = ref<{ id: string; email: string } | null>(null)
-  const cancelling = ref(false)
-
-  async function confirmCancel() {
-    if (!cancelTarget.value) return
-    cancelling.value = true
-    try {
-      await cancelInvite(cancelTarget.value.id)
-      cancelTarget.value = null
-    } finally {
-      cancelling.value = false
-    }
-  }
+        ...(clientIds && { clientIds }),
+        ...(projectIds && { projectIds }),
+      }),
+    )
+  const cancel = ({ id }: PendingInvitation) =>
+    orThrow(organization.cancelInvitation({ invitationId: id }))
 </script>
 
 <template>
   <section class="p-6 flex flex-col gap-8">
     <GTPageHeader :title="t('members.title')" :description="t('members.intro')">
-      <GTButton v-if="canManageOrgMembers" @click="showInvite = true">
-        {{ t('members.invite') }}
-      </GTButton>
+      <GTButton v-if="canManageOrgMembers" @click="openInvite">{{ t('members.invite') }}</GTButton>
     </GTPageHeader>
 
-    <GTTable
-      :caption="t('members.active')"
-      :columns="[
-        { key: 'name', label: t('members.colMember') },
-        { key: 'email', label: t('members.colEmail') },
-        { key: 'role', label: t('members.colRole') },
-        { key: 'added', label: t('members.colAdded') },
-        ...(canManageOrgMembers
-          ? [{ key: 'actions', label: t('members.colActions'), labelHidden: true }]
-          : []),
-      ]"
-      :rows="memberRows"
-      responsive
-      stack-below="lg"
-    >
-      <template #cell-name="{ row }">
-        <span class="person">
-          <GTAvatar :name="String(row.name)" size="sm" decorative />
-          <span class="person__text">{{ row.name }}</span>
-        </span>
-      </template>
-      <template #cell-email="{ value }"
-        ><span class="person__text">{{ value }}</span></template
-      >
-      <template #cell-role="{ value }">{{ t(`members.roles.${value}`) }}</template>
-      <template #cell-actions="{ row }">
-        <NuxtLink :to="`/orgs/${slug}/members/${row.id}`">
-          {{ t('members.manage') }}<span class="visually-hidden">, {{ row.name }}</span>
-        </NuxtLink>
-      </template>
-    </GTTable>
+    <GTAlert v-if="error?.statusCode === 403" variant="info" :heading="t('members.onlyTeam')" />
+    <GTAlert v-else-if="error" variant="error" :heading="t('members.loadFailed')">
+      <GTButton size="sm" variant="secondary" @click="refresh()">{{ t('brands.retry') }}</GTButton>
+    </GTAlert>
+    <p v-else-if="!data" class="m-0" role="status">{{ t('memberDetail.loading') }}</p>
 
-    <section v-if="inviteRows.length" class="flex flex-col gap-4">
-      <h2 class="m-0">{{ t('members.pending') }}</h2>
-      <GTTable
-        :caption="t('members.pending')"
-        :columns="[
-          { key: 'email', label: t('members.colEmail') },
-          { key: 'role', label: t('members.colRole') },
-          { key: 'invited', label: t('members.colInvited') },
-          { key: 'expiresAt', label: t('members.colExpires') },
-          ...(canManageOrgMembers
-            ? [{ key: 'actions', label: t('members.colActions'), labelHidden: true }]
-            : []),
-        ]"
-        :rows="inviteRows"
-        responsive
-        stack-below="lg"
-      >
-        <template #cell-email="{ value }"
-          ><span class="person__text">{{ value }}</span></template
+    <template v-else>
+      <GTAlert v-if="data.rolesRenamed" variant="info" :heading="t('members.threeRoles.title')">
+        <p class="m-0">{{ t('members.threeRoles.body') }}</p>
+      </GTAlert>
+
+      <div class="flex flex-col gap-4">
+        <div v-if="search || data.total > 10" class="people-search">
+          <GTSearchField
+            :model-value="search"
+            :label="t('members.search')"
+            :placeholder="t('members.search')"
+            :button-label="t('members.searchButton')"
+            :debounce="300"
+            @update:model-value="show({ q: $event })"
+          />
+        </div>
+        <p v-if="!rows.length" class="m-0" role="status">{{ t('members.noneFound') }}</p>
+        <GTTable
+          v-else
+          :caption="t('members.active')"
+          :columns="[
+            { key: 'name', label: t('members.colMember') },
+            { key: 'email', label: t('members.colEmail') },
+            { key: 'role', label: t('members.colRole') },
+            { key: 'reach', label: t('members.colReach') },
+            { key: 'added', label: t('members.colAdded') },
+            { key: 'actions', label: t('members.colActions'), labelHidden: true },
+          ]"
+          :rows="rows"
+          responsive
+          stack-below="lg"
         >
-        <template #cell-role="{ value }">{{ t(`members.roles.${value}`) }}</template>
-        <template #cell-expiresAt="{ value }">{{ expiryOf(value) }}</template>
-        <template #cell-actions="{ row }">
-          <span class="flex flex-wrap gap-2">
-            <GTButton
-              variant="secondary"
-              size="sm"
-              :loading="resendingId === row.id"
-              @click="
-                resendInvite({
-                  id: String(row.id),
-                  email: String(row.email),
-                  role: String(row.role),
-                })
-              "
-            >
-              {{ t('invite.resend') }}<span class="visually-hidden">, {{ row.email }}</span>
-            </GTButton>
-            <GTButton
-              variant="secondary"
-              size="sm"
-              @click="cancelTarget = { id: String(row.id), email: String(row.email) }"
-            >
-              {{ t('members.cancelInvite') }}<span class="visually-hidden">, {{ row.email }}</span>
-            </GTButton>
-          </span>
-        </template>
-      </GTTable>
-    </section>
+          <template #cell-name="{ row }">
+            <span class="person">
+              <GTAvatar :name="String(row.name)" size="sm" decorative />
+              <span class="person__text">{{ row.name }}</span>
+              <GTBadge v-if="row.disabled">{{ t('members.disabled') }}</GTBadge>
+            </span>
+          </template>
+          <template #cell-email="{ value }"
+            ><span class="person__text">{{ value }}</span></template
+          >
+          <template #cell-reach="{ value }"
+            ><span class="person__text">{{ value }}</span></template
+          >
+          <template #cell-actions="{ row }">
+            <NuxtLink v-if="mayOpen(row.id)" :to="`/orgs/${slug}/members/${row.id}`">
+              {{ t(canManageOrgMembers ? 'members.manage' : 'members.own')
+              }}<span class="visually-hidden">, {{ row.name }}</span>
+            </NuxtLink>
+          </template>
+        </GTTable>
+        <GTPagination
+          v-if="data.total > data.pageSize"
+          :page="data.page"
+          :page-size="data.pageSize"
+          :total="data.total"
+          :aria-label="t('members.pages')"
+          :of-label="t('members.of')"
+          :previous-label="t('members.previous')"
+          :next-label="t('members.next')"
+          @update:page="show({ q: search, page: $event })"
+        />
+      </div>
+
+      <PendingInvitations
+        v-if="data.invitations?.length"
+        :invitations="data.invitations"
+        show-reach
+        :resend="resend"
+        :cancel="cancel"
+        :refresh="refresh"
+      />
+    </template>
 
     <InviteMemberModal
       v-model:open="showInvite"
       :title="t('members.invite')"
-      :roles="ASSIGNABLE_ROLES"
-      default-role="member"
+      descriptions="members.roleDescriptions"
+      :clients="choices.clients"
+      :brands="choices.brands"
       :loading="inviting"
       :error="inviteError"
       @submit="sendInvite"
     />
-
-    <GTConfirmDialog
-      :open="cancelTarget !== null"
-      :title="t('members.confirmCancelTitle')"
-      :message="t('members.confirmCancelMessage', { email: cancelTarget?.email ?? '' })"
-      :confirm-label="t('members.cancelInvite')"
-      :cancel-label="t('members.keepInvite')"
-      :close-label="t('app.close')"
-      destructive
-      :loading="cancelling"
-      @confirm="confirmCancel"
-      @update:open="(v: boolean) => !v && (cancelTarget = null)"
-    />
   </section>
 </template>
+
+<style scoped>
+  /* A search field as wide as the page looks like a page-wide task; no utility sets max-width. */
+  .people-search {
+    max-width: 24rem;
+  }
+</style>

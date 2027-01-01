@@ -1,21 +1,24 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { and, count, eq, gt, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { Db } from '../db'
 import {
   apiKey,
   appUser,
   auditLog,
   client,
+  clientMember,
   orgInvitation,
   orgMember,
   orgMemberClaim,
   organization,
   project,
+  projectMember,
 } from '../db/schema'
 import { holdPerson } from './hold-person'
 import { auditRow, type AuditEventInput } from './audit'
-import { canAssignRole, canManageMember, ORG_RANK } from './org-membership-input'
-import type { OrgRole } from './project-access'
+import { brandReach, clientReach, endInvitations, endReach, isInTeam } from './reach'
+import { mayManagePeople } from './org-membership-input'
+import { atLeast, isRole, type Role } from '../../utils/roles'
 
 // Studio-owned organisations, members and invitations (AUTH_MODE=oidc). The
 // better-auth mode keeps these in the auth service (org-membership.ts); nothing
@@ -45,6 +48,8 @@ export type LocalOrgErrorCode =
   | 'invitation_invalid'
   | 'email_unverified'
   | 'too_many_invitations'
+  | 'already_joined'
+  | 'no_reach'
 
 export class LocalOrgError extends Error {
   constructor(
@@ -68,7 +73,6 @@ export const MAX_PENDING_INVITATIONS = 200
 
 const SLUG = /^[a-z0-9-]{1,100}$/
 const hash = (token: string): string => createHash('sha256').update(token).digest('hex')
-const isRole = (v: unknown): v is OrgRole => ORG_RANK.includes(v as OrgRole)
 
 const audit = (actor: Actor, input: AuditEventInput) =>
   auditRow(null, {
@@ -78,7 +82,7 @@ const audit = (actor: Actor, input: AuditEventInput) =>
   })
 
 /** The actor's role in the org, or not_found (never "exists but not yours"). */
-async function roleIn(tx: Tx, orgId: string, userId: string): Promise<OrgRole> {
+async function roleIn(tx: Tx, orgId: string, userId: string): Promise<Role> {
   const [row] = await tx
     .select({ role: orgMember.role })
     .from(orgMember)
@@ -104,8 +108,6 @@ async function unmarkClaim(tx: Tx, orgId: string, userId: string) {
     .where(and(eq(orgMemberClaim.organizationId, orgId), eq(orgMemberClaim.userId, userId)))
 }
 
-const mayManage = (role: OrgRole) => role === 'owner' || role === 'manager'
-
 /** Enabled owners of the org, optionally leaving one user out. */
 async function enabledOwners(tx: Tx, orgId: string, except?: string): Promise<number> {
   const rows = await tx
@@ -116,7 +118,7 @@ async function enabledOwners(tx: Tx, orgId: string, except?: string): Promise<nu
   return rows.filter((r) => r.userId !== except && !r.disabledAt).length
 }
 
-async function assertOwnerRemains(tx: Tx, orgId: string, leaving: string, was: OrgRole) {
+async function assertOwnerRemains(tx: Tx, orgId: string, leaving: string, was: Role) {
   if (was === 'owner' && (await enabledOwners(tx, orgId, leaving)) === 0) {
     throw new LocalOrgError('last_owner')
   }
@@ -161,34 +163,78 @@ export async function createOrganization(
   })
 }
 
-/** An org by id or slug, only if `userId` is a member of it. */
+/**
+ * What a person may open: teams they have a role in, and teams where they have a client or
+ * a brand. In the second kind `role` is null.
+ */
+const openTo = (userId: string) =>
+  or(
+    isNotNull(orgMember.role),
+    sql`exists (select 1 from ${clientMember} join ${client} on ${client.id} = ${clientMember.clientId}
+      where ${client.organizationId} = ${organization.id} and ${clientMember.userId} = ${userId})`,
+    sql`exists (select 1 from ${projectMember} join ${project} on ${project.id} = ${projectMember.projectId}
+      where ${project.organizationId} = ${organization.id} and ${projectMember.userId} = ${userId})`,
+  )
+
+/** An org by id or slug, only if `userId` may open it. */
 export async function getOrganization(
   db: Db,
   userId: string,
   by: { id: string } | { slug: string },
-): Promise<(OrgView & { role: OrgRole }) | null> {
+): Promise<(OrgView & { role: Role | null }) | null> {
   const where = 'id' in by ? eq(organization.id, by.id) : eq(organization.slug, by.slug)
   const [row] = await db
     .select({ org: organization, role: orgMember.role })
     .from(organization)
-    .innerJoin(
+    .leftJoin(
       orgMember,
       and(eq(orgMember.organizationId, organization.id), eq(orgMember.userId, userId)),
     )
-    .where(where)
-  return row && isRole(row.role) ? { ...row.org, role: row.role } : null
+    .where(and(where, openTo(userId)))
+  return row ? { ...row.org, role: isRole(row.role) ? row.role : null } : null
 }
 
-/** Every org the user belongs to. */
-export async function listOrganizations(db: Db, userId: string): Promise<OrgView[]> {
+/** Every org the person may open, with their role in it. */
+export async function listOrganizations(
+  db: Db,
+  userId: string,
+): Promise<Array<OrgView & { role: Role | null }>> {
   const rows = await db
-    .select({ org: organization })
+    .select({ org: organization, role: orgMember.role })
     .from(organization)
-    .innerJoin(
+    .leftJoin(
       orgMember,
       and(eq(orgMember.organizationId, organization.id), eq(orgMember.userId, userId)),
     )
-  return rows.map((r) => r.org)
+    .where(openTo(userId))
+    .orderBy(organization.createdAt)
+  return rows.map(({ org, role }) => ({ ...org, role: isRole(role) ? role : null }))
+}
+
+/** A new name; the address stays. Owner only. */
+export async function renameOrganization(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  name: string,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const org = await lockOrg(tx, orgId)
+    if ((await roleIn(tx, orgId, actor.id)) !== 'owner') throw new LocalOrgError('forbidden')
+    if (org.name === name) return
+    await tx.update(organization).set({ name }).where(eq(organization.id, orgId))
+    await tx.insert(auditLog).values(
+      audit(actor, {
+        organizationId: orgId,
+        action: 'organization.updated',
+        targetType: 'organization',
+        targetId: orgId,
+        targetLabel: name,
+        before: { name: org.name },
+        after: { name },
+      }),
+    )
+  })
 }
 
 /** Delete an org. Owner only; refused while it still has projects. */
@@ -226,10 +272,13 @@ export async function deleteOrganization(db: Db, actor: Actor, orgId: string): P
 
 export interface MemberView {
   userId: string
-  role: OrgRole
+  role: Role
   email: string | null
   name: string | null
   disabled: boolean
+  joinedAt: Date
+  /** The role comes from company sign-in, which may change it at the next one. */
+  fromCompany: boolean
 }
 
 /** Members of an org, to any member of it. */
@@ -243,49 +292,78 @@ export async function listMembers(db: Db, actor: Actor, orgId: string): Promise<
         email: appUser.email,
         name: appUser.name,
         disabledAt: appUser.disabledAt,
+        joinedAt: orgMember.createdAt,
+        claim: orgMemberClaim.userId,
       })
       .from(orgMember)
       .leftJoin(appUser, eq(appUser.id, orgMember.userId))
+      .leftJoin(
+        orgMemberClaim,
+        and(
+          eq(orgMemberClaim.organizationId, orgMember.organizationId),
+          eq(orgMemberClaim.userId, orgMember.userId),
+        ),
+      )
       .where(eq(orgMember.organizationId, orgId))
     return rows
-      .filter((r): r is typeof r & { role: OrgRole } => isRole(r.role))
+      .filter((r): r is typeof r & { role: Role } => isRole(r.role))
       .map((r) => ({
         userId: r.userId,
         role: r.role,
         email: r.email,
         name: r.name,
         disabled: r.disabledAt !== null,
+        joinedAt: r.joinedAt,
+        fromCompany: r.claim !== null,
       }))
   })
 }
 
+/** The role in the team, or null for someone with only clients or brands; not_found for a stranger. */
+async function teamRoleOf(tx: Tx, orgId: string, userId: string): Promise<Role | null> {
+  const [row] = await tx
+    .select({ role: orgMember.role })
+    .from(orgMember)
+    .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, userId)))
+  if (row && isRole(row.role)) return row.role
+  if (!(await isInTeam(tx, orgId, userId))) throw new LocalOrgError('not_found')
+  return null
+}
+
+/**
+ * Gives a person another role in the team. Null takes the whole team away and leaves the
+ * clients and brands they were given; someone without any is removed instead.
+ */
 export async function changeMemberRole(
   db: Db,
   actor: Actor,
   orgId: string,
   targetUserId: string,
-  role: OrgRole,
+  role: Role | null,
 ): Promise<void> {
-  if (!isRole(role)) throw new LocalOrgError('invalid_input')
+  if (role !== null && !isRole(role)) throw new LocalOrgError('invalid_input')
   await db.transaction(async (tx) => {
+    // First of all locks: it may be a person who is being deleted.
+    const active = await holdPerson(tx, targetUserId)
     await lockOrg(tx, orgId)
-    const actorRole = await roleIn(tx, orgId, actor.id)
-    if (!mayManage(actorRole)) throw new LocalOrgError('forbidden')
-    let current: OrgRole
-    try {
-      current = await roleIn(tx, orgId, targetUserId)
-    } catch {
-      throw new LocalOrgError('not_found')
-    }
-    if (!canManageMember(actorRole, current) || !canAssignRole(actorRole, role)) {
-      throw new LocalOrgError('forbidden')
-    }
+    if (!mayManagePeople(await roleIn(tx, orgId, actor.id))) throw new LocalOrgError('forbidden')
+    const current = await teamRoleOf(tx, orgId, targetUserId)
     if (current === role) return
-    if (role !== 'owner') await assertOwnerRemains(tx, orgId, targetUserId, current)
-    await tx
-      .update(orgMember)
-      .set({ role })
-      .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, targetUserId)))
+    if (current && role !== 'owner') await assertOwnerRemains(tx, orgId, targetUserId, current)
+    const row = and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, targetUserId))
+    if (role === null) {
+      const [clients, brands] = [
+        await clientReach(tx, orgId, targetUserId),
+        await brandReach(tx, orgId, targetUserId),
+      ]
+      if (clients.length + brands.length === 0) throw new LocalOrgError('no_reach')
+      await tx.delete(orgMember).where(row)
+    } else if (current) {
+      await tx.update(orgMember).set({ role }).where(row)
+    } else {
+      if (!active) throw new LocalOrgError('not_found')
+      await tx.insert(orgMember).values({ organizationId: orgId, userId: targetUserId, role })
+    }
     await unmarkClaim(tx, orgId, targetUserId)
     await tx.insert(auditLog).values(
       audit(actor, {
@@ -300,6 +378,41 @@ export async function changeMemberRole(
   })
 }
 
+/**
+ * Ends everything a person has in the team: the role, single clients and brands, and
+ * waiting invitations to their address. What they made stays.
+ */
+async function endMembership(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  userId: string,
+  action: 'member.removed' | 'member.left',
+): Promise<void> {
+  const role = await teamRoleOf(tx, orgId, userId)
+  if (role) await assertOwnerRemains(tx, orgId, userId, role)
+  await tx
+    .delete(orgMember)
+    .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, userId)))
+  await unmarkClaim(tx, orgId, userId)
+  const [person] = await tx
+    .select({ email: appUser.email })
+    .from(appUser)
+    .where(eq(appUser.id, userId))
+  // First: an invitation being accepted right now is waited for, and then ended below.
+  if (person?.email) await endInvitations(tx, orgId, person.email)
+  await endReach(tx, orgId, userId, { actorUserId: actor.id, actorEmail: actor.email ?? undefined })
+  await tx.insert(auditLog).values(
+    audit(actor, {
+      organizationId: orgId,
+      action,
+      targetType: 'member',
+      targetId: userId,
+      before: { role },
+    }),
+  )
+}
+
 export async function removeMember(
   db: Db,
   actor: Actor,
@@ -308,29 +421,8 @@ export async function removeMember(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await lockOrg(tx, orgId)
-    const actorRole = await roleIn(tx, orgId, actor.id)
-    if (!mayManage(actorRole)) throw new LocalOrgError('forbidden')
-    let current: OrgRole
-    try {
-      current = await roleIn(tx, orgId, targetUserId)
-    } catch {
-      throw new LocalOrgError('not_found')
-    }
-    if (!canManageMember(actorRole, current)) throw new LocalOrgError('forbidden')
-    await assertOwnerRemains(tx, orgId, targetUserId, current)
-    await tx
-      .delete(orgMember)
-      .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, targetUserId)))
-    await unmarkClaim(tx, orgId, targetUserId)
-    await tx.insert(auditLog).values(
-      audit(actor, {
-        organizationId: orgId,
-        action: 'member.removed',
-        targetType: 'member',
-        targetId: targetUserId,
-        before: { role: current },
-      }),
-    )
+    if (!mayManagePeople(await roleIn(tx, orgId, actor.id))) throw new LocalOrgError('forbidden')
+    await endMembership(tx, actor, orgId, targetUserId, 'member.removed')
   })
 }
 
@@ -345,7 +437,7 @@ export async function transferOwnership(
   actor: Actor,
   orgId: string,
   targetUserId: string,
-  stepDownTo: OrgRole = 'manager',
+  stepDownTo: Role = 'editor',
 ): Promise<void> {
   if (!isRole(stepDownTo) || stepDownTo === 'owner' || targetUserId === actor.id) {
     throw new LocalOrgError('invalid_input')
@@ -362,7 +454,7 @@ export async function transferOwnership(
     // A disabled user cannot sign in, so handing them the organisation would
     // leave it with no owner who can act.
     if (target.disabledAt) throw new LocalOrgError('invalid_input')
-    const changes: Array<[string, OrgRole, OrgRole]> = [
+    const changes: Array<[string, Role, Role]> = [
       [targetUserId, target.role, 'owner'],
       [actor.id, 'owner', stepDownTo],
     ]
@@ -386,30 +478,11 @@ export async function transferOwnership(
   })
 }
 
-/** The caller's own role in an org, or not_found if they are not a member. */
-export async function roleOf(db: Db, actor: Actor, orgId: string): Promise<OrgRole> {
-  return db.transaction((tx) => roleIn(tx, orgId, actor.id))
-}
-
-/** Any member may leave, unless they are the last enabled owner. */
+/** Anyone may leave, unless they are the last enabled owner. */
 export async function leaveOrganization(db: Db, actor: Actor, orgId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await lockOrg(tx, orgId)
-    const role = await roleIn(tx, orgId, actor.id)
-    await assertOwnerRemains(tx, orgId, actor.id, role)
-    await tx
-      .delete(orgMember)
-      .where(and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, actor.id)))
-    await unmarkClaim(tx, orgId, actor.id)
-    await tx.insert(auditLog).values(
-      audit(actor, {
-        organizationId: orgId,
-        action: 'member.left',
-        targetType: 'member',
-        targetId: actor.id,
-        before: { role },
-      }),
-    )
+    await endMembership(tx, actor, orgId, actor.id, 'member.left')
   })
 }
 
@@ -418,9 +491,22 @@ export async function leaveOrganization(db: Db, actor: Actor, orgId: string): Pr
 export interface InvitationView {
   id: string
   email: string
-  role: OrgRole
+  role: Role
   createdAt: Date
   expiresAt: Date
+  expired: boolean
+  clientIds: string[] | null
+  projectIds: string[] | null
+  /** Names of the chosen clients or brands. Both empty: the whole team. */
+  clients: string[]
+  brands: string[]
+}
+
+export interface InvitationInput {
+  email: string
+  role: Role
+  clientIds?: string[]
+  projectIds?: string[]
 }
 
 const normEmail = (e: string) => e.trim().toLowerCase()
@@ -435,19 +521,30 @@ export async function createInvitation(
   db: Db,
   actor: Actor,
   orgId: string,
-  input: { email: string; role: OrgRole },
+  input: InvitationInput,
   now = new Date(),
 ): Promise<{ id: string; token: string; expiresAt: Date }> {
   const email = normEmail(input.email)
   if (!EMAIL.test(email) || email.length > 320 || !isRole(input.role)) {
     throw new LocalOrgError('invalid_input')
   }
+  const clientIds = input.clientIds && [...new Set(input.clientIds)]
+  const projectIds = input.projectIds && [...new Set(input.projectIds)]
+  // An empty choice is a mistake, and must not become the whole team.
+  if ((clientIds && projectIds) || clientIds?.length === 0 || projectIds?.length === 0) {
+    throw new LocalOrgError('invalid_input')
+  }
+  // A client has no owner: that is the team.
+  if (clientIds && input.role === 'owner') throw new LocalOrgError('invalid_input')
   return db.transaction(async (tx) => {
     await lockOrg(tx, orgId)
-    const actorRole = await roleIn(tx, orgId, actor.id)
-    if (!mayManage(actorRole) || !canAssignRole(actorRole, input.role)) {
-      throw new LocalOrgError('forbidden')
+    if (!mayManagePeople(await roleIn(tx, orgId, actor.id))) throw new LocalOrgError('forbidden')
+    const chosen = {
+      clients: clientIds ? await clientsIn(tx, orgId, clientIds) : [],
+      brands: projectIds ? await brandsIn(tx, orgId, projectIds) : [],
     }
+    if (chosen.clients.length !== (clientIds?.length ?? 0)) throw new LocalOrgError('not_found')
+    if (chosen.brands.length !== (projectIds?.length ?? 0)) throw new LocalOrgError('not_found')
     await tx
       .update(orgInvitation)
       .set({ revokedAt: now })
@@ -472,6 +569,8 @@ export async function createInvitation(
         organizationId: orgId,
         email,
         role: input.role,
+        clientIds,
+        projectIds,
         tokenHash: hash(token),
         invitedBy: actor.id,
         createdAt: now,
@@ -485,12 +584,28 @@ export async function createInvitation(
         targetType: 'invitation',
         targetId: row!.id,
         targetLabel: email,
-        after: { role: input.role },
+        after: {
+          role: input.role,
+          ...(clientIds && { clients: chosen.clients.map((c) => c.name) }),
+          ...(projectIds && { brands: chosen.brands.map((b) => b.name) }),
+        },
       }),
     )
     return { id: row!.id, token, expiresAt }
   })
 }
+
+const clientsIn = (tx: Pick<Db, 'select'>, orgId: string, ids: string[]) =>
+  tx
+    .select({ id: client.id, name: client.name })
+    .from(client)
+    .where(and(eq(client.organizationId, orgId), inArray(client.id, ids)))
+
+const brandsIn = (tx: Pick<Db, 'select'>, orgId: string, ids: string[]) =>
+  tx
+    .select({ id: project.id, name: project.name })
+    .from(project)
+    .where(and(eq(project.organizationId, orgId), inArray(project.id, ids)))
 
 /** Not accepted, withdrawn or expired. */
 export const isPending = (now: Date) =>
@@ -533,16 +648,51 @@ export async function listInvitations(
   now = new Date(),
 ): Promise<InvitationView[]> {
   return db.transaction(async (tx) => {
-    if (!mayManage(await roleIn(tx, orgId, actor.id))) throw new LocalOrgError('forbidden')
-    const rows = await tx.select().from(orgInvitation).where(pending(orgId, now))
+    if (!mayManagePeople(await roleIn(tx, orgId, actor.id))) throw new LocalOrgError('forbidden')
+    // Those that ran out are shown too, so they can be sent again.
+    const rows = await tx
+      .select()
+      .from(orgInvitation)
+      .where(
+        and(
+          eq(orgInvitation.organizationId, orgId),
+          isNull(orgInvitation.acceptedAt),
+          isNull(orgInvitation.revokedAt),
+        ),
+      )
+      .orderBy(desc(orgInvitation.createdAt))
+    const clients = new Map(
+      (
+        await clientsIn(
+          tx,
+          orgId,
+          rows.flatMap((r) => r.clientIds ?? []),
+        )
+      ).map((c) => [c.id, c.name]),
+    )
+    const brands = new Map(
+      (
+        await brandsIn(
+          tx,
+          orgId,
+          rows.flatMap((r) => r.projectIds ?? []),
+        )
+      ).map((b) => [b.id, b.name]),
+    )
     return rows
-      .filter((r): r is typeof r & { role: OrgRole } => isRole(r.role))
+      .filter((r): r is typeof r & { role: Role } => isRole(r.role))
       .map((r) => ({
         id: r.id,
         email: r.email,
         role: r.role,
         createdAt: r.createdAt,
         expiresAt: r.expiresAt,
+        expired: r.expiresAt <= now,
+        clientIds: r.clientIds,
+        projectIds: r.projectIds,
+        // One that is deleted since is left out.
+        clients: (r.clientIds ?? []).flatMap((id) => clients.get(id) ?? []),
+        brands: (r.projectIds ?? []).flatMap((id) => brands.get(id) ?? []),
       }))
   })
 }
@@ -555,18 +705,14 @@ export async function revokeInvitation(
   now = new Date(),
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    const actorRole = await roleIn(tx, orgId, actor.id)
-    if (!mayManage(actorRole)) throw new LocalOrgError('forbidden')
+    if (!mayManagePeople(await roleIn(tx, orgId, actor.id))) throw new LocalOrgError('forbidden')
     // Selected by org AND id: an invitation of another organisation is not found.
     const [inv] = await tx
       .select()
       .from(orgInvitation)
       .where(and(eq(orgInvitation.organizationId, orgId), eq(orgInvitation.id, invitationId)))
     if (!inv) throw new LocalOrgError('not_found')
-    // A manager may not withdraw an invitation to a rank they could not grant.
-    if (!isRole(inv.role) || !canAssignRole(actorRole, inv.role)) {
-      throw new LocalOrgError('forbidden')
-    }
+    if (inv.acceptedAt) throw new LocalOrgError('already_joined')
     const done = await tx
       .update(orgInvitation)
       .set({ revokedAt: now })
@@ -578,11 +724,190 @@ export async function revokeInvitation(
         ),
       )
       .returning({ id: orgInvitation.id })
-    if (done.length === 0) throw new LocalOrgError('not_found')
+    if (done.length === 0) {
+      const [late] = await tx
+        .select({ acceptedAt: orgInvitation.acceptedAt })
+        .from(orgInvitation)
+        .where(eq(orgInvitation.id, inv.id))
+      throw new LocalOrgError(late?.acceptedAt ? 'already_joined' : 'not_found')
+    }
     await tx.insert(auditLog).values(
       audit(actor, {
         organizationId: orgId,
         action: 'member.invite_cancelled',
+        targetType: 'invitation',
+        targetId: inv.id,
+        targetLabel: inv.email,
+      }),
+    )
+  })
+}
+
+type Invitee = { id: string; email: string | null; emailVerified: boolean }
+
+/** The open invitation a link is for, when it was sent to this person. */
+async function invitationFor(
+  tx: Tx,
+  user: Invitee,
+  token: string,
+  opts: { requireEmailVerified: boolean },
+  now: Date,
+) {
+  const [inv] = await tx
+    .select()
+    .from(orgInvitation)
+    .where(eq(orgInvitation.tokenHash, hash(token)))
+  const { role } = inv ?? {}
+  if (
+    !inv ||
+    inv.acceptedAt ||
+    inv.revokedAt ||
+    inv.expiresAt.getTime() <= now.getTime() ||
+    !isRole(role) ||
+    !user.email ||
+    normEmail(user.email) !== inv.email
+  ) {
+    throw new LocalOrgError('invitation_invalid')
+  }
+  if (opts.requireEmailVerified && !user.emailVerified) throw new LocalOrgError('email_unverified')
+  return { ...inv, role }
+}
+
+async function giveTeamRole(tx: Tx, orgId: string, userId: string, role: Role): Promise<Role> {
+  const row = and(eq(orgMember.organizationId, orgId), eq(orgMember.userId, userId))
+  const [existing] = await tx.select({ role: orgMember.role }).from(orgMember).where(row)
+  if (!existing) {
+    await tx.insert(orgMember).values({ organizationId: orgId, userId, role })
+    return role
+  }
+  if (isRole(existing.role) && atLeast(existing.role, role)) return existing.role
+  await tx.update(orgMember).set({ role }).where(row)
+  return role
+}
+
+/** The clients or brands of an invitation that still exist. Nobody gets a lower role than before. */
+async function giveReach(
+  tx: Tx,
+  user: Invitee,
+  inv: typeof orgInvitation.$inferSelect & { role: Role },
+): Promise<Role> {
+  const { role, organizationId, invitedBy } = inv
+  const [person] = await tx
+    .select({ name: appUser.name })
+    .from(appUser)
+    .where(eq(appUser.id, user.id))
+  const who = {
+    userId: user.id,
+    memberEmail: user.email,
+    memberName: person?.name ?? null,
+    role,
+    invitedBy,
+  }
+  const clients = inv.clientIds ? await clientsIn(tx, organizationId, inv.clientIds) : []
+  const brands = inv.projectIds ? await brandsIn(tx, organizationId, inv.projectIds) : []
+  if (clients.length + brands.length === 0) throw new LocalOrgError('invitation_invalid')
+  for (const { id } of clients) {
+    await tx
+      .insert(clientMember)
+      .values({ ...who, clientId: id })
+      .onConflictDoUpdate({
+        target: [clientMember.clientId, clientMember.userId],
+        set: { role },
+        setWhere: eq(clientMember.role, 'viewer'),
+      })
+  }
+  for (const { id } of brands) {
+    await tx
+      .insert(projectMember)
+      .values({ ...who, projectId: id })
+      .onConflictDoUpdate({
+        target: [projectMember.projectId, projectMember.userId],
+        set: { role },
+        setWhere: role === 'owner' ? undefined : eq(projectMember.role, 'viewer'),
+      })
+  }
+  return role
+}
+
+export interface InvitationPreview {
+  organizationName: string
+  organizationSlug: string
+  role: Role
+  /** Null when the person who invited is gone, or has no name but an address. */
+  invitedBy: string | null
+  clients: string[]
+  brands: string[]
+}
+
+/**
+ * What an open invitation is for, to whoever holds its link. Never the invited address:
+ * the link may have been passed on. Null for one that is used, old, withdrawn or unknown.
+ */
+export async function previewInvitation(
+  db: Db,
+  token: string,
+  now = new Date(),
+): Promise<InvitationPreview | null> {
+  if (!token || token.length > 200) return null
+  const [row] = await db
+    .select({ inv: orgInvitation, org: organization, inviter: appUser.name })
+    .from(orgInvitation)
+    .innerJoin(organization, eq(organization.id, orgInvitation.organizationId))
+    .leftJoin(appUser, eq(appUser.id, orgInvitation.invitedBy))
+    .where(
+      and(
+        eq(orgInvitation.tokenHash, hash(token)),
+        isNull(orgInvitation.acceptedAt),
+        isNull(orgInvitation.revokedAt),
+        gt(orgInvitation.expiresAt, now),
+      ),
+    )
+  const role = row?.inv.role
+  if (!row || !isRole(role)) return null
+  const { inv, org, inviter } = row
+  const clients = inv.clientIds ? await clientsIn(db, org.id, inv.clientIds) : []
+  const brands = inv.projectIds ? await brandsIn(db, org.id, inv.projectIds) : []
+  if ((inv.clientIds || inv.projectIds) && clients.length + brands.length === 0) return null
+  return {
+    organizationName: org.name,
+    organizationSlug: org.slug,
+    role,
+    invitedBy: inviter && !inviter.includes('@') ? inviter : null,
+    clients: clients.map((c) => c.name),
+    brands: brands.map((b) => b.name),
+  }
+}
+
+/**
+ * Says no to an invitation for good. The owner no longer sees it as waiting, finds it in
+ * the activity, and may invite again.
+ */
+export async function declineInvitation(
+  db: Db,
+  user: Invitee,
+  token: string,
+  opts: { requireEmailVerified: boolean },
+  now = new Date(),
+): Promise<void> {
+  if (!token || token.length > 200) throw new LocalOrgError('invitation_invalid')
+  await db.transaction(async (tx) => {
+    const inv = await invitationFor(tx, user, token, opts, now)
+    const ended = await tx
+      .update(orgInvitation)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(orgInvitation.id, inv.id),
+          isNull(orgInvitation.acceptedAt),
+          isNull(orgInvitation.revokedAt),
+        ),
+      )
+      .returning({ id: orgInvitation.id })
+    if (ended.length === 0) throw new LocalOrgError('invitation_invalid')
+    await tx.insert(auditLog).values(
+      audit(user, {
+        organizationId: inv.organizationId,
+        action: 'member.invite_declined',
         targetType: 'invitation',
         targetId: inv.id,
         targetLabel: inv.email,
@@ -602,31 +927,15 @@ export async function revokeInvitation(
  */
 export async function acceptInvitation(
   db: Db,
-  user: { id: string; email: string | null; emailVerified: boolean },
+  user: Invitee,
   token: string,
   opts: { requireEmailVerified: boolean },
   now = new Date(),
-): Promise<{ organizationId: string; role: OrgRole }> {
+): Promise<{ organizationId: string; role: Role }> {
   if (!token || token.length > 200) throw new LocalOrgError('invitation_invalid')
   return db.transaction(async (tx) => {
     if (!(await holdPerson(tx, user.id))) throw new LocalOrgError('invitation_invalid')
-    const [inv] = await tx
-      .select()
-      .from(orgInvitation)
-      .where(eq(orgInvitation.tokenHash, hash(token)))
-    if (
-      !inv ||
-      inv.acceptedAt ||
-      inv.revokedAt ||
-      inv.expiresAt.getTime() <= now.getTime() ||
-      !isRole(inv.role) ||
-      !user.email ||
-      normEmail(user.email) !== inv.email
-    ) {
-      throw new LocalOrgError('invitation_invalid')
-    }
-    if (opts.requireEmailVerified && !user.emailVerified)
-      throw new LocalOrgError('email_unverified')
+    const inv = await invitationFor(tx, user, token, opts, now)
 
     await lockOrg(tx, inv.organizationId).catch(() => {
       throw new LocalOrgError('invitation_invalid')
@@ -645,27 +954,12 @@ export async function acceptInvitation(
       .returning({ id: orgInvitation.id })
     if (used.length === 0) throw new LocalOrgError('invitation_invalid')
 
-    const [existing] = await tx
-      .select({ role: orgMember.role })
-      .from(orgMember)
-      .where(and(eq(orgMember.organizationId, inv.organizationId), eq(orgMember.userId, user.id)))
-    const keep =
-      existing &&
-      isRole(existing.role) &&
-      ORG_RANK.indexOf(existing.role) >= ORG_RANK.indexOf(inv.role)
-    const role = keep ? (existing!.role as OrgRole) : inv.role
-    if (!existing) {
-      await tx
-        .insert(orgMember)
-        .values({ organizationId: inv.organizationId, userId: user.id, role })
-    } else if (!keep) {
-      await tx
-        .update(orgMember)
-        .set({ role })
-        .where(and(eq(orgMember.organizationId, inv.organizationId), eq(orgMember.userId, user.id)))
-    }
+    const role =
+      inv.clientIds || inv.projectIds
+        ? await giveReach(tx, user, inv)
+        : await giveTeamRole(tx, inv.organizationId, user.id, inv.role)
     // An accepted invitation is Studio's decision, even when it kept a higher role.
-    await unmarkClaim(tx, inv.organizationId, user.id)
+    if (!inv.clientIds && !inv.projectIds) await unmarkClaim(tx, inv.organizationId, user.id)
     await tx.insert(auditLog).values(
       audit(
         { id: user.id, email: user.email },

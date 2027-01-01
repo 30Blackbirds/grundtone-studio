@@ -8,8 +8,6 @@
     /** Who is signed in; null when nobody is. */
     email: string | null
     canSignUp: boolean
-    /** Without a way to decline, the person can only leave it for later. */
-    canDecline: boolean
     accepting: boolean
     declining: boolean
     error: string | null
@@ -60,7 +58,7 @@
           :disabled="accepting"
           @click="$emit('decline')"
         >
-          {{ t(canDecline ? 'invitation.reject' : 'invitation.later') }}
+          {{ t('invitation.reject') }}
         </GTButton>
       </template>
     </div>

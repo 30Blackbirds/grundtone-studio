@@ -1,7 +1,9 @@
 <script setup lang="ts">
   // The font of one kind of text: none, one from the library or the brand's own
   // files, and what a page shows until it is there.
+  import { FontFileError, toWoff2 } from '~~/lib/font-to-woff2'
   import { FONT_LICENCE_VERSION } from '~~/lib/legal'
+  import { MAX_FONT_SOURCE_BYTES } from '~~/lib/limits'
   import type { FontSlot } from '~~/server/lib/tokens'
   import {
     FALLBACK_STACKS,
@@ -130,17 +132,18 @@
 
   function reason(code: string | undefined): string {
     if (!code) return t('brandAssets.errNotStored')
-    if (code === 'too_large') return t('brandAssets.errTooLarge')
+    if (code === 'too_large') return t('brandAssets.errFontTooLarge')
     if (code.startsWith('licence_')) return t('brandAssets.errLicenceRequired')
     return t('brandAssets.errFontFormat')
   }
 
-  function send(file: File, weight: number) {
+  async function send(file: File, weight: number) {
+    const body = await toWoff2(file)
     return $fetch<{ file: string; weight: number }>(
       `/api/projects/${props.projectId}/assets/font`,
       {
         method: 'POST',
-        body: file,
+        body,
         query: {
           slot: props.slotKey,
           family: customFamily.value.trim(),
@@ -166,9 +169,9 @@
       return
     }
 
-    const problems = tooLarge.map((name) => `${name}: ${t('brandAssets.errTooLarge')}`)
+    const problems = tooLarge.map((name) => `${name}: ${t('brandAssets.errFontTooLarge')}`)
     const usable = files.filter((file) => {
-      const problem = !/\.woff2$/i.test(file.name)
+      const problem = !/\.(woff2|ttf|otf)$/i.test(file.name)
         ? 'errFontFormat'
         : readFontName(file.name).italic && 'errItalic'
       if (problem) problems.push(`${file.name}: ${t(`brandAssets.${problem}`)}`)
@@ -211,7 +214,10 @@
           stored[weight] = (await send(file, weight)).file
           chosenNames.value[stored[weight]] = file.name
         } catch (err) {
-          const code = (err as { data?: { data?: { code?: string } } }).data?.data?.code
+          const code =
+            err instanceof FontFileError
+              ? err.code
+              : (err as { data?: { data?: { code?: string } } }).data?.data?.code
           problems.push(`${file.name}: ${reason(code)}`)
         }
       }),
@@ -319,7 +325,8 @@
           v-else
           multiple
           :label="t('brandAssets.fontFile')"
-          accept=".woff2,font/woff2"
+          accept=".woff2,.ttf,.otf,font/woff2,font/ttf,font/otf"
+          :max-size="MAX_FONT_SOURCE_BYTES"
           :help="t('brandAssets.fontRules')"
           :error="error"
           @files="uploadFonts"

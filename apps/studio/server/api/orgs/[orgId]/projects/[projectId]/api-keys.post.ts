@@ -17,7 +17,7 @@ import {
 // (KH-964 AC-C1).
 //
 // 🔴 WHY THIS ENDPOINT EXISTS AT ALL, rather than reusing
-// /projects/{id}/api-keys. That one gates on `requireProjectAccess(…, 'admin')`,
+// /projects/{id}/api-keys. That one gates on `requireProjectAccess(…, 'owner')`,
 // and AC-D4 requires that a machine NEVER holds `project.admin` — admin carries
 // member management and key administration, which AC-D2 refuses to provisioning
 // keys. So the provisioning key cannot pass that gate, and granting it admin to

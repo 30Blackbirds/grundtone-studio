@@ -6,6 +6,46 @@ user-facing change rather than a single release tag. The companion SDK
 
 ## Unreleased
 
+### Before you upgrade
+
+- **Three roles instead of five.** Starting this version changes everyone's role: owner and manager
+  become owner, admin becomes editor, member and billing become viewer, and an admin of a single
+  brand becomes its owner. A manager whose role came from company sign-in becomes editor, because a
+  sign-in never makes an owner. Editors can edit every brand in the team, which an admin could not.
+  Run `roles:preview` first to see who it is, and which teams would be left without an owner; it
+  changes nothing.
+- **`OIDC_ROLE_MAP` takes `editor` and `viewer`.** Studio refuses to start with an older name, and
+  says what to write instead.
+- **The API uses the new names** wherever it takes or gives a role, and refuses the old ones.
+- **Accounts in Studio are the default** when `AUTH_MODE` is not set. Nothing changes where
+  `AUTH_ISSUER` is set, except a line in the log that asks you to choose.
+
+### Added
+
+- **Access to chosen clients.** A person can be viewer or editor for one or more clients, and gets
+  the brands of those clients, also new ones. They see nothing else of the team. Needs accounts in
+  Studio or company sign-in, and `AUTHORIZER=local`.
+- **A page with the people of a team**: what each one can reach, search, invitations that wait, and
+  a page for each person with their roles and the live keys they made.
+- **Invite to chosen clients or brands,** and say no to an invitation. An owner sees that in the
+  activity.
+- **A team can be renamed** in its settings, by an owner. The address stays.
+- **Your teams on the account page,** with your role in each, and a way to leave.
+- **`move:accounts`** moves people, passwords, teams and roles from a separate Better Auth service
+  into Studio. See "Moving accounts into Studio" in the README.
+- **TTF and OTF fonts.** They are packed as WOFF2 in the browser before they are sent. The API still
+  takes WOFF2 only. Check that the font's licence allows it to be converted.
+
+### Security
+
+- **Removing someone from a team, or leaving it, also ends their access to its clients and single
+  brands.** They kept it before.
+- **The list of brands shows only those a person can open.**
+- **Someone with access to only some brands is not told who else is in the team**, in versions or
+  keys either, and renaming a brand takes a role in the team.
+- **An invitation to a brand is used once**, ends with the role in the team, and never lowers a
+  role.
+
 ### Fixed
 
 - **A brand's own fonts show in Safari.** It sends no `Origin` for fonts, and Studio refused them

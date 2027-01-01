@@ -38,8 +38,8 @@ beforeEach(() => {
 
 describe('POST /api/orgs/:orgId/ownership-transfer', () => {
   it('passes the org, target and step-down role to the store', async () => {
-    await call({ body: { userId: 'u-2', stepDownTo: 'member' } })
-    expect(op).toHaveBeenCalledWith('DEPS', expect.anything(), 'org-1', 'u-2', 'member')
+    await call({ body: { userId: 'u-2', stepDownTo: 'viewer' } })
+    expect(op).toHaveBeenCalledWith('DEPS', expect.anything(), 'org-1', 'u-2', 'viewer')
   })
 
   it('does not exist in better-auth mode', async () => {

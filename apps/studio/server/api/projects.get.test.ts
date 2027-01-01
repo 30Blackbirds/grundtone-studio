@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fakeEvent, mockH3, ORG } from '~~/tests/helpers/endpoint-fixtures'
 
-// Who gets the name of a client. The rest of the list is not covered here.
+// Which brands are in the list, and with them which clients.
 
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn)
 vi.stubGlobal('defineRouteMeta', () => {})
@@ -15,9 +15,8 @@ const rows = [
 vi.mock('~~/server/db', () => ({
   db: { select: () => ({ from: () => ({ leftJoin: () => ({ where: async () => rows }) }) }) },
 }))
-let role: string
 vi.mock('~~/server/lib/org-lookup', () => ({
-  lookupOrgBySlug: async () => ({ ...ORG, members: [{ userId: 'user-1', role }] }),
+  lookupOrgBySlug: async () => ({ ...ORG, members: [] }),
 }))
 let view: Record<string, string>
 vi.mock('~~/server/lib/authorizer', () => ({ batchCheckProjects: async () => view }))
@@ -30,20 +29,16 @@ const names = async () =>
     (p) => p.client?.name ?? p.clientId,
   )
 
-beforeEach(() => {
-  view = { p1: 'denied', p2: 'denied' }
-})
-
-describe('GET /api/projects: clients', () => {
-  it('gives them to everybody in the team who makes brands', async () => {
-    role = 'member'
-    expect(await names()).toEqual(['Perron Nord', 'Havnekompagniet', null])
+describe('GET /api/projects', () => {
+  it('lists only brands the caller may see, with their clients', async () => {
+    view = { p1: 'allowed', p2: 'denied', p3: 'allowed' }
+    expect(await names()).toEqual(['Perron Nord', null])
+    view = { p1: 'denied', p2: 'denied', p3: 'denied' }
+    expect(await names()).toEqual([])
   })
 
-  it('gives billing only those of brands they may see', async () => {
-    role = 'billing'
-    expect(await names()).toEqual([null, null, null])
-    view = { p1: 'allowed', p2: 'unavailable' }
-    expect(await names()).toEqual(['Perron Nord', null, null])
+  it('🔴 answers 503 when access cannot be checked, never a shorter list', async () => {
+    view = { p1: 'allowed', p2: 'unavailable', p3: 'allowed' }
+    await expect(names()).rejects.toMatchObject({ statusCode: 503 })
   })
 })

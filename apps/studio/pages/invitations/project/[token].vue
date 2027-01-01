@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { authClient } from '~~/lib/auth-client'
   import { thrownInvitationErrorKey } from '~~/lib/invitation-errors'
+  import type { Role } from '~~/utils/roles'
 
   definePageMeta({ layout: 'auth' })
 
@@ -16,7 +17,7 @@
 
   interface InvitationPreview {
     id: string
-    role: 'viewer' | 'editor' | 'admin'
+    role: Role
     status: string
     expiresAt: string
     expired: boolean
@@ -85,7 +86,7 @@
         {{
           t('projectInvitation.body', {
             project: invitation.projectName,
-            role: t(`projectMembers.roles.${invitation.role}`),
+            role: t(`members.roles.${invitation.role}`),
           })
         }}
       </p>
@@ -93,7 +94,6 @@
         :path="route.path"
         :email="email"
         :can-sign-up="authMode === 'local' && maySignUp"
-        can-decline
         :accepting="accepting"
         :declining="declining"
         :error="acceptError"

@@ -1,6 +1,16 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { appSession, appUser, auditLog, orgMember, userIdentity } from '../../db/schema'
+import {
+  appSession,
+  appUser,
+  auditLog,
+  client,
+  clientMember,
+  orgMember,
+  project,
+  projectMember,
+  userIdentity,
+} from '../../db/schema'
 import { auditRow } from '../audit'
 import { disableUser, enableUser } from './sessions'
 
@@ -81,14 +91,31 @@ export async function setUserAccess(
         .select({ orgId: orgMember.organizationId, role: orgMember.role })
         .from(orgMember)
         .where(eq(orgMember.userId, user.id))
-      for (const m of memberships) {
+      // Someone with only a client or a brand is in the team too.
+      const reach = [
+        ...(await tx
+          .select({ orgId: client.organizationId })
+          .from(clientMember)
+          .innerJoin(client, eq(client.id, clientMember.clientId))
+          .where(eq(clientMember.userId, user.id))),
+        ...(await tx
+          .select({ orgId: project.organizationId })
+          .from(projectMember)
+          .innerJoin(project, eq(project.id, projectMember.projectId))
+          .where(eq(projectMember.userId, user.id))),
+      ]
+      const teams = new Map<string, string | null>([
+        ...reach.map((r) => [r.orgId, null] as const),
+        ...memberships.map((m) => [m.orgId, m.role] as const),
+      ])
+      for (const [organizationId, role] of teams) {
         await tx.insert(auditLog).values(
           auditRow(null, {
-            organizationId: m.orgId,
+            organizationId,
             action: action === 'disable' ? 'member.disabled' : 'member.enabled',
             targetType: 'member',
             targetId: user.id,
-            after: { role: m.role },
+            after: { role },
             actorEmail: 'operator',
           }),
         )

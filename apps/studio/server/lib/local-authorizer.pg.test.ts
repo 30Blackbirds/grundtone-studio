@@ -41,8 +41,8 @@ describe.skipIf(!DATABASE_URL)('localAuthorizer (real Postgres)', () => {
     foreign = await mk(otherOrg)
     await db.insert(schema.orgMember).values([
       { organizationId: org, userId: 'owner-u', role: 'owner' },
-      { organizationId: org, userId: 'member-u', role: 'member' },
-      { organizationId: org, userId: 'billing-u', role: 'billing' },
+      { organizationId: org, userId: 'editor-u', role: 'editor' },
+      { organizationId: org, userId: 'viewer-u', role: 'viewer' },
     ])
     const [key] = await db
       .insert(schema.apiKey)
@@ -71,13 +71,16 @@ describe.skipIf(!DATABASE_URL)('localAuthorizer (real Postgres)', () => {
     expect(await authz.checkProject(event('owner-u'), foreign, 'can_view')).toBe('denied')
   })
 
-  it('org member views and does not edit', async () => {
-    expect(await authz.checkProject(event('member-u'), p1, 'can_view')).toBe('allowed')
-    expect(await authz.checkProject(event('member-u'), p1, 'can_edit')).toBe('denied')
+  it('an editor of the team edits every brand, and deletes none', async () => {
+    expect(await authz.checkProject(event('editor-u'), p1, 'can_edit')).toBe('allowed')
+    expect(await authz.checkProject(event('editor-u'), p2, 'can_edit')).toBe('allowed')
+    expect(await authz.checkProject(event('editor-u'), p1, 'can_admin')).toBe('denied')
+    expect(await authz.checkProject(event('editor-u'), foreign, 'can_view')).toBe('denied')
   })
 
-  it('🔴 org billing sees no project', async () => {
-    expect(await authz.checkProject(event('billing-u'), p1, 'can_view')).toBe('denied')
+  it('a viewer of the team views and does not edit', async () => {
+    expect(await authz.checkProject(event('viewer-u'), p1, 'can_view')).toBe('allowed')
+    expect(await authz.checkProject(event('viewer-u'), p1, 'can_edit')).toBe('denied')
   })
 
   // 🔴 Sikkerhed F1 on #386: access derived from an org role must end the
@@ -87,23 +90,23 @@ describe.skipIf(!DATABASE_URL)('localAuthorizer (real Postgres)', () => {
   it('removing an org member ends every project access derived from the org role', async () => {
     await db
       .insert(schema.orgMember)
-      .values({ organizationId: org, userId: 'leaver', role: 'admin' })
+      .values({ organizationId: org, userId: 'leaver', role: 'editor' })
     expect(await authz.checkProject(event('leaver'), p1, 'can_view')).toBe('allowed')
-    expect(await authz.checkOrg(event('leaver'), org, 'admin')).toBe('allowed')
+    expect(await authz.checkOrg(event('leaver'), org, 'editor')).toBe('allowed')
     await db.delete(schema.orgMember).where(eq(schema.orgMember.userId, 'leaver'))
     expect(await authz.checkProject(event('leaver'), p1, 'can_view')).toBe('denied')
     expect(await authz.checkProject(event('leaver'), p2, 'can_view')).toBe('denied')
-    expect(await authz.checkOrg(event('leaver'), org, 'admin')).toBe('denied')
+    expect(await authz.checkOrg(event('leaver'), org, 'editor')).toBe('denied')
   })
 
   it('a demoted member loses what the higher role gave', async () => {
     await db
       .insert(schema.orgMember)
-      .values({ organizationId: org, userId: 'demoted', role: 'manager' })
+      .values({ organizationId: org, userId: 'demoted', role: 'owner' })
     expect(await authz.checkProject(event('demoted'), p1, 'can_admin')).toBe('allowed')
     await db
       .update(schema.orgMember)
-      .set({ role: 'member' })
+      .set({ role: 'viewer' })
       .where(eq(schema.orgMember.userId, 'demoted'))
     expect(await authz.checkProject(event('demoted'), p1, 'can_admin')).toBe('denied')
     expect(await authz.checkProject(event('demoted'), p1, 'can_view')).toBe('allowed')
@@ -111,30 +114,66 @@ describe.skipIf(!DATABASE_URL)('localAuthorizer (real Postgres)', () => {
 
   it('checkOrg reads the exact role', async () => {
     expect(await authz.checkOrg(event('owner-u'), org, 'owner')).toBe('allowed')
-    expect(await authz.checkOrg(event('owner-u'), org, 'member')).toBe('denied')
+    expect(await authz.checkOrg(event('owner-u'), org, 'viewer')).toBe('denied')
     expect(await authz.checkOrg(event('owner-u'), otherOrg, 'owner')).toBe('denied')
   })
 
   it('a direct project grant lifts a member to editor on that project only, and revoke drops it', async () => {
-    await authz.grantProjectRole(event('owner-u'), p1, 'member-u', 'editor')
-    expect(await authz.checkProject(event('member-u'), p1, 'can_edit')).toBe('allowed')
-    expect(await authz.checkProject(event('member-u'), p2, 'can_edit')).toBe('denied')
-    await authz.revokeProjectRole(event('owner-u'), p1, 'member-u', 'editor')
-    expect(await authz.checkProject(event('member-u'), p1, 'can_edit')).toBe('denied')
+    await authz.grantProjectRole(event('owner-u'), p1, 'viewer-u', 'editor')
+    expect(await authz.checkProject(event('viewer-u'), p1, 'can_edit')).toBe('allowed')
+    expect(await authz.checkProject(event('viewer-u'), p2, 'can_edit')).toBe('denied')
+    await authz.revokeProjectRole(event('owner-u'), p1, 'viewer-u', 'editor')
+    expect(await authz.checkProject(event('viewer-u'), p1, 'can_edit')).toBe('denied')
+  })
+
+  describe('the brands of chosen clients', () => {
+    let clientId: string
+    let other: string
+
+    beforeAll(async () => {
+      const rows = await db
+        .insert(schema.client)
+        .values([
+          { organizationId: org, name: 'Perron Nord' },
+          { organizationId: org, name: 'Basalt' },
+        ])
+        .returning({ id: schema.client.id })
+      ;[clientId, other] = rows.map((r) => r.id) as [string, string]
+      await db.update(schema.project).set({ clientId }).where(eq(schema.project.id, p1))
+      await db.insert(schema.clientMember).values({ clientId, userId: 'guest-u', role: 'editor' })
+    })
+    afterAll(async () => {
+      await db.update(schema.project).set({ clientId: null }).where(eq(schema.project.id, p1))
+      await db.delete(schema.client).where(eq(schema.client.organizationId, org))
+    })
+
+    it('gives the role on the brands of that client, and on no other', async () => {
+      expect(await authz.checkProject(event('guest-u'), p1, 'can_edit')).toBe('allowed')
+      expect(await authz.checkProject(event('guest-u'), p1, 'can_admin')).toBe('denied')
+      expect(await authz.checkProject(event('guest-u'), p2, 'can_view')).toBe('denied')
+      expect(await authz.checkOrg(event('guest-u'), org, 'viewer')).toBe('denied')
+    })
+
+    it('follows a brand that moves to another client', async () => {
+      await db.update(schema.project).set({ clientId: other }).where(eq(schema.project.id, p1))
+      expect(await authz.checkProject(event('guest-u'), p1, 'can_view')).toBe('denied')
+      await db.update(schema.project).set({ clientId }).where(eq(schema.project.id, p1))
+      expect(await authz.checkProject(event('guest-u'), p1, 'can_view')).toBe('allowed')
+    })
   })
 
   it('grant upserts, so the invite-accept write after it does not collide', async () => {
     await authz.grantProjectRole(event('owner-u'), p2, 'guest', 'viewer')
-    await authz.grantProjectRole(event('owner-u'), p2, 'guest', 'admin')
+    await authz.grantProjectRole(event('owner-u'), p2, 'guest', 'owner')
     const rows = await db
       .select({ role: schema.projectMember.role })
       .from(schema.projectMember)
       .where(eq(schema.projectMember.userId, 'guest'))
-    expect(rows).toEqual([{ role: 'admin' }])
+    expect(rows).toEqual([{ role: 'owner' }])
   })
 
   it('batchCheckProjects answers per project in one call', async () => {
-    expect(await authz.batchCheckProjects(event('member-u'), [p1, foreign], 'can_view')).toEqual({
+    expect(await authz.batchCheckProjects(event('viewer-u'), [p1, foreign], 'can_view')).toEqual({
       [p1]: 'allowed',
       [foreign]: 'denied',
     })
@@ -154,9 +193,9 @@ describe.skipIf(!DATABASE_URL)('localAuthorizer (real Postgres)', () => {
   // 🔴 The constraints are the second line: even a caller that asks for more
   // than the model allows gets nothing written.
   it('the table refuses a machine admin grant and an unknown org role', async () => {
-    await expect(authz.grantMachineProjectRole(event('x'), p1, keyId, 'admin')).rejects.toThrow()
+    await expect(authz.grantMachineProjectRole(event('x'), p1, keyId, 'owner')).rejects.toThrow()
     await expect(
-      db.insert(schema.orgMember).values({ organizationId: org, userId: 'z', role: 'root' }),
+      db.insert(schema.orgMember).values({ organizationId: org, userId: 'z', role: 'manager' }),
     ).rejects.toThrow()
   })
 

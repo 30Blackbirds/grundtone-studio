@@ -51,6 +51,7 @@ describe('DELETE /api/orgs/[orgId]/clients/[clientId]', () => {
 
   it('deletes and writes the name in the log', async () => {
     await expect(remove(event())).resolves.toEqual({ id: clientId })
+    expect(deleteClient).toHaveBeenCalledWith(ORG.id, clientId, { actorUserId: 'user-1' })
     expect(audited).toHaveBeenCalledExactlyOnceWith({
       organizationId: ORG.id,
       action: 'client.deleted',

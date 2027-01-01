@@ -47,7 +47,7 @@ vi.mock('./pdp', () => ({
   ),
 }))
 
-const { requireProjectAccess, requireOrgRole, orgRoleHelpers } = await import('./project-access')
+const { requireProjectAccess, requireOrgRole, seesTeam } = await import('./project-access')
 
 const PROJECT_ID = 'p1'
 const ORG_ID = 'o1'
@@ -100,14 +100,14 @@ describe('requireProjectAccess — PDP-backed', () => {
     expect(access.organization).toMatchObject({ id: ORG_ID, name: 'Acme Corp', slug: 'acme' })
   })
 
-  it('admin gate passes when can_admin is allowed', async () => {
+  it('owner gate passes when can_admin is allowed', async () => {
     projectRows.push({ id: PROJECT_ID, organizationId: ORG_ID })
     allow[`project:${PROJECT_ID}::can_view`] = true
     allow[`project:${PROJECT_ID}::can_edit`] = true
     allow[`project:${PROJECT_ID}::can_admin`] = true
 
-    const access = await requireProjectAccess(eventWithAuth(), PROJECT_ID, 'admin')
-    expect(access.role).toBe('admin')
+    const access = await requireProjectAccess(eventWithAuth(), PROJECT_ID, 'owner')
+    expect(access.role).toBe('owner')
   })
 
   it('503 pdp_unavailable — not 403 — when the PDP cannot answer the gate check', async () => {
@@ -136,7 +136,7 @@ describe('requireOrgRole — PDP-backed', () => {
   })
 
   it('403 when the org relation is denied', async () => {
-    await expect(requireOrgRole(eventWithAuth(), ORG_ID, 'manager')).rejects.toMatchObject({
+    await expect(requireOrgRole(eventWithAuth(), ORG_ID, 'owner')).rejects.toMatchObject({
       statusCode: 403,
     })
   })
@@ -144,48 +144,33 @@ describe('requireOrgRole — PDP-backed', () => {
   it('passes and resolves the highest-held role', async () => {
     allow[`organization:${ORG_ID}::member`] = true
     allow[`organization:${ORG_ID}::admin`] = true
-    // manager/owner denied → resolved role is admin
+    // The service's manager and owner are denied, so the highest is its admin: our editor.
 
-    const access = await requireOrgRole(eventWithAuth(), ORG_ID, 'member')
-    expect(access.role).toBe('admin')
+    const access = await requireOrgRole(eventWithAuth(), ORG_ID, 'viewer')
+    expect(access.role).toBe('editor')
     expect(access.organizationId).toBe(ORG_ID)
   })
 
   it('503 pdp_unavailable — not 403 — when an org check cannot be answered', async () => {
     allow[`organization:${ORG_ID}::owner`] = 'unavailable'
-    await expect(requireOrgRole(eventWithAuth(), ORG_ID, 'member')).rejects.toMatchObject({
+    await expect(requireOrgRole(eventWithAuth(), ORG_ID, 'viewer')).rejects.toMatchObject({
       statusCode: 503,
       data: { code: 'pdp_unavailable' },
     })
   })
 })
 
-describe('orgRoleHelpers', () => {
-  it('only owner + manager can manage org members', () => {
-    expect(orgRoleHelpers.canManageOrgMembers('owner')).toBe(true)
-    expect(orgRoleHelpers.canManageOrgMembers('manager')).toBe(true)
-    expect(orgRoleHelpers.canManageOrgMembers('admin')).toBe(false)
-    expect(orgRoleHelpers.canManageOrgMembers('member')).toBe(false)
-    expect(orgRoleHelpers.canManageOrgMembers('billing')).toBe(false)
+describe('seesTeam', () => {
+  it('is for a role in the team, whichever, and not for access to a brand alone', async () => {
+    allow[`project:${PROJECT_ID}::can_edit`] = true
+    expect(await seesTeam(eventWithAuth(), ORG_ID)).toBe(false)
+    allow[`organization:${ORG_ID}::member`] = true
+    expect(await seesTeam(eventWithAuth(), ORG_ID)).toBe(true)
   })
 
-  it('only owner + billing can manage billing', () => {
-    expect(orgRoleHelpers.canManageBilling('owner')).toBe(true)
-    expect(orgRoleHelpers.canManageBilling('billing')).toBe(true)
-    expect(orgRoleHelpers.canManageBilling('manager')).toBe(false)
-  })
-
-  it('owner + manager + admin can create projects', () => {
-    expect(orgRoleHelpers.canCreateProjects('owner')).toBe(true)
-    expect(orgRoleHelpers.canCreateProjects('manager')).toBe(true)
-    expect(orgRoleHelpers.canCreateProjects('admin')).toBe(true)
-    expect(orgRoleHelpers.canCreateProjects('member')).toBe(false)
-    expect(orgRoleHelpers.canCreateProjects('billing')).toBe(false)
-  })
-
-  it('billing cannot view projects; everyone else can', () => {
-    expect(orgRoleHelpers.canViewProjects('owner')).toBe(true)
-    expect(orgRoleHelpers.canViewProjects('member')).toBe(true)
-    expect(orgRoleHelpers.canViewProjects('billing')).toBe(false)
+  it('is for a key, which an owner made', async () => {
+    const event = eventWithAuth()
+    event.context.auth!.sub = 'machine:k-1'
+    expect(await seesTeam(event, ORG_ID)).toBe(true)
   })
 })

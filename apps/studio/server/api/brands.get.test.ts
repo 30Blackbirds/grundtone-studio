@@ -96,7 +96,10 @@ vi.mock('~~/server/lib/authorizer', () => ({
     Promise.resolve(Object.fromEntries(ids.map((id) => [id, verdicts[action]?.[id] ?? 'denied']))),
 }))
 vi.mock('~~/server/lib/project-access', () => ({
-  orgRoleHelpers: { canManageOrgMembers: (r: string) => r === 'owner' || r === 'manager' },
+  orgRoleHelpers: {
+    canManageOrgMembers: (r: string) => r === 'owner',
+    canCreateProjects: (r: string) => r === 'owner' || r === 'editor',
+  },
 }))
 
 const route = await import('./brands.get')
@@ -152,8 +155,8 @@ describe('GET /api/brands: latest changes', () => {
     for (const action of route.FEED_EXCLUDED_ACTIONS) expect(AUDIT_ACTIONS).toContain(action)
   })
 
-  it('does not query the audit log at all for a plain member (control)', async () => {
-    orgRole.value = 'member'
+  it('does not query the audit log at all for anybody but an owner (control)', async () => {
+    orgRole.value = 'editor'
     const res = await handler(event())
 
     expect(queries.some((q) => q.table === 'audit_log')).toBe(false)
@@ -184,11 +187,11 @@ describe('GET /api/brands: which brands', () => {
     await expect(handler(event())).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it('lets everyone in the team but billing create a brand, as the server does', async () => {
+  it('lets owners and editors create a brand, as the server does', async () => {
     for (const [role, may] of [
       ['owner', true],
-      ['member', true],
-      ['billing', false],
+      ['editor', true],
+      ['viewer', false],
     ] as const) {
       orgRole.value = role
       expect((await handler(event())).canCreate, role).toBe(may)
@@ -206,15 +209,14 @@ describe('GET /api/brands: clients', () => {
   it('gives everybody who makes brands all clients of the team, and says what they may do', async () => {
     const all = ['Empty', 'Havnekompagniet', 'Perron Nord']
     expect(await answer('owner')).toEqual([all, true, true])
-    expect(await answer('manager')).toEqual([all, true, false])
-    expect(await answer('member')).toEqual([all, false, false])
+    expect(await answer('editor')).toEqual([all, false, false])
     const read = queries.find((q) => q.table === 'client')
     expect(read!.where).toMatchObject({ col: tables.client.organizationId, val: 'org-1' })
   })
 
   it('gives nobody else the name of a client whose brands they cannot see', async () => {
     verdicts.can_view = { p1: 'allowed' }
-    expect(await answer('billing')).toEqual([['Perron Nord'], false, false])
+    expect(await answer('viewer')).toEqual([['Perron Nord'], false, false])
   })
 
   it('says which client a brand is under', async () => {

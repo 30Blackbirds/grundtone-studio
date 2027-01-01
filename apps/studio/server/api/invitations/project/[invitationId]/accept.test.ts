@@ -32,7 +32,7 @@ interface InviteRow {
   id: string
   projectId: string
   email: string
-  role: 'viewer' | 'editor' | 'admin'
+  role: 'viewer' | 'editor' | 'owner'
   status: 'pending' | 'accepted' | 'cancelled'
   invitedBy: string
   expiresAt: Date
@@ -47,9 +47,16 @@ const grants: Array<{ projectId: string; subject: string; role: string }> = []
 vi.mock('h3', () => mockH3())
 // eq(col, value) → object stashing the value so the db mock's where() can read
 // it back and filter against fixtures.
-vi.mock('drizzle-orm', () => ({ eq: (_col: unknown, value: string) => ({ value }) }))
+vi.mock('drizzle-orm', () => ({
+  eq: (_col: unknown, value: string) => ({ value }),
+  and: (...all: unknown[]) => all,
+}))
 
 let lastQueriedInviteId: string | null = null
+/** The role the person has on the brand already. */
+let held: { role: string }[] = []
+/** What the invitation is when it is read again inside the transaction. */
+let statusInside: string | null = null
 
 const dbMock = {
   select: () => ({
@@ -67,6 +74,14 @@ const dbMock = {
   }),
   transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
     const tx = {
+      select: () => ({
+        from: (table: { _?: { name?: string } }) => ({
+          where: () =>
+            table._?.name === 'project_member'
+              ? Promise.resolve(held)
+              : { for: () => Promise.resolve([{ status: statusInside ?? invites[0]?.status }]) },
+        }),
+      }),
       insert: () => ({
         values: (v: { projectId: string; userId: string; role: string }) => {
           memberInserts.push({ projectId: v.projectId, userId: v.userId, role: v.role })
@@ -107,9 +122,6 @@ vi.mock('~~/server/lib/pdp', () => ({
     grants.push({ projectId, subject, role })
   }),
 }))
-vi.mock('~~/server/lib/project-access', () => ({
-  PROJECT_ROLES: ['viewer', 'editor', 'admin'],
-}))
 
 const handler = (await import('./accept.post')).default as unknown as (
   event: unknown,
@@ -142,6 +154,8 @@ beforeEach(() => {
   grants.length = 0
   auditEvents.length = 0
   lastQueriedInviteId = null
+  held = []
+  statusInside = null
 })
 
 describe('POST /api/invitations/project/[invitationId]/accept', () => {
@@ -215,19 +229,50 @@ describe('POST /api/invitations/project/[invitationId]/accept', () => {
     expect(res).toMatchObject({ projectId: PROJECT_ID, role: 'editor' })
   })
 
+  // The service keeps its own name for an owner of a brand.
   it('happy path: grants in PDP, inserts member, flips invite to accepted', async () => {
-    invites.push(freshInvite({ role: 'admin' }))
+    invites.push(freshInvite({ role: 'owner' }))
 
     const res = await handler(
       fakeEvent({ params: { invitationId: VALID_INVITE_ID }, ...authedAs('invitee@example.com') }),
     )
 
-    expect(res).toEqual({ projectId: PROJECT_ID, role: 'admin' })
+    expect(res).toEqual({ projectId: PROJECT_ID, role: 'owner' })
     expect(grants).toEqual([{ projectId: PROJECT_ID, subject: 'u1', role: 'admin' }])
     expect(memberInserts).toHaveLength(1)
-    expect(memberInserts[0]).toMatchObject({ projectId: PROJECT_ID, userId: 'u1', role: 'admin' })
+    expect(memberInserts[0]).toMatchObject({ projectId: PROJECT_ID, userId: 'u1', role: 'owner' })
     expect(inviteStatusUpdates).toHaveLength(1)
     expect(inviteStatusUpdates[0].status).toBe('accepted')
+  })
+
+  it('🔴 ended or used a moment ago: nothing is granted', async () => {
+    for (const status of ['accepted', 'cancelled']) {
+      invites.length = 0
+      invites.push(freshInvite())
+      statusInside = status
+      await expect(
+        handler(
+          fakeEvent({
+            params: { invitationId: VALID_INVITE_ID },
+            ...authedAs('invitee@example.com'),
+          }),
+        ),
+      ).rejects.toMatchObject({ statusCode: 409 })
+    }
+    expect(grants).toEqual([])
+    expect(memberInserts).toEqual([])
+    expect(auditEvents).toEqual([])
+  })
+
+  it('never lowers the role the person has already', async () => {
+    invites.push(freshInvite({ role: 'viewer' }))
+    held = [{ role: 'editor' }]
+    const res = await handler(
+      fakeEvent({ params: { invitationId: VALID_INVITE_ID }, ...authedAs('invitee@example.com') }),
+    )
+    expect(res).toEqual({ projectId: PROJECT_ID, role: 'editor' })
+    expect(memberInserts).toMatchObject([{ role: 'editor' }])
+    expect(inviteStatusUpdates).toHaveLength(1)
   })
 
   // 🔴 LÅSER at fejlbeskeden kan asserteres — begrundelsen står udførligt i

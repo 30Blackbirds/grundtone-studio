@@ -31,7 +31,7 @@ defineRouteMeta({
     summary:
       'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin (rollback ved PDP-fejl).',
     description:
-      'Opretter et projekt, linker det til org i PDP og gør opretteren til projekt-admin. Ruller DB-indsættelsen tilbage ved PDP-fejl. Med `seeds` (1-3 brandfarver) gemmes et helt tema som første kladde i samme skridt. Med `client` (`id` eller `name`) hører brandet til en kunde; et navn, teamet ikke har, laver kunden. Uden `slug` laves adressen af navnet, med et tal hvis den er taget. Et navn teamet allerede bruger giver 409 `name_taken`, en optaget adresse 409 `slug_taken`.',
+      'Opretter et projekt, knytter det til teamet og ruller indsættelsen tilbage, hvis det fejler. Kræver rollen editor i teamet. Med `seeds` (1-3 brandfarver) gemmes et helt tema som første kladde i samme skridt. Med `client` (`id` eller `name`) hører brandet til en kunde; et navn, teamet ikke har, laver kunden. Uden `slug` laves adressen af navnet, med et tal hvis den er taget. Et navn teamet allerede bruger giver 409 `name_taken`, en optaget adresse 409 `slug_taken`.',
     tags: ['Projects'],
   },
 })
@@ -39,13 +39,8 @@ defineRouteMeta({
 export default defineEventHandler(async (event) => {
   const { actor, data } = requireAuthedRequest(event, bodySchema, await readBody(event))
 
-  // Membership is proven by the org lookup being scoped to the caller; the org
-  // role gate (only admin/manager/owner create projects) is enforced by the PDP
-  // — a member without create rights gets the lookup but the grant below would
-  // still leave them as project admin, so we additionally require that the
-  // caller actually appears in the resolved org membership. `member`-gaten
-  // bærer SIK-003-defaulten (`?? false`); se org-request.ts.
-  const org = await requireOrg(event, actor, data.organizationSlug, 'member')
+  // The lookup is scoped to the caller, and the gate is the caller's role in the team.
+  const org = await requireOrg(event, actor, data.organizationSlug, 'editor')
 
   await assertRoomForBrand(org.id)
 

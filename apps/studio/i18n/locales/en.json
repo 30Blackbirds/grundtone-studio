@@ -309,8 +309,8 @@
     "draftWaiting": "Unpublished draft",
     "notFound": "Brand not found",
     "loadFailed": "The brand could not be loaded. Reload the page and try again.",
-    "keysAdminOnly": "Only editors and admins of the brand can see apps and keys",
-    "keysAdminOnlyBody": "Ask an owner or manager of the team for a key, or to become an editor.",
+    "keysAdminOnly": "Only editors and owners of the brand can see apps and keys",
+    "keysAdminOnlyBody": "Ask an owner of the team for a key, or to become an editor.",
     "state": {
       "unsaved": "Unsaved changes",
       "draft": "Draft saved",
@@ -336,29 +336,24 @@
   "projectMembers": {
     "title": "People with access",
     "invite": "Give access",
-    "pending": "Waiting invitations",
     "remove": "Remove",
-    "confirmRemove": "The person keeps the access the team gives, if they are in the team.",
-    "roles": {
-      "viewer": "Viewer",
-      "editor": "Editor",
-      "admin": "Admin"
-    },
+    "confirmRemove": "The person keeps the access that the team or the client gives.",
     "roleDescriptions": {
       "viewer": "Can see the theme and the versions, but not change them.",
-      "editor": "Can change and publish the theme. Cannot handle keys or people.",
-      "admin": "Can do everything on the brand: theme, keys and people."
+      "editor": "Can change and publish the theme, and make test keys.",
+      "owner": "Can do everything on the brand: theme, all keys and people."
     },
-    "intro": "People in the team can see every brand. You can also give one person access to this brand only.",
+    "intro": "People with a role in the team can open all brands. Others can get access to only a client or only this brand.",
     "colVia": "Access from",
     "viaTeam": "The team",
     "viaBrand": "This brand only",
     "unknown": "Name not known",
-    "removeTitle": "Remove the access to this brand?"
+    "removeTitle": "Remove the access to this brand?",
+    "viaClient": "The client {client}"
   },
   "projectInvitation": {
     "title": "You are invited",
-    "body": "You are invited to the brand {project}. Your role will be {role}.",
+    "body": "You are invited to the brand {project}. Your role: {role}.",
     "expired": "This invitation is too old. Ask for a new one."
   },
   "onboarding": {
@@ -580,7 +575,7 @@
       "default": "Default"
     },
     "viewOnly": "View only",
-    "viewOnlyBody": "Editors and admins of the brand can change the theme.",
+    "viewOnlyBody": "Editors and owners of the brand can change the theme.",
     "noPicture": "Not chosen",
     "families": "Write a font yourself",
     "familiesHint": "For a font your app already has. A font chosen above is used first.",
@@ -662,7 +657,7 @@
     },
     "logoRules": "SVG or PNG. Scripts and links to other places are removed from an SVG.",
     "iconRules": "A square SVG or PNG. A PNG must be at least {min} pixels on each side.",
-    "fontRules": "One or more .woff2 files, one for each thickness. Studio reads the thickness from the file name, and you can change it afterwards.",
+    "fontRules": "One or more WOFF2, TTF or OTF files, one for each thickness. TTF and OTF are packed as WOFF2, which the web uses. Studio reads the thickness from the file name, and you can change it afterwards.",
     "remove": "Remove",
     "uploading": "Uploading…",
     "modeNone": "Not chosen. Your app uses its own",
@@ -680,7 +675,8 @@
     "errPictureFormat": "Studio could not use the file. It must be an SVG or a PNG.",
     "errNotSquare": "The picture must be square. This one is {width} by {height}.",
     "errTooSmall": "The picture must be at least {min} pixels on each side. This one is {width}.",
-    "errFontFormat": "Studio could not use the file. It must be a .woff2 file.",
+    "errFontTooLarge": "The font is too large. It can be 512 KB as WOFF2, and a TTF or OTF can be 4 MB before it is packed.",
+    "errFontFormat": "Studio could not use the file. It must be a WOFF2, TTF or OTF file.",
     "errItalic": "Studio does not use italic font files yet.",
     "errLicenceRequired": "Confirm the licence before you upload the file.",
     "errFamilyFirst": "Write the name of the font first.",
@@ -773,7 +769,7 @@
     "name": "Name",
     "nameHelp": "For example Shop or Campaign site.",
     "nameNeeded": "Write a name of at most {max} characters.",
-    "testOnly": "You can connect apps with test keys. They show the draft, so you can see it in an app before it is published. An admin makes the live keys.",
+    "testOnly": "You can connect apps with test keys. They show the draft, so you can see it in an app before it is published. An owner makes the live keys.",
     "colEnv": "Use",
     "colLastUsed": "Last used",
     "colCreated": "Made",
@@ -816,17 +812,13 @@
     "inviteError": "Could not send invitation",
     "roles": {
       "owner": "Owner",
-      "manager": "Manager",
-      "admin": "Admin",
-      "member": "Member",
-      "billing": "Billing"
+      "editor": "Editor",
+      "viewer": "Viewer"
     },
     "roleDescriptions": {
-      "owner": "Can do everything: brands, people, settings, and the plan.",
-      "manager": "Can change every brand, and invite and remove people.",
-      "admin": "Can see every brand and make new ones. Can change the brands they have been given access to.",
-      "member": "Can see every brand. Can change the brands they have been given access to.",
-      "billing": "Can only handle the plan and payment. Sees no brands."
+      "owner": "Can do everything: brands, keys for live apps, people, activity and settings.",
+      "editor": "Can make, change and publish all brands, and make test keys.",
+      "viewer": "Can see all brands, but not change them."
     },
     "manage": "Role and access",
     "colMember": "Name",
@@ -837,36 +829,70 @@
     "colExpires": "Expires",
     "confirmCancelTitle": "Withdraw the invitation?",
     "confirmCancelMessage": "{email} can no longer accept it. You can send a new one later.",
-    "intro": "Everyone in the team, and what they may do.",
+    "intro": "Everyone with access to something in the team.",
     "keepInvite": "Keep it",
-    "colActions": "Actions"
+    "colActions": "Actions",
+    "colReach": "Can reach",
+    "wholeTeam": "The whole team",
+    "disabled": "Disabled account",
+    "own": "Your access",
+    "loadFailed": "The people could not be loaded",
+    "onlyTeam": "Only people with a role in the team can see who is in it",
+    "noneFound": "Nobody matches your search.",
+    "search": "Search by name or email",
+    "searchButton": "Search",
+    "pages": "Pages of people",
+    "of": "of",
+    "previous": "Previous",
+    "next": "Next",
+    "threeRoles": {
+      "title": "There are now three roles",
+      "body": "Manager has become owner, admin has become editor, and member and billing have become viewer. Go through the list, and change those who should have another role."
+    }
   },
   "memberDetail": {
     "loading": "Loading…",
     "added": "Joined",
-    "currentRole": "Role",
     "organizationRole": "Role in the team",
-    "projectsHeading": "Access to brands",
-    "projectRole": "Role",
-    "noProjects": "No extra access to single brands.",
-    "inheritedNotice": "As {role} in the team, this person is at least {projectRole} on every brand.",
+    "projectsHeading": "Brands the person can open",
+    "noProjects": "None. Give a role in the team, or access to a brand.",
     "save": "Save role",
     "saveError": "The role could not be saved",
     "removeHeading": "Remove from the team",
-    "removeBody": "The person loses the access the team gives. What they have published stays.",
+    "removeBody": "The person loses all access in the team, also to single clients and brands. What they made stays.",
     "removeAction": "Remove from the team",
-    "confirmRemove": "The person loses the access the team gives. What they have published stays.",
-    "cannotManageHierarchy": "You can only change the role of people below your own.",
-    "transferAction": "Make owner",
-    "confirmTransfer": "This person becomes owner, and you become manager. You cannot undo it yourself.",
+    "transferAction": "Hand over the team",
+    "confirmTransfer": "{name} becomes owner, and you become editor. You cannot undo it yourself.",
     "transferError": "Could not transfer ownership",
     "chooseRole": "Choose a role",
-    "ownerRole": "This person is an owner. Give the ownership to someone else to change it.",
-    "brand": "Brand",
-    "directCaption": "Access given to single brands",
-    "noInherited": "The role in the team gives no access to brands.",
     "removeError": "The person could not be removed",
-    "transferHeading": "Give the ownership away"
+    "transferHeading": "Give the ownership away",
+    "notFound": "The person is not in the team, or you cannot see this page.",
+    "clientsHeading": "Clients",
+    "clientsHelp": "Covers all brands of the client, also those added later.",
+    "addClient": "Give access to a client",
+    "chooseClient": "Choose a client",
+    "addBrand": "Give access to a brand",
+    "chooseBrand": "Choose a brand",
+    "give": "Give access",
+    "roleOn": "Role on {name}",
+    "accessError": "The access was not changed. Try again.",
+    "takeTitle": "Remove the access to {name}?",
+    "takeBody": {
+      "client": "The person can no longer open the client's brands, unless they have access in another way.",
+      "brand": "The person can no longer open the brand, unless they have access in another way."
+    },
+    "onlySome": "Only chosen clients or brands",
+    "onlySomeHint": "Sees only what is given below. Does not see who else is in the team.",
+    "onlySomeFirst": "First give access to a client or a brand below.",
+    "fromCompany": "The role comes from company sign-in. If you change it here it is yours, and company sign-in does not change it back.",
+    "disabledBody": "The person cannot sign in until whoever runs this Studio opens the account again.",
+    "makeOwnerTitle": "Make {name} an owner?",
+    "makeOwnerBody": "An owner can do everything, also remove you, delete brands and make keys for live apps.",
+    "makeOwner": "Make owner",
+    "transferTitle": "Hand over the team to {name}?",
+    "removeTitle": "Remove {name} from the team?",
+    "liveKeys": "The person made these keys for live apps. They still work. If the person has copies, make new ones:"
   },
   "verifyEmail": {
     "title": "Check your email",
@@ -913,7 +939,7 @@
     "refresh": "Refresh",
     "empty": "Nothing has happened yet",
     "systemActor": "System",
-    "restrictedHeading": "Only managers and owners can see the activity",
+    "restrictedHeading": "Only owners can see the activity",
     "restrictedBody": "Ask one of them if you need to know what happened.",
     "actions": {
       "all": "All actions",
@@ -962,7 +988,10 @@
       "client.renamed": "Renamed a client",
       "client.deleted": "Deleted a client",
       "project.client_changed": "Changed the client of the brand",
-      "cdn.cleared": "Cleared the CDN"
+      "cdn.cleared": "Cleared the CDN",
+      "member.invite_declined": "Declined invitation",
+      "client.access_changed": "Changed access to a client",
+      "accounts.moved": "Moved accounts to Studio"
     },
     "loadOlder": "Show older",
     "exportCsv": "Download CSV",
@@ -1010,14 +1039,16 @@
     "notFound": "This invitation does not work any more. Ask for a new one.",
     "signInRequired": "Sign in with the address the invitation was sent to.",
     "bodyGeneric": "A team has invited you.",
-    "later": "Not now",
     "signedInAs": "You are signed in as {email}. It must be the address the invitation was sent to.",
     "otherAccount": "Use another account",
     "toStudio": "Go to Studio",
     "errors": {
       "invalid": "This account cannot use the invitation. It was sent to another address, or it is used or too old.",
       "unverified": "Your email address is not confirmed yet. Confirm it, and open the invitation again."
-    }
+    },
+    "role": "Your role: {role}.",
+    "reach": "You get access to: {names}.",
+    "by": "Invited by {name}."
   },
   "skip": {
     "toContent": "Skip to main content"
@@ -1073,9 +1104,8 @@
       "empty": "You are not in a team.",
       "role": "Role: {role}",
       "leave": "Leave team",
-      "leaveConfirm": "You can no longer see its brands. An owner can invite you again.",
+      "leaveConfirm": "You lose all access in the team, also to single brands. An owner can invite you again.",
       "leaveError": "You could not leave the team",
-      "ownerBlocked": "An owner cannot leave. Make someone else owner first.",
       "title": "Your teams",
       "open": "Open",
       "leaveAsk": "Leave {org}?"
@@ -1132,8 +1162,7 @@
     "deleteError": "The team could not be deleted",
     "nameHeading": "Name",
     "slugHelp": "The last part of the web address. Old links stop working when you change it.",
-    "renameLater": "The name cannot be changed here yet.",
-    "restrictedHeading": "Only managers and owners can open the settings",
+    "restrictedHeading": "Only owners can open the settings",
     "restrictedBody": "Ask one of them if something should be changed.",
     "deleteAsk": "Delete {name}?"
   },
@@ -1167,7 +1196,9 @@
     "draftDeleted": "Draft deleted. You see the live version.",
     "draftAlreadyGone": "The draft was already deleted. You see the live version.",
     "sameAsLive": "The theme is now the same as what is live. There is no draft.",
-    "keyChanged": "The key is changed. It keeps working."
+    "keyChanged": "The key is changed. It keeps working.",
+    "accessGiven": "Access given",
+    "accessRemoved": "Access removed"
   },
   "validation": {
     "cssColor": "Write a colour, such as #0059b3",
@@ -1179,7 +1210,18 @@
     "send": "Send invitation",
     "resend": "Send again",
     "expired": "Expired",
-    "expiresIn": "in {n} days | in {n} day | in {n} days"
+    "expiresIn": "in {n} days | in {n} day | in {n} days",
+    "scope": {
+      "label": "What should the person reach?",
+      "team": "The whole team",
+      "clients": "Only chosen clients",
+      "brands": "Only chosen brands",
+      "clientsHelp": "Covers all brands of the client, also those added later.",
+      "nothing": "Choose at least one"
+    },
+    "ownerSure": "Yes, the person should be able to do everything in the team, also remove me",
+    "resendFailed": "The invitation was not sent again. The old one still works until it expires.",
+    "cancelFailed": "The invitation was not withdrawn. Try again."
   },
   "help": {
     "publishHelp": {
@@ -1334,7 +1376,7 @@
       "publish": "Publish. Nothing is live before that."
     },
     "firstCta": "Create your first brand",
-    "firstViewer": "There are no brands you can see. Ask an owner or admin to create one or to give you access.",
+    "firstViewer": "There are no brands you can see. Ask an owner or editor to create one or to give you access.",
     "waiting": "Waiting for you",
     "waitingNone": "Nothing. Every draft is published, and the colours are easy to read.",
     "draft": "The draft is not published",
@@ -1503,7 +1545,10 @@
     "copy_failed": "The logo or a font could not be copied. No new brand was made.",
     "client_name_taken": "Another client has this name",
     "client_gone": "The client no longer exists. Reload the page.",
-    "client_not_empty": "The client has brands. Move or delete them first."
+    "client_not_empty": "The client has brands. Move or delete them first.",
+    "too_many_invitations": "There are already 200 waiting invitations. Withdraw some first.",
+    "already_joined": "The person has already said yes and has joined. Reload the page.",
+    "no_reach": "First give access to a client or a brand."
   },
   "upload": {
     "max": "At most {size}",
@@ -1523,7 +1568,7 @@
     "create": "Create brand",
     "saved": "Saved as a draft. Nothing is live until you publish.",
     "failed": "The brand could not be created. What you chose is still here.",
-    "notAllowed": "You cannot create brands in this team. Ask an owner or an administrator."
+    "notAllowed": "You cannot create brands in this team. Ask an owner."
   },
   "brandMenu": {
     "open": "Manage brand",
@@ -1577,7 +1622,7 @@
     "intro": "See what changes before you make it live.",
     "first": "Nothing is published yet. This becomes the first version, and apps get the theme when you publish.",
     "editorOnly": "You can see the draft, but not publish it",
-    "editorOnlyBody": "Ask an admin of the brand for the editor role.",
+    "editorOnlyBody": "Ask an owner of the brand for the editor role.",
     "same": "The draft is the same as what is live. There is nothing to publish.",
     "compare": "Before and after",
     "live": "Live now, version {version}",
@@ -1717,7 +1762,7 @@
       "versions": "Published versions"
     },
     "noAccess": "You do not have access to this dashboard",
-    "noAccessBody": "Members of the team can see it, but not with the role Billing.",
+    "noAccessBody": "Only people with a role in the team can see it.",
     "cdn": {
       "title": "CDN",
       "address": "Address",

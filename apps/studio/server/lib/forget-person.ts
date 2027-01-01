@@ -5,6 +5,7 @@ import {
   activeVersion,
   appUser,
   apiKey,
+  clientMember,
   configVersion,
   emailEvent,
   orgInvitation,
@@ -38,7 +39,7 @@ import {
 // an account is closed and expire with the rest (audit-retention.ts).
 
 /**
- * Ends a deleted person's access to single brands, and takes their address off
+ * Ends a deleted person's access to single clients and brands, and takes their address off
  * what they made. Keys, versions and brands belong to the organisation and stay.
  */
 export async function forgetPerson(
@@ -46,6 +47,7 @@ export async function forgetPerson(
   userId: string,
 ): Promise<void> {
   await db.delete(projectMember).where(eq(projectMember.userId, userId))
+  await db.delete(clientMember).where(eq(clientMember.userId, userId))
   await db
     .update(apiKey)
     .set({ createdByEmail: REDACTED_EMAIL })

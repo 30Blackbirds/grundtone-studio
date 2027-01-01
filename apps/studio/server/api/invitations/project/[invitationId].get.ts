@@ -26,7 +26,6 @@ export default defineEventHandler(async (event) => {
   const [row] = await db
     .select({
       id: projectInvitation.id,
-      email: projectInvitation.email,
       role: projectInvitation.role,
       status: projectInvitation.status,
       expiresAt: projectInvitation.expiresAt,

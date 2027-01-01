@@ -2,7 +2,7 @@ import { createError, type H3Event } from 'h3'
 import type { z } from 'zod'
 import type { AuthActor } from '../middleware/auth'
 import { lookupOrgBySlug, type FullOrg } from './org-lookup'
-import { orgRoleHelpers, type OrgRole } from './project-access'
+import { canCreateProjects, canManageBilling } from '../../lib/org-role'
 
 // Den fælles preamble for de org-scopede endepunkter: auth → validér input →
 // slå org op → autorisér. Fem handlere skrev den ordret af hinanden, og
@@ -52,11 +52,14 @@ export function requireAuthedRequest<S extends z.ZodType>(
  * · `lookup-only`  opslaget ER gaten. Auth-servicen scoper det til kalderens
  *                  medlemskaber, så et svar beviser medlemskab. Kun til
  *                  handlinger uden egen risiko ud over selve medlemskabet.
- * · `member`       kalderen skal desuden optræde i den opløste medlemsliste.
- * · `billing`      kalderen skal holde owner/billing (Sentry-agtig model:
- *                  admin/manager styrer mennesker, ikke betalingsforholdet).
+ * · `editor`       kalderen skal desuden stå som redaktør eller ejer i den
+ *                  opløste medlemsliste.
+ * · `billing`      kalderen skal stå som ejer.
+ *
+ * Den, der kun har adgang til en kunde eller et brand, er ikke medlem af teamet
+ * og får det samme svar som for et team, der ikke findes, uanset gate.
  */
-export type OrgGate = 'lookup-only' | 'member' | 'billing'
+export type OrgGate = 'lookup-only' | 'editor' | 'billing'
 
 export async function requireOrg(
   event: H3Event,
@@ -65,26 +68,23 @@ export async function requireOrg(
   gate: OrgGate,
 ): Promise<FullOrg> {
   const org = await lookupOrgBySlug(event, organizationSlug)
-  if (!org) throw createError({ statusCode: 404, statusMessage: 'Organization not found' })
-
-  if (gate === 'member') {
-    // 🔴 `?? false`, ikke `?? true` (SIK-003). Faldet rammer, når `org.members`
-    // er undefined — altså når vi IKKE fik en medlemsliste at tjekke imod. Den
-    // gamle default lod tvivlen komme kalderen til gode og gav dermed adgang
-    // præcis i det tilfælde, hvor vi vidste mindst. Mangler listen, ved vi ikke,
-    // om de er medlem, og så er svaret nej.
-    const isMember = org.members?.some((m) => m.userId === actor.sub) ?? false
-    if (!isMember) {
-      throw createError({ statusCode: 403, statusMessage: 'Not a member of this organization' })
-    }
+  if (!org || org.reachOnly) {
+    throw createError({ statusCode: 404, statusMessage: 'Organization not found' })
   }
+  if (gate === 'lookup-only') return org
 
-  if (gate === 'billing') {
-    const role = org.members?.find((m) => m.userId === actor.sub)?.role
-    if (!role || !orgRoleHelpers.canManageBilling(role as OrgRole)) {
-      throw createError({ statusCode: 403, statusMessage: 'Requires the owner or billing role' })
-    }
+  // 🔴 SIK-003: uden en medlemsliste ved vi ikke, hvad kalderen er, og så er svaret nej.
+  const role = org.members?.find((m) => m.userId === actor.sub)?.role ?? null
+  if (!role) {
+    throw createError({ statusCode: 403, statusMessage: 'Not a member of this organization' })
   }
-
+  const may = gate === 'editor' ? canCreateProjects : canManageBilling
+  if (!may(role)) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: `Requires the role ${gate === 'editor' ? 'editor' : 'owner'} in the team`,
+      data: { code: 'org_role_rule' },
+    })
+  }
   return org
 }

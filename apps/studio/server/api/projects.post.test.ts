@@ -48,7 +48,7 @@ function authedEvent(body: Record<string, unknown>): FakeEvent {
 }
 
 beforeEach(() => {
-  nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role: 'member' }] }
+  nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role: 'editor' }] }
 })
 
 describe('POST /api/projects — adgangsgaten', () => {

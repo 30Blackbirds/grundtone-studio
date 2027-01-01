@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
   const { actor, data } = requireAuthedRequest(event, bodySchema, await readBody(event))
   // Who may make a brand is a question for the team, as in POST /api/projects:
   // access to one brand alone is not enough.
-  await requireOrg(event, actor, access.organization.slug, 'member')
+  await requireOrg(event, actor, access.organization.slug, 'editor')
   await assertRoomForBrand(access.organization.id)
 
   const copy = await copyBrand(event, {

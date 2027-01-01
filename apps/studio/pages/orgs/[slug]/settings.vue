@@ -11,13 +11,12 @@
   const router = useRouter()
   const slug = computed(() => route.params.slug as string)
 
-  const { activeOrg, isOwner, canManageOrgMembers } = useOrgContext()
+  const { activeOrg, isOwner, canManageOrgMembers, refreshOrgs } = useOrgContext()
 
   const canAccess = computed(() => canManageOrgMembers.value)
-  // Studio has no way yet to rename a team it keeps itself, only the separate
-  // sign-in service has. A field that always fails is worse than none.
+  // Only the separate sign-in service can change the address of a team.
   const authMode = useAuthMode()
-  const canRename = computed(() => !ownsIdentity(authMode.value))
+  const ownTeam = computed(() => ownsIdentity(authMode.value))
 
   const orgName = ref(activeOrg.value?.name ?? '')
   const orgSlug = ref(slug.value)
@@ -39,10 +38,13 @@
     if (!activeOrg.value?.id || !canAccess.value) return
     saving.value = true
     saveError.value = null
-    const res = await organization.update({
-      organizationId: activeOrg.value.id,
-      data: { name: orgName.value, slug: orgSlug.value },
-    })
+    const { id } = activeOrg.value
+    const res = ownTeam.value
+      ? await orgWrites.rename(id, orgName.value)
+      : await organization.update({
+          organizationId: id,
+          data: { name: orgName.value, slug: orgSlug.value },
+        })
     saving.value = false
     if (res.error) {
       saveError.value = serverErrorText(t, res.error, 'orgSettings.error')
@@ -52,6 +54,7 @@
     if (orgSlug.value !== slug.value) {
       await router.replace(`/orgs/${orgSlug.value}/settings`)
     }
+    await refreshOrgs()
   }
 
   function askToDelete() {
@@ -86,9 +89,10 @@
     <template v-else>
       <section class="settings-part">
         <h2 class="m-0">{{ t('orgSettings.nameHeading') }}</h2>
-        <form v-if="canRename" class="flex flex-col gap-4" @submit.prevent="save">
+        <form class="flex flex-col gap-4" @submit.prevent="save">
           <GTInput v-model="orgName" :label="t('orgSettings.nameLabel')" required block />
           <GTInput
+            v-if="!ownTeam"
             v-model="orgSlug"
             :label="t('orgSettings.slugLabel')"
             :help-text="t('orgSettings.slugHelp')"
@@ -107,13 +111,6 @@
             </GTButton>
           </div>
         </form>
-        <template v-else>
-          <GTSummaryList>
-            <GTSummaryItem :label="t('orgSettings.nameLabel')">{{ activeOrg?.name }}</GTSummaryItem>
-            <GTSummaryItem :label="t('orgSettings.slugLabel')">{{ slug }}</GTSummaryItem>
-          </GTSummaryList>
-          <p class="m-0">{{ t('orgSettings.renameLater') }}</p>
-        </template>
       </section>
 
       <section v-if="isOwner" class="settings-part">

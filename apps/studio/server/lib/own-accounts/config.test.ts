@@ -69,6 +69,7 @@ describe('modes', () => {
     expect(authMode({ AUTH_MODE: 'local' })).toBe('local')
     expect(ownsIdentity({ AUTH_MODE: 'local' })).toBe(true)
     expect(ownsIdentity({ AUTH_MODE: 'oidc' })).toBe(true)
-    expect(ownsIdentity({})).toBe(false)
+    expect(ownsIdentity({})).toBe(true)
+    expect(ownsIdentity({ AUTH_ISSUER: 'https://auth.example.com' })).toBe(false)
   })
 })

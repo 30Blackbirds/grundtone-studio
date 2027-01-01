@@ -29,7 +29,7 @@ describe.skipIf(!DATABASE_URL)('org_member (real Postgres)', () => {
   })
 
   it('stores every role studio knows', async () => {
-    const roles = ['owner', 'manager', 'admin', 'member', 'billing']
+    const roles = ['owner', 'editor', 'viewer']
     await db
       .insert(schema.orgMember)
       .values(roles.map((role, i) => ({ organizationId: org, userId: `u-${i}`, role })))
@@ -44,7 +44,13 @@ describe.skipIf(!DATABASE_URL)('org_member (real Postgres)', () => {
   // question with two answers.
   it('refuses a second row for the same org and user', async () => {
     await expect(
-      db.insert(schema.orgMember).values({ organizationId: org, userId: 'u-0', role: 'member' }),
+      db.insert(schema.orgMember).values({ organizationId: org, userId: 'u-0', role: 'viewer' }),
+    ).rejects.toThrow()
+  })
+
+  it.each(['manager', 'admin', 'member', 'billing'])('refuses the old name %s', async (role) => {
+    await expect(
+      db.insert(schema.orgMember).values({ organizationId: org, userId: 'u-old', role }),
     ).rejects.toThrow()
   })
 

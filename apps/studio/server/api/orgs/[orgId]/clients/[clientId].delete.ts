@@ -16,7 +16,10 @@ export default defineEventHandler(async (event) => {
   const { orgId, clientId } = clientParams(event)
   await requireOrgRole(event, orgId, 'owner')
 
-  const deleted = await deleteClient(orgId, clientId)
+  const deleted = await deleteClient(orgId, clientId, {
+    actorUserId: event.context.auth?.sub,
+    actorEmail: event.context.auth?.email,
+  })
   await recordAuditEvent(event, {
     organizationId: orgId,
     action: 'client.deleted',

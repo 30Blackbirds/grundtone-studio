@@ -3,8 +3,8 @@ import { createError, getRouterParam, type H3Event } from 'h3'
 import { z } from 'zod'
 import { CLIENT_NAME_MAX } from '~~/lib/limits'
 import { db } from '~~/server/db'
-import { client, project } from '~~/server/db/schema'
-import { recordAuditEvent } from '~~/server/lib/audit'
+import { auditLog, client, clientMember, project } from '~~/server/db/schema'
+import { auditRow, recordAuditEvent, type AuditEventInput } from '~~/server/lib/audit'
 import { taken } from '~~/server/lib/brand-name'
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -115,7 +115,11 @@ export async function renameClient(organizationId: string, id: string, name: str
   }
 }
 
-export async function deleteClient(organizationId: string, id: string) {
+export async function deleteClient(
+  organizationId: string,
+  id: string,
+  by: Pick<AuditEventInput, 'actorUserId' | 'actorEmail'>,
+) {
   return db.transaction(async (tx) => {
     const held = await hold(tx, organizationId, id)
     const [{ n } = { n: 0 }] = await tx
@@ -123,6 +127,20 @@ export async function deleteClient(organizationId: string, id: string) {
       .from(project)
       .where(eq(project.clientId, id))
     if (n > 0) throw taken('client_not_empty', 'The client still has brands')
+    const given = await tx.delete(clientMember).where(eq(clientMember.clientId, id)).returning()
+    for (const m of given) {
+      await tx.insert(auditLog).values(
+        auditRow(null, {
+          ...by,
+          organizationId,
+          action: 'client.access_changed',
+          targetType: 'client',
+          targetId: id,
+          targetLabel: held.name,
+          before: { role: m.role, memberUserId: m.userId, memberEmail: m.memberEmail },
+        }),
+      )
+    }
     await tx.delete(client).where(eq(client.id, id))
     return held
   })

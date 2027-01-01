@@ -134,7 +134,7 @@ describe('projectInviteEmail', () => {
   }
 
   it('localizes the role label per locale', () => {
-    expect(projectInviteEmail(args, 'da').html).toContain('Redigerer')
+    expect(projectInviteEmail(args, 'da').html).toContain('Redaktør')
     expect(projectInviteEmail(args, 'en').html).toContain('Editor')
   })
 

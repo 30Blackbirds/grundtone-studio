@@ -66,16 +66,18 @@ done
 CDN_HOST=${BOOT_SMOKE_CDN_HOST:-cdn.grundtone.com}
 
 # AUTHORIZER has no default: a missing or unknown value is a refusal to start
-# (server/plugins/assert-runtime-flags.ts). The smoke sets the value
-# vitest.config.ts sets, 'pdp'. Every run below that is not about the flag gets
-# it, so a refusal can only be the one the run is testing.
+# (server/plugins/assert-runtime-flags.ts). Every run below that is not about the
+# flag gets it, so a refusal can only be the one the run is testing. The rest is
+# what own accounts, the default way to sign in, need to start.
 #
 # BOOT_SMOKE_EXTRA_ENV: env a layer's image needs on every run (an image built
 # with a Nuxt layer that has its own required switch), e.g.
 #   BOOT_SMOKE_EXTRA_ENV='-e SOME_LAYER_FLAG=on'
 # Split on whitespace; values must not contain spaces.
 read -r -a EXTRA_ENV <<<"${BOOT_SMOKE_EXTRA_ENV:-}"
-FLAGS=(-e AUTHORIZER=pdp ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"})
+FLAGS=(-e AUTHORIZER=local -e NUXT_PUBLIC_APP_URL="http://127.0.0.1:$PORT"
+  -e AUTH_SECRET=boot-smoke-only-not-a-secret-0123456789
+  ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"})
 
 # expect_refusal <suffix> <name the log must contain> <env args…>
 # Starts the image with the given env and passes only if it EXITS, non-zero,

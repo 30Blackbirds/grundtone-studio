@@ -125,10 +125,10 @@ describe.skipIf(!DATABASE_URL)('backfill from an export file (real Postgres)', (
       busyOrgs: [],
     })
     expect(await rows(a)).toEqual([
-      { userId: 'u-admin', role: 'admin' },
+      { userId: 'u-admin', role: 'editor' },
       { userId: 'u-owner', role: 'owner' },
     ])
-    expect(await rows(b)).toEqual([{ userId: 'u-billing', role: 'billing' }])
+    expect(await rows(b)).toEqual([{ userId: 'u-billing', role: 'viewer' }])
     const audit = await db
       .select({ action: schema.auditLog.action })
       .from(schema.auditLog)
@@ -193,21 +193,21 @@ describe.skipIf(!DATABASE_URL)('backfill from an export file (real Postgres)', (
     j.memberTotal = 2
     await db
       .insert(schema.orgMember)
-      .values({ organizationId: b, userId: 'u-route', role: 'member' })
+      .values({ organizationId: b, userId: 'u-route', role: 'viewer' })
     const { source } = await sourceFor(bytesOf(j))
     const c = await sync.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
     expect(c).toMatchObject({ inserted: 2, unproven: [] })
-    expect(await rows(b)).toEqual([{ userId: 'u-route', role: 'member' }])
+    expect(await rows(b)).toEqual([{ userId: 'u-route', role: 'viewer' }])
     expect((await rows(a)).length).toBe(2)
   })
 
   it('a comma-separated role: the highest known role is inserted and counted', async () => {
     const j = green()
-    j.orgs[1]!.members[0]!.role = 'billing,member'
+    j.orgs[1]!.members[0]!.role = 'billing,admin'
     const { source } = await sourceFor(bytesOf(j))
     const c = await sync.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
     expect(c).toMatchObject({ inserted: 3, multipleRoles: 1 })
-    expect(await rows(b)).toEqual([{ userId: 'u-billing', role: 'member' }])
+    expect(await rows(b)).toEqual([{ userId: 'u-billing', role: 'editor' }])
   })
 
   it('an empty userId: refused, nothing written', async () => {
@@ -282,7 +282,7 @@ describe.skipIf(!DATABASE_URL)('backfill from an export file (real Postgres)', (
       await event(a, 'member.left', 'u-left')
       const { source } = await sourceFor(bytesOf(withLeaver()))
       const c = await sync.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
-      expect(await rows(a)).toEqual([{ userId: 'u-stay', role: 'member' }])
+      expect(await rows(a)).toEqual([{ userId: 'u-stay', role: 'viewer' }])
       expect(c.fenced).toEqual([{ orgId: a, userId: 'u-left' }])
       expect(c.inserted).toBe(2)
     })
@@ -291,8 +291,8 @@ describe.skipIf(!DATABASE_URL)('backfill from an export file (real Postgres)', (
       const { source } = await sourceFor(bytesOf(withLeaver()))
       const c = await sync.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
       expect(await rows(a)).toEqual([
-        { userId: 'u-left', role: 'admin' },
-        { userId: 'u-stay', role: 'member' },
+        { userId: 'u-left', role: 'editor' },
+        { userId: 'u-stay', role: 'viewer' },
       ])
       expect(c.fenced).toEqual([])
     })
@@ -326,7 +326,7 @@ describe.skipIf(!DATABASE_URL)('backfill from an export file (real Postgres)', (
         await event(a, action, 'u-left')
         const { source } = await sourceFor(bytesOf(withLeaver()))
         const c = await sync.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
-        expect(await rows(a)).toEqual([{ userId: 'u-stay', role: 'member' }])
+        expect(await rows(a)).toEqual([{ userId: 'u-stay', role: 'viewer' }])
         expect(c.fenced).toEqual([{ orgId: a, userId: 'u-left' }])
       },
     )
@@ -340,7 +340,7 @@ describe.skipIf(!DATABASE_URL)('backfill from an export file (real Postgres)', (
         { orgId: a, userId: 'u-stay' },
         { orgId: a, userId: 'u-left' },
       ])
-      expect(await rows(b)).toEqual([{ userId: 'u-billing', role: 'billing' }])
+      expect(await rows(b)).toEqual([{ userId: 'u-billing', role: 'viewer' }])
     })
 
     it('a dry run names the same members and writes nothing', async () => {

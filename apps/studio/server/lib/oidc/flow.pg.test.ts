@@ -263,7 +263,7 @@ describe.skipIf(!DATABASE_URL)('OIDC login flow (fake IdP, real Postgres)', () =
       expect(
         (await completeLogin(db, cfg, callback(state), state)).claims.roleValues,
       ).toBeUndefined()
-      const mapped = { ...cfg, roleMapping: parseRoleMapping('groups', 'admins=acme:admin') }
+      const mapped = { ...cfg, roleMapping: parseRoleMapping('groups', 'admins=acme:editor') }
       ;({ state, nonce } = await begin())
       idp.next = { nonce, claims: { groups: ['admins', 7, 'staff'] } }
       expect((await completeLogin(db, mapped, callback(state), state)).claims.roleValues).toEqual([

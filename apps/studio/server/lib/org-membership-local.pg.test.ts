@@ -205,7 +205,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         const o = await newOrg(owner)
         await db
           .insert(schema.orgMember)
-          .values({ organizationId: o.id, userId: member.id, role: 'member' })
+          .values({ organizationId: o.id, userId: member.id, role: 'viewer' })
 
         const call = (
           u: { id: string; email: string },
@@ -214,9 +214,9 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         ) =>
           deps(u).then((d) =>
             fn === 'role'
-              ? ops.changeMemberRole(d, ev(u), 'admin', o.id, target, 'member')
+              ? ops.changeMemberRole(d, ev(u), 'owner', o.id, target, 'viewer')
               : fn === 'remove'
-                ? ops.removeMember(d, ev(u), 'admin', o.id, target)
+                ? ops.removeMember(d, ev(u), 'owner', o.id, target)
                 : fn === 'leave'
                   ? ops.leaveOrganization(d, ev(u), u.id, o.id)
                   : ops.deleteOrganization(d, ev(u), o.id),
@@ -240,7 +240,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         const o = await newOrg(owner)
         await db
           .insert(schema.orgMember)
-          .values({ organizationId: o.id, userId: member.id, role: 'member' })
+          .values({ organizationId: o.id, userId: member.id, role: 'viewer' })
         await ops.changeMemberRole(await deps(owner), ev(owner), 'owner', o.id, member.id, 'owner')
         expect(
           (await lookup.lookupOrgById(ev(owner), o.id))!.members!.map((m) => m.role).sort(),
@@ -258,7 +258,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         const o = await newOrg(owner)
         const res = await ops.inviteMember(await deps(owner), ev(owner), 'owner', o.id, {
           email: invitee.email.toUpperCase(),
-          role: 'admin',
+          role: 'editor',
         })
         expect(JSON.stringify(res)).not.toMatch(/token/i)
         expect(sent).toHaveLength(1)
@@ -266,7 +266,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         const token = sent[0]!.text.match(
           /https:\/\/studio\.example\.com\/invitations\/([\w-]+)/,
         )![1]!
-        expect(await accept(invitee, token)).toEqual({ organizationId: o.id, role: 'admin' })
+        expect(await accept(invitee, token)).toEqual({ organizationId: o.id, role: 'editor' })
         expect(await status(accept(invitee, token))).toBe(404)
       })
 
@@ -277,7 +277,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         const o = await newOrg(owner)
         await ops.inviteMember(await deps(owner), ev(owner), 'owner', o.id, {
           email: unverified.email,
-          role: 'member',
+          role: 'viewer',
         })
         const token = sent[0]!.text.match(/invitations\/([\w-]+)/)![1]!
         expect(await status(accept(thief, token))).toBe(404)
@@ -296,22 +296,15 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'])(
         const o = await newOrg(owner)
         await db
           .insert(schema.orgMember)
-          .values({ organizationId: o.id, userId: member.id, role: 'member' })
+          .values({ organizationId: o.id, userId: member.id, role: 'viewer' })
         const invite = (u: { id: string; email: string }) =>
           deps(u).then((d) =>
-            ops.inviteMember(d, ev(u), 'admin', o.id, { email: 'x@example.com', role: 'member' }),
+            ops.inviteMember(d, ev(u), 'owner', o.id, { email: 'x@example.com', role: 'viewer' }),
           )
         expect(await status(invite(member))).toBe(403)
         expect(await status(invite(outsider))).toBe(404)
         expect(sent).toEqual([])
       })
-    })
-
-    it('assignableRoles adds owner, and not in better-auth mode', async () => {
-      const { assignableRoles } = await import('./org-membership-input')
-      expect(assignableRoles()).toContain('owner')
-      vi.stubEnv('AUTH_MODE', '')
-      expect(assignableRoles()).not.toContain('owner')
     })
   },
 )

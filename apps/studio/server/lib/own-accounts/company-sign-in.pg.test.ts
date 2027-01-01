@@ -69,7 +69,7 @@ async function invitation(email: string) {
   orgIds.push(team)
   await db.insert(schema.organization).values({ id: team, name: 'Sonic Youth', slug: team })
   await db.insert(schema.orgMember).values({ organizationId: team, userId: id, role: 'owner' })
-  const made = await createInvitation(db, { id, email: owner }, team, { email, role: 'member' })
+  const made = await createInvitation(db, { id, email: owner }, team, { email, role: 'viewer' })
   return { team, token: made.token }
 }
 const waiting = (team: string) =>

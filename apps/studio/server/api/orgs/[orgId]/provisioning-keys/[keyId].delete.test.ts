@@ -14,12 +14,9 @@ vi.mock('drizzle-orm', () => ({
 
 let orgRole: string | null = 'owner'
 vi.mock('~~/server/lib/project-access', () => {
-  const ORG_ROLES = ['billing', 'member', 'admin', 'manager', 'owner'] as const
+  const ORG_ROLES = ['viewer', 'editor', 'owner'] as const
   return {
     ORG_ROLES,
-    orgRoleHelpers: {
-      canCreateProjects: (r: string) => r === 'owner' || r === 'manager' || r === 'admin',
-    },
     requireOrgRole: (_e: unknown, organizationId: string, min: string) => {
       if (!orgRole || ORG_ROLES.indexOf(orgRole as never) < ORG_ROLES.indexOf(min as never)) {
         throw Object.assign(new Error(`Requires org:${min}`), { statusCode: 403 })
@@ -90,12 +87,11 @@ beforeEach(() => {
 })
 
 describe('who may revoke', () => {
-  it.each(['owner', 'manager', 'admin'])('%s can revoke', async (role) => {
-    orgRole = role
+  it('an owner can revoke', async () => {
     await expect(call()).resolves.toMatchObject({ id: 'k-1' })
   })
 
-  it.each(['member', 'billing'])('%s is refused, and nothing is written', async (role) => {
+  it.each(['editor', 'viewer'])('%s is refused, and nothing is written', async (role) => {
     orgRole = role
     await expect(call()).rejects.toMatchObject({ statusCode: 403 })
     expect(lastWhere).toBeNull()

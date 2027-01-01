@@ -25,7 +25,6 @@
       const item = mainNav({
         slug: activeSlug.value,
         isMember: true,
-        canViewProjects: true,
         canManageOrgMembers: true,
       }).find((i) => isCurrentNavItem(i, route.path))
       const section = route.path === '/account' ? t('account.title') : item && t(item.labelKey)

@@ -174,14 +174,16 @@ describe.skipIf(!DATABASE_URL)('deleteBrand', () => {
     expect(forgotten).toEqual([[mine.id, expect.arrayContaining(mine.hashes)]])
     expect(counted).toEqual([organizationId])
 
-    await vi.waitFor(() => expect(removed).toHaveLength(4))
+    await vi.waitFor(() => expect(removed).toHaveLength(5))
     expect([...files].filter((f) => f.includes(mine.id))).toEqual([])
     expect([...files].filter((f) => f.includes(other.id))).toHaveLength(3)
     expect(purged).toEqual([['pk_live_1', 'sk_live_2']])
     expect(removed).toEqual(
       expect.arrayContaining([
         { kind: 'user', id: guest, role: 'viewer' },
+        // Brands from before the three roles made their maker an admin.
         { kind: 'user', id: 'maker', role: 'admin' },
+        { kind: 'user', id: 'maker', role: 'editor' },
         { kind: 'machine', id: expect.any(String), role: 'editor' },
         { kind: 'org', id: organizationId },
       ]),

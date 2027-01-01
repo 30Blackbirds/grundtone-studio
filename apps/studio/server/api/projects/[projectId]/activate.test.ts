@@ -140,7 +140,7 @@ beforeEach(() => {
     userId: SESSION.user.id,
     project: PROJECT,
     organization: ORG,
-    role: 'admin',
+    role: 'owner',
     source: 'org',
     orgRole: 'owner',
     projectRole: null,

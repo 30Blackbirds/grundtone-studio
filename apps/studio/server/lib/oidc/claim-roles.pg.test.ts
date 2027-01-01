@@ -80,17 +80,17 @@ describe.skipIf(!DATABASE_URL)('claim -> org role sync (real Postgres)', () => {
       const u = await user()
       await db
         .insert(schema.orgMember)
-        .values({ organizationId: a.id, userId: u.id, role: 'member' })
-      const m = parseRoleMapping('groups', `admins=${a.slug}:admin`)!
+        .values({ organizationId: a.id, userId: u.id, role: 'viewer' })
+      const m = parseRoleMapping('groups', `admins=${a.slug}:editor`)!
       await sync.syncClaimRoles(db, m, u.id, ['admins'])
-      expect(await roleIn(a.id, u.id)).toBe('member')
+      expect(await roleIn(a.id, u.id)).toBe('viewer')
       await sync.syncClaimRoles(db, m, u.id, [])
-      expect(await roleIn(a.id, u.id)).toBe('member')
+      expect(await roleIn(a.id, u.id)).toBe('viewer')
     })
 
     it('an owner is never touched, even one the claim also names', async () => {
       const a = await org()
-      const m = parseRoleMapping('groups', `admins=${a.slug}:member`)!
+      const m = parseRoleMapping('groups', `admins=${a.slug}:viewer`)!
       // Even if the row carries a claim marker (it can, once a claim member is
       // handed ownership), an owner is left alone.
       await db.insert(schema.orgMemberClaim).values({ organizationId: a.id, userId: a.owner.id })
@@ -103,7 +103,7 @@ describe.skipIf(!DATABASE_URL)('claim -> org role sync (real Postgres)', () => {
     it('values not in the map grant nothing, and an unknown org slug is ignored', async () => {
       const a = await org()
       const u = await user()
-      const m = parseRoleMapping('groups', `admins=${a.slug}:admin,ghosts=no-such-org:admin`)!
+      const m = parseRoleMapping('groups', `admins=${a.slug}:editor,ghosts=no-such-org:editor`)!
       expect(await sync.syncClaimRoles(db, m, u.id, ['everyone', 'ghosts'])).toEqual({
         added: [],
         changed: [],
@@ -118,23 +118,23 @@ describe.skipIf(!DATABASE_URL)('claim -> org role sync (real Postgres)', () => {
       const u = await user()
       await db
         .insert(schema.orgMember)
-        .values({ organizationId: b.id, userId: u.id, role: 'admin' })
-      const m = parseRoleMapping('groups', `admins=${a.slug}:admin`)!
+        .values({ organizationId: b.id, userId: u.id, role: 'editor' })
+      const m = parseRoleMapping('groups', `admins=${a.slug}:editor`)!
       await sync.syncClaimRoles(db, m, u.id, ['admins'])
       await sync.syncClaimRoles(db, m, u.id, [])
-      expect(await roleIn(b.id, u.id)).toBe('admin')
+      expect(await roleIn(b.id, u.id)).toBe('editor')
     })
   })
 
   it('grants, upgrades to the highest named role, and withdraws when the value is gone', async () => {
     const a = await org()
     const u = await user()
-    const m = parseRoleMapping('groups', `staff=${a.slug}:member,leads=${a.slug}:manager`)!
+    const m = parseRoleMapping('groups', `staff=${a.slug}:viewer,leads=${a.slug}:editor`)!
     expect((await sync.syncClaimRoles(db, m, u.id, ['staff'])).added).toEqual([a.id])
-    expect(await roleIn(a.id, u.id)).toBe('member')
+    expect(await roleIn(a.id, u.id)).toBe('viewer')
     expect(await marked(a.id, u.id)).toBe(true)
     expect((await sync.syncClaimRoles(db, m, u.id, ['staff', 'leads'])).changed).toEqual([a.id])
-    expect(await roleIn(a.id, u.id)).toBe('manager')
+    expect(await roleIn(a.id, u.id)).toBe('editor')
     expect((await sync.syncClaimRoles(db, m, u.id, [])).removed).toEqual([a.id])
     expect(await roleIn(a.id, u.id)).toBeNull()
     expect(await marked(a.id, u.id)).toBe(false)
@@ -153,25 +153,25 @@ describe.skipIf(!DATABASE_URL)('claim -> org role sync (real Postgres)', () => {
   it('Studio wins: a role changed in Studio stops being managed by the claim', async () => {
     const a = await org()
     const u = await user()
-    const m = parseRoleMapping('groups', `staff=${a.slug}:member`)!
+    const m = parseRoleMapping('groups', `staff=${a.slug}:viewer`)!
     await sync.syncClaimRoles(db, m, u.id, ['staff'])
-    await orgs.changeMemberRole(db, a.owner, a.id, u.id, 'admin')
+    await orgs.changeMemberRole(db, a.owner, a.id, u.id, 'editor')
     expect(await marked(a.id, u.id)).toBe(false)
     await sync.syncClaimRoles(db, m, u.id, [])
-    expect(await roleIn(a.id, u.id)).toBe('admin')
+    expect(await roleIn(a.id, u.id)).toBe('editor')
   })
 
   it("an accepted invitation also makes the row Studio's", async () => {
     const a = await org()
     const u = await user()
-    const m = parseRoleMapping('groups', `staff=${a.slug}:member`)!
+    const m = parseRoleMapping('groups', `staff=${a.slug}:viewer`)!
     await sync.syncClaimRoles(db, m, u.id, ['staff'])
-    const inv = await orgs.createInvitation(db, a.owner, a.id, { email: u.email, role: 'billing' })
+    const inv = await orgs.createInvitation(db, a.owner, a.id, { email: u.email, role: 'viewer' })
     await orgs.acceptInvitation(db, { ...u, emailVerified: true }, inv.token, {
       requireEmailVerified: true,
     })
     expect(await marked(a.id, u.id)).toBe(false)
     await sync.syncClaimRoles(db, m, u.id, [])
-    expect(await roleIn(a.id, u.id)).toBe('member')
+    expect(await roleIn(a.id, u.id)).toBe('viewer')
   })
 })

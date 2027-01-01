@@ -13,7 +13,7 @@ export const AUDIT_EXPORT_MAX_ROWS = 10_000
 
 defineRouteMeta({
   openAPI: {
-    summary: 'CSV-eksport af org-audit-log med samme filtre som listen (kun manager/owner).',
+    summary: 'CSV-eksport af org-audit-log med samme filtre som listen (kun owner).',
     description:
       'Eksporterer HELE den filtrerede historik (ikke kun indlæste rækker) som semikolon-separeret CSV. ' +
       'Afviser med 413 over AUDIT_EXPORT_MAX_ROWS i stedet for at afkorte. Selve eksporten registreres ' +
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   if (!orgId) throw createError({ statusCode: 400 })
 
   // Same gate as the list: managers and owners only.
-  await requireOrgRole(event, orgId, 'manager')
+  await requireOrgRole(event, orgId, 'owner')
 
   const parsed = auditFilterSchema.safeParse(getQuery(event))
   if (!parsed.success) {

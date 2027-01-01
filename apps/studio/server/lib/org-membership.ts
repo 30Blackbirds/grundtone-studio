@@ -6,11 +6,20 @@ import type { Db } from '../db'
 import * as schema from '../db/schema'
 import { auditLog, client, orgMember, project } from '../db/schema'
 import { auditRow, type AuditEventInput } from './audit'
-import { canAssignRole, canManageMember, ORG_WRITE_CREDENTIAL_HEADER } from './org-membership-input'
+import { mayManagePeople, ORG_WRITE_CREDENTIAL_HEADER } from './org-membership-input'
 import { recordOrgWriteIncomplete } from './metrics'
+import { removeProjectLink } from './authorizer'
 import { ownsIdentity } from './oidc/config'
 import * as local from './org-membership-local'
-import { ORG_ROLES, orgRoleHelpers, type OrgRole } from './project-access'
+import type { OrgPerson } from './org-lookup'
+import { brandReach, endInvitations, endReach } from './reach'
+import {
+  atLeast,
+  SERVICE_BRAND_ROLE,
+  SERVICE_TEAM_ROLE,
+  teamRoleFrom,
+  type Role,
+} from '../../utils/roles'
 
 // Studio's writes of org membership. Every change of who holds which org role
 // goes through here, so that org_member always follows it.
@@ -33,9 +42,8 @@ import { ORG_ROLES, orgRoleHelpers, type OrgRole } from './project-access'
 //            is called. Auth refuses (4xx): the removed row is put back. Auth's
 //            answer is unknown (network, 5xx, where auth may have committed):
 //            the row stays removed, 502 `auth_pending`. Auth said yes: for a role
-//            change the new role is written now, after auth agreed, so a right
-//            the new role adds (admin -> billing gains billing) is never held
-//            before auth holds it. Any failure after the first commit leaves too
+//            change the new role is written now, after auth agreed, so it is
+//            never held before auth holds it. Any failure after the first commit leaves too
 //            little access, never too much.
 //
 // CONCURRENCY: the claim above holds only because writes on one org's members
@@ -74,7 +82,7 @@ export interface MembershipDeps {
   /** The org an invitation belongs to, from auth; null when auth has no such invitation. */
   invitationOrg: (invitationId: string) => Promise<string | null>
   /** Auth's view of an org's members, to learn whom a member id names. */
-  members: (orgId: string) => Promise<Array<{ id: string; userId: string; role: string }> | null>
+  members: (orgId: string) => Promise<OrgPerson[] | null>
   /** Overrides ORG_LOCK_LIMITS (tests). */
   lockLimits?: OrgLockLimits
   /** Wraps the locked connection's database (tests: to make one write fail). */
@@ -154,32 +162,8 @@ function authError(err: unknown): never {
   throw err
 }
 
-// What a role can do, from the same rules studio decides by: project rights
-// from the permissions model, org rights from orgRoleHelpers.
-function rights(role: OrgRole): Set<string> {
-  const r = new Set<string>()
-  if (orgRoleHelpers.canViewProjects(role)) r.add('project:view')
-  if (role === 'owner' || role === 'manager') r.add('project:edit').add('project:admin')
-  // Managing members follows the RANK rule the routes enforce
-  // (org-membership-input.ts canManageMember): admin and above may manage the
-  // ranks below them. That rule decides who may; this set only decides whether
-  // a role change takes rights away, and must agree with it.
-  if (role === 'owner' || role === 'manager' || role === 'admin') r.add('org:members')
-  if (orgRoleHelpers.canManageBilling(role)) r.add('org:billing')
-  if (orgRoleHelpers.canCreateProjects(role)) r.add('org:create_projects')
-  if (role === 'owner') r.add('org:delete')
-  return r
-}
-
 /** True when `to` keeps every right `from` had: the change only adds. */
-export function onlyAdds(from: OrgRole, to: OrgRole): boolean {
-  const target = rights(to)
-  return [...rights(from)].every((x) => target.has(x))
-}
-
-export function isOrgRole(role: unknown): role is OrgRole {
-  return typeof role === 'string' && (ORG_ROLES as readonly string[]).includes(role)
-}
+export const onlyAdds = (from: Role, to: Role): boolean => atLeast(to, from)
 
 async function grant<T>(
   deps: MembershipDeps,
@@ -462,12 +446,8 @@ function forbidden(reason: string): never {
   throw createError({ statusCode: 403, statusMessage: reason, data: { code: 'org_role_rule' } })
 }
 
-// The members page's rules (org-membership-input.ts). A role studio does not
-// know counts as owner-rank: only an owner may touch it.
-function assertMayManage(actorRole: OrgRole, current: string) {
-  if (!canManageMember(actorRole, isOrgRole(current) ? current : 'owner')) {
-    forbidden('Requires a higher org role than the member has')
-  }
+function assertMayManage(actorRole: Role) {
+  if (!mayManagePeople(actorRole)) forbidden('Requires the role owner in the team')
 }
 
 // ─── the operations ──────────────────────────────────────────────────────────
@@ -523,27 +503,23 @@ export async function acceptInvitation(
       async (tx, res) => {
         const m = res?.member
         // The role is the one auth recorded, never one from the request.
-        if (
-          !m?.organizationId ||
-          m.organizationId !== orgId ||
-          m.userId !== actorId ||
-          !isOrgRole(m.role)
-        ) {
+        const role = teamRoleFrom(m?.role)
+        if (!m?.organizationId || m.organizationId !== orgId || m.userId !== actorId || !role) {
           badAnswer('accept-invitation')
         }
         await tx
           .insert(orgMember)
-          .values({ organizationId: m.organizationId, userId: actorId, role: m.role })
+          .values({ organizationId: m.organizationId, userId: actorId, role })
           .onConflictDoUpdate({
             target: [orgMember.organizationId, orgMember.userId],
-            set: { role: m.role },
+            set: { role },
           })
         return {
           organizationId: m.organizationId,
           action: 'member.invite_accepted',
           targetType: 'invitation',
           targetId: invitationId,
-          after: { role: m.role },
+          after: { role },
         }
       },
       event,
@@ -551,21 +527,36 @@ export async function acceptInvitation(
   )
 }
 
+export async function renameOrganization(event: H3Event, orgId: string, name: string) {
+  // The sign-in service keeps the names of its own teams, and the page asks it there.
+  if (!ownsIdentity()) throw createError({ statusCode: 404 })
+  const { db } = await import('../db')
+  return local.renameOrganizationLocal(db, event, orgId, name)
+}
+
+export async function declineInvitation(event: H3Event, invitationId: string) {
+  // The sign-in service has its own way to say no, which the page uses there.
+  if (!ownsIdentity()) throw createError({ statusCode: 404 })
+  const { db } = await import('../db')
+  return local.declineInvitationLocal(db, event, invitationId)
+}
+
 export async function changeMemberRole(
   deps: MembershipDeps,
   event: H3Event,
-  actorRole: OrgRole,
+  actorRole: Role,
   orgId: string,
   memberId: string,
-  role: OrgRole,
+  role: Role | null,
 ) {
   if (ownsIdentity()) return local.changeMemberRoleLocal(deps.db, event, orgId, memberId, role)
+  if (role === null) local.reachUnsupported()
   return withOrgLock(deps, orgId, async (deps) => {
     const m = await memberOf(deps, orgId, memberId)
-    assertMayManage(actorRole, m.role)
-    if (!canAssignRole(actorRole, role)) forbidden('Requires a higher org role than the one given')
-    const from = isOrgRole(m.role) ? m.role : null
-    const body = { memberId, role, organizationId: orgId }
+    assertMayManage(actorRole)
+    const from = m.role
+    if (from === role) return { ok: true }
+    const body = { memberId, role: SERVICE_TEAM_ROLE[role], organizationId: orgId }
     const entry: AuditEventInput = {
       organizationId: orgId,
       action: 'member.role_changed',
@@ -580,9 +571,7 @@ export async function changeMemberRole(
         .values({ organizationId: orgId, userId: m.userId, role })
         .onConflictDoUpdate({ target: [orgMember.organizationId, orgMember.userId], set: { role } })
     }
-    // A role studio does not know is treated as holding every right, so any
-    // change away from it takes the revoke path.
-    if (from && onlyAdds(from, role)) {
+    if (onlyAdds(from, role)) {
       return grant(
         deps,
         'update-member-role',
@@ -606,23 +595,45 @@ export async function changeMemberRole(
   })
 }
 
+/**
+ * Single brands end with the role in the team. The permissions service is told first: if
+ * it does not answer, the brand still shows the person, and can be taken away there.
+ */
+async function endBrandAccess(
+  tx: Tx,
+  event: H3Event,
+  orgId: string,
+  { userId, user }: Pick<OrgPerson, 'userId' | 'user'>,
+) {
+  // First: an invitation being accepted right now is waited for, and then ended below.
+  if (user?.email) await endInvitations(tx, orgId, user.email)
+  for (const { id, role } of await brandReach(tx, orgId, userId)) {
+    await removeProjectLink(id, { kind: 'user', id: userId, role: SERVICE_BRAND_ROLE[role] })
+  }
+  await endReach(tx, orgId, userId, {
+    actorUserId: event.context.auth?.sub,
+    actorEmail: event.context.auth?.email,
+  })
+}
+
 export async function removeMember(
   deps: MembershipDeps,
   event: H3Event,
-  actorRole: OrgRole,
+  actorRole: Role,
   orgId: string,
   memberId: string,
 ) {
   if (ownsIdentity()) return local.removeMemberLocal(deps.db, event, orgId, memberId)
   return withOrgLock(deps, orgId, async (deps) => {
     const m = await memberOf(deps, orgId, memberId)
-    assertMayManage(actorRole, m.role)
+    assertMayManage(actorRole)
     return revoke(
       deps,
       'remove-member',
       { memberIdOrEmail: memberId, organizationId: orgId },
       {
         remove: deleteRow(orgId, m.userId),
+        apply: (tx) => endBrandAccess(tx, event, orgId, m),
         entry: {
           organizationId: orgId,
           action: 'member.removed',
@@ -648,7 +659,8 @@ export async function leaveOrganization(
   // before any connection or lock is taken (Sikkerhed C2: leave has no role
   // check, so it must not let anyone hold the org's lock).
   const members = await deps.members(orgId)
-  if (!members?.some((m) => m.userId === actorId)) {
+  const me = members?.find((m) => m.userId === actorId)
+  if (!me) {
     throw createError({ statusCode: 404, statusMessage: 'Not a member of this organization' })
   }
   return withOrgLock(deps, orgId, async (deps) => {
@@ -658,6 +670,7 @@ export async function leaveOrganization(
       { organizationId: orgId },
       {
         remove: deleteRow(orgId, actorId),
+        apply: (tx) => endBrandAccess(tx, event, orgId, me),
         entry: {
           organizationId: orgId,
           action: 'member.left',
@@ -679,7 +692,7 @@ export async function transferOwnership(
   event: H3Event,
   orgId: string,
   targetUserId: string,
-  stepDownTo?: OrgRole,
+  stepDownTo?: Role,
 ) {
   if (!ownsIdentity()) throw createError({ statusCode: 404 })
   return local.transferOwnershipLocal(deps.db, event, orgId, targetUserId, stepDownTo)
@@ -728,19 +741,26 @@ export async function deleteOrganization(deps: MembershipDeps, event: H3Event, o
 export async function inviteMember(
   deps: MembershipDeps,
   event: H3Event,
-  actorRole: OrgRole,
+  actorRole: Role,
   orgId: string,
-  input: { email: string; role: OrgRole; resend?: boolean },
+  input: InviteInput,
 ) {
   if (ownsIdentity()) return local.inviteMemberLocal(deps.db, event, orgId, input)
-  if (!canAssignRole(actorRole, input.role))
-    forbidden('Requires a higher org role than the one given')
+  assertMayManage(actorRole)
+  // The sign-in service knows only whole teams.
+  if (input.clientIds || input.projectIds) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Access to chosen clients or brands needs accounts in Studio',
+      data: { code: 'reach_unsupported' },
+    })
+  }
   return grant<{ id?: string }>(
     deps,
     'invite-member',
     {
       email: input.email,
-      role: input.role,
+      role: SERVICE_TEAM_ROLE[input.role],
       organizationId: orgId,
       ...(input.resend ? { resend: true } : {}),
     },
@@ -754,6 +774,14 @@ export async function inviteMember(
     }),
     event,
   )
+}
+
+export interface InviteInput {
+  email: string
+  role: Role
+  resend?: boolean
+  clientIds?: string[]
+  projectIds?: string[]
 }
 
 const MIN_CREDENTIAL_BYTES = 32
