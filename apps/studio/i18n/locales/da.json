@@ -1193,7 +1193,7 @@
       "pk": "Til en app (pk_): læser det publicerede tema. Den er lavet til at kunne ses i din kode og i webadresser, og den kan ikke ændre noget.",
       "test": "En testnøgle til en app viser kladden, så snart den er gemt. Uden en kladde viser den det publicerede tema. Brug den aldrig i den app, andre bruger.",
       "sk": "Til en server (sk_): kan ændre temaet gennem API’et, fx fra et build. Gem den sammen med dine andre hemmeligheder, aldrig i koden.",
-      "domains": "Domæner holder andre sites fra at bruge nøglen i en browser. De tjekkes kun, når browseren sender sin adresse. Det gør den for skrifttyper og scripts, men ikke for et link til et stylesheet. Nøglen er derfor ikke hemmelig."
+      "domains": "Domæner holder andre sites fra at bruge nøglen i en browser. De tjekkes kun, når browseren sender sin adresse. Det gør den for scripts og næsten altid for skrifttyper, men ikke for et link til et stylesheet. Nøglen er derfor ikke hemmelig."
     }
   },
   "legalCookies": {
