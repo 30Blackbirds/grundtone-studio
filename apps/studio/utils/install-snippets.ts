@@ -9,6 +9,9 @@
 // plugin applies the brand only after JavaScript has run, so it is offered
 // for single-page apps only.
 //
+// The code for each framework is also in examples/, where it is built and looked at
+// in a browser. Change both: the unit test holds them together.
+//
 // The link must stay a <link>: the @font-face URLs inside tokens.css are
 // relative and resolve against /k/{key}/, which an inlined <style> breaks.
 
@@ -20,7 +23,8 @@ export interface InstallSnippetInput {
   sampleKey: string
 }
 
-export type InstallSnippetId = 'scriptTag' | 'vue' | 'nuxt' | 'next' | 'react' | 'svelte'
+export type InstallSnippetId =
+  'scriptTag' | 'vue' | 'nuxt' | 'next' | 'react' | 'svelte' | 'angular'
 
 /** Marks where a snippet's single-page-app alternative starts. */
 export const SPA_ONLY_MARKER = 'SPA only'
@@ -94,7 +98,7 @@ export const curlSnippet = ({ cdnBase, sampleKey }: InstallSnippetInput) =>
   `curl ${cdnBase}/k/${sampleKey}/tokens.json`
 
 /** Guide snippets that import the client package. */
-export const NEEDS_PACKAGE: readonly InstallSnippetId[] = ['vue', 'react', 'svelte']
+export const NEEDS_PACKAGE: readonly InstallSnippetId[] = ['vue', 'react', 'svelte', 'angular']
 
 export function installSnippets({
   cdnBase,
@@ -146,23 +150,39 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   )
 }`,
-    react: `// src/main.tsx — single-page app
+    react: `// src/main.tsx
+import { createRoot } from 'react-dom/client'
 import { loadByApiKey } from '@grundtone/saas-client'
+import { App } from './App'
 
 loadByApiKey({
   apiKey: '${sampleKey}',
   cdnBase: '${cdnBase}',
 }).catch((err) => console.warn('grundtone init failed', err))
 
-// then render your app — components inherit the CSS variables
-// from :root automatically`,
-    svelte: `// src/app.ts
+createRoot(document.getElementById('app')!).render(<App />)`,
+    svelte: `// src/main.ts
+import { mount } from 'svelte'
 import { loadByApiKey } from '@grundtone/saas-client'
+import App from './App.svelte'
 
 loadByApiKey({
   apiKey: '${sampleKey}',
   cdnBase: '${cdnBase}',
-}).catch((err) => console.warn('grundtone init failed', err))`,
+}).catch((err) => console.warn('grundtone init failed', err))
+
+mount(App, { target: document.getElementById('app')! })`,
+    angular: `// src/main.ts
+import { bootstrapApplication } from '@angular/platform-browser'
+import { loadByApiKey } from '@grundtone/saas-client'
+import { App } from './app'
+
+loadByApiKey({
+  apiKey: '${sampleKey}',
+  cdnBase: '${cdnBase}',
+}).catch((err) => console.warn('grundtone init failed', err))
+
+bootstrapApplication(App).catch((err) => console.error(err))`,
     sri: `<script
   src="${cdnBase}/client/v${SDK_CONTRACT_VERSION}.js"
   integrity="sha384-<hash from ${cdnBase}/client/v${SDK_CONTRACT_VERSION}.js.sri>"

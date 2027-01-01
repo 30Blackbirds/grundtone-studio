@@ -175,7 +175,7 @@
     "intro": "Vælg, hvad din app er bygget med, og kopiér koden.",
     "scriptTag": "Almindelig HTML",
     "keyNoticeHeading": "Du skal bruge en nøgle",
-    "keyNoticeBody": "Lav en i Studio: åbn brandet, og vælg Nøgler. Sæt den ind dér, hvor koden siger din nøgle.",
+    "keyNoticeBody": "Lav en i Studio: åbn brandet, og vælg Apps og nøgler. Sæt den ind dér, hvor koden siger din nøgle.",
     "keyNoticeLink": "Åbn Studio",
     "sriHeading": "Bliv på én version",
     "sriBody": "Adressen med et versionsnummer ændrer sig aldrig. Med hashen afviser browseren en fil, der er ændret. Hashen ligger på samme adresse med .sri til sidst.",

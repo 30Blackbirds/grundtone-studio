@@ -175,7 +175,7 @@
     "intro": "Choose what your app is built with, and copy the code.",
     "scriptTag": "Plain HTML",
     "keyNoticeHeading": "You need a key",
-    "keyNoticeBody": "Make one in Studio: open the brand and choose Keys. Put it where the code says your key.",
+    "keyNoticeBody": "Make one in Studio: open the brand and choose Apps and keys. Put it where the code says your key.",
     "keyNoticeLink": "Open Studio",
     "sriHeading": "Stay on one version",
     "sriBody": "The address with a version number never changes. With the hash, the browser refuses a file that was altered. Find the hash at the same address with .sri at the end.",
