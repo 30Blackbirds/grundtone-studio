@@ -13,7 +13,7 @@
 # Node 26 removed corepack from the official images (deprecated in 25), so pnpm is installed
 # explicitly below instead of with `corepack enable`. The pnpm version is the `packageManager`
 # field in package.json: bump both together. Bump .nvmrc + engines together with the FROM lines.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 RUN npm install --global pnpm@10.14.0
 
 FROM base AS deps
@@ -93,7 +93,7 @@ RUN HOOKABLE_SRC="$(find /deploy/node_modules/.pnpm -maxdepth 3 -type d -path '*
  && cp -r "$HOOKABLE_SRC" /deploy/.output/server/node_modules/hookable \
  && test -f /deploy/.output/server/node_modules/hookable/package.json
 
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runner
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 
 # 🔴 Revision ind i IMAGET, ikke kun i workflowet. /api/healthz laeste allerede
 # NUXT_PUBLIC_APP_VERSION men ingen satte den — prod svarede "dev", og den
