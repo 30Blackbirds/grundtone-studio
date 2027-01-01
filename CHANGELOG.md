@@ -15,6 +15,8 @@ user-facing change rather than a single release tag. The companion SDK
 
 ### Changed
 
+- **The JavaScript client is MIT,** so it can be built into any app. Studio itself is still
+  AGPL-3.0-only.
 - **A test key for an app now gets the draft.** It got the published theme before, so an app that
   has one shows the draft from this version on; give it a live key if that is not what you want. The
   answer has `Cache-Control: no-store`, so a saved change shows at the next load. With no draft it

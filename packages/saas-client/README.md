@@ -101,4 +101,4 @@ unless you add `data-mode="auto"` or `"dark"`:
 
 ## Licence
 
-[AGPL-3.0-only](./LICENSE)
+[MIT](./LICENSE). You can build it into any app. Studio itself is AGPL-3.0-only.

@@ -1,7 +1,7 @@
 {
   "name": "@grundtone-studio/brand-fonts",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "version": "0.0.0",
   "description": "How a theme names its fonts: the file of each weight and the list a page falls back to",
