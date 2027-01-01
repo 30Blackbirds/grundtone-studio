@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { canGiveReach } from './reach'
+import { describe, expect, it, vi } from 'vitest'
+
+// The question is about settings only, and is asked where there is no database.
+vi.mock('~~/server/db', () => ({ db: {} }))
+
+const { canGiveReach } = await import('./reach')
 
 describe('canGiveReach', () => {
   it.each([
