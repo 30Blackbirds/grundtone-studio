@@ -43,8 +43,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # Without the git hooks: they are for a developer's push and run the whole
+      # test suite, which needs a database. ci.yml has tested this commit.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: '0'
 
       - name: Build SDK bundles
         run: pnpm --filter @grundtone/saas-client build
