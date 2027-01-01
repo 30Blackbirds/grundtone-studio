@@ -3,13 +3,18 @@
   // files, and what a page shows until it is there.
   import { FONT_LICENCE_VERSION } from '~~/lib/legal'
   import type { FontSlot } from '~~/server/lib/tokens'
-  import { FALLBACK_STACKS, fontChain, usualFallback, type FallbackKey } from '~~/utils/font-chain'
+  import {
+    FALLBACK_STACKS,
+    fontChain,
+    usualFallback,
+    type FallbackKey,
+    type FontSlotKey,
+  } from '@grundtone-studio/brand-fonts'
   import {
     familiesFor,
     FONT_LIBRARY,
     FONT_WEIGHTS,
     readFontName,
-    type FontSlotKey,
     type LibraryFamily,
   } from '~~/utils/fonts'
 

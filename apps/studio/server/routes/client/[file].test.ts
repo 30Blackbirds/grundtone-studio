@@ -75,7 +75,7 @@ describe('the latest build (v1.*)', () => {
   it('serves v1.js from the dist with a short cache and CORS *', async () => {
     const { event, result, path } = await serve('v1.js')
     expect(result).toBe('/* sdk bytes */')
-    expect(path).toBe(resolve(WORKSPACE_DIST, 'index.umd.js'))
+    expect(path).toBe(resolve(WORKSPACE_DIST, 'hosted.js'))
     expect(event.responseHeaders['content-type']).toBe('application/javascript')
     expect(event.responseHeaders['cache-control']).toBe(SHORT_CACHE)
     expect(event.responseHeaders['access-control-allow-origin']).toBe('*')
@@ -85,7 +85,7 @@ describe('the latest build (v1.*)', () => {
     readFileMock.mockRejectedValueOnce(enoent()).mockResolvedValueOnce('/* image */')
     const result = await handler(fakeEvent({ params: { file: 'v1.js' } }))
     expect(result).toBe('/* image */')
-    expect(readFileMock.mock.calls[1]![0]).toBe(resolve(IMAGE_DIST, 'index.umd.js'))
+    expect(readFileMock.mock.calls[1]![0]).toBe(resolve(IMAGE_DIST, 'hosted.js'))
   })
 
   it('404s with a helpful build-the-SDK message when neither dist has the file', async () => {

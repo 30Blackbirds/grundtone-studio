@@ -1,6 +1,6 @@
 import { PICTURE_NAME, type Picture } from '~~/utils/brand-files'
-import { FALLBACK_STACKS, type FallbackKey } from '~~/utils/font-chain'
-import { FONT_LIBRARY, FONT_SLOTS, LIBRARY_FAMILIES } from '~~/utils/fonts'
+import { FALLBACK_STACKS, type FallbackKey, FONT_SLOTS } from '@grundtone-studio/brand-fonts'
+import { FONT_LIBRARY, LIBRARY_FAMILIES } from '~~/utils/fonts'
 import { z } from 'zod'
 import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
 import { CSS_COLOR_PATTERN, CSS_LENGTH_PATTERN } from '~~/utils/css-values'

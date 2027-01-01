@@ -42,13 +42,6 @@ export const HOST_ALLOWED = new Set([
   // read the produced value rather than the environment variable, or it would
   // pass while the value customers receive came from somewhere else.
   'apps/studio/server/plugins/assert-cdn-base.ts',
-  // 🔴 The published SDK is a THIRD source, and deliberately so: it runs in a
-  // customer's browser, where there is no Nuxt runtime config to read, so its
-  // default IS part of the published contract. Recorded rather than silenced —
-  // if Studio's configured host and this default ever disagree, a customer who
-  // configures neither gets tokens from a host Studio never told them about.
-  // Changing it is a customer-visible contract change, not a refactor.
-  'packages/saas-client/src/index.ts',
 ])
 export const COMMENT = /^\s*(\/\/|\/?\*|#|<!--)/
 export const SCANNED_DIRS = ['apps/studio', 'packages/saas-client/src']

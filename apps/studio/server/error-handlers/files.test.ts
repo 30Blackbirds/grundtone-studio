@@ -56,6 +56,7 @@ describe('errors for files', () => {
       expect(res.statusText).toBe('Refused by Nitro')
       expect(res.headers.get('content-type')).toBe('application/json')
       expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(res.headers.get('access-control-allow-origin')).toBe('*')
       expect(await res.json()).toEqual({ error: true, statusCode: 401, message: 'Refused' })
     },
   )

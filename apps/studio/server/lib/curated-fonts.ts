@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { FONT_LIBRARY, FONT_SLOTS, isLibraryFamily, type FontSlotKey } from '~~/utils/fonts'
-import { fontFileName } from './asset-upload'
+import { FONT_LIBRARY, isLibraryFamily } from '~~/utils/fonts'
+import { FONT_SLOTS, type FontSlotKey, fontFileName } from '@grundtone-studio/brand-fonts'
 import type { Tokens } from './tokens'
 
 // Kuraterede fonte (OFL, self-hostede via @fontsource-pakker — aldrig Google

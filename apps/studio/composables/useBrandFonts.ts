@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Tokens } from '~~/server/lib/tokens'
 import { brandFileUrl } from '~~/utils/brand-files'
 import { loadCuratedFont } from '~~/utils/curated-font-css'
-import { FONT_SLOTS } from '~~/utils/fonts'
+import { FONT_SLOTS } from '@grundtone-studio/brand-fonts'
 import { previewFamily } from '~~/utils/preview-theme'
 
 /** Loads a brand's fonts into the page while it is shown, under names of their own. */

@@ -1,31 +1,49 @@
 {
   "name": "@grundtone/saas-client",
   "private": true,
+  "version": "1.1.0",
+  "description": "Puts a theme from Grundtone Studio on a web app: colours, fonts, corners, spacing and logo",
+  "keywords": [
+    "design-tokens",
+    "theme",
+    "css-variables",
+    "dark-mode",
+    "grundtone"
+  ],
   "license": "AGPL-3.0-only",
-  "version": "0.0.1",
-  "description": "Runtime SDK for Grundtone Studio — fetches tokens from CDN and applies them as CSS variables",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/30Blackbirds/grundtone-studio.git",
+    "directory": "packages/saas-client"
+  },
+  "homepage": "https://github.com/30Blackbirds/grundtone-studio/tree/main/packages/saas-client#readme",
+  "bugs": "https://github.com/30Blackbirds/grundtone-studio/issues",
   "type": "module",
-  "main": "./dist/index.umd.js",
-  "module": "./dist/index.mjs",
+  "sideEffects": false,
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.umd.js"
+      "default": "./dist/index.js"
     }
   },
   "files": [
-    "dist"
+    "dist/index.*",
+    "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "vite build",
-    "dev": "vite build --watch",
+    "build": "vite build && vite build --mode hosted",
+    "contract": "node scripts/contract.mjs",
+    "check:package": "node scripts/check-package.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "devDependencies": {
+    "@grundtone-studio/brand-fonts": "workspace:*",
     "@grundtone/core": "^3.2.0",
     "happy-dom": "^21.0.4",
     "typescript": "^6.0.3",

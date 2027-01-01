@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { activeVersion, apiKey, client, configVersion, project } from '~~/server/db/schema'
-import { FONT_SLOTS } from '~~/utils/fonts'
+import { FONT_SLOTS } from '@grundtone-studio/brand-fonts'
 import { getStudioEntitlements } from './entitlements'
 import type { Tokens } from './tokens'
 

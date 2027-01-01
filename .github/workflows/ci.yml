@@ -204,6 +204,17 @@ jobs:
           fi
           echo "✓ migrations are in sync with schema"
 
+  client-package:
+    name: Client package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @grundtone/saas-client build
+      # Packs what npm would get and installs it in an empty app outside the repo.
+      - run: pnpm --filter @grundtone/saas-client check:package
+
   i18n-parity:
     name: i18n parity
     runs-on: ubuntu-latest

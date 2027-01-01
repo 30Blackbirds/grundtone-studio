@@ -3,8 +3,7 @@ import { loadByApiKey } from './index'
 
 // Contract test against the REAL @grundtone/core (riff qw9kcvy4x7whhmzcur84km4s).
 //
-// loadByApiKey.test.ts mocks createTheme to test the SDK's wiring, so it cannot
-// see what core does with published tokens. Measured 2026-09-15: core 2.22.0
+// Measured 2026-09-15: core 2.22.0
 // applies colours, radius, spacing and typography from `{ light: tokens }`;
 // core 3.0.0 accepts only colour presets there and silently resolves every
 // value in this fixture to the defaults. A bump of `@grundtone/core` to ^3
@@ -19,6 +18,7 @@ const TOKENS = {
   dark: { colors: { primary: '#abcdef' } },
 }
 
+const KEY = { apiKey: 'pk_contract', cdnBase: 'https://studio.example' }
 const cssVar = (name: string) => document.documentElement.style.getPropertyValue(name)
 
 beforeEach(() => {
@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('loadByApiKey with the real @grundtone/core applies the published tokens', () => {
   it('light mode: colours, radius, spacing and font family come from the tenant', async () => {
-    await loadByApiKey({ apiKey: 'pk_contract', mode: 'light' })
+    await loadByApiKey({ ...KEY, mode: 'light' })
     expect({
       primary: cssVar('--color-primary'),
       background: cssVar('--color-background'),
@@ -52,7 +52,7 @@ describe('loadByApiKey with the real @grundtone/core applies the published token
   })
 
   it('dark mode: the dark colour layer is applied over the tenant tokens', async () => {
-    await loadByApiKey({ apiKey: 'pk_contract', mode: 'dark' })
+    await loadByApiKey({ ...KEY, mode: 'dark' })
     expect({ primary: cssVar('--color-primary'), radius: cssVar('--radius-md') }).toEqual({
       primary: '#abcdef',
       radius: '9px',
@@ -60,7 +60,7 @@ describe('loadByApiKey with the real @grundtone/core applies the published token
   })
 
   it('never writes a token group as a colour ("[object Object]")', async () => {
-    await loadByApiKey({ apiKey: 'pk_contract', mode: 'light' })
+    await loadByApiKey({ ...KEY, mode: 'light' })
     for (const group of ['colors', 'radius', 'spacing', 'typography']) {
       expect(cssVar(`--color-${group}`)).toBe('')
     }

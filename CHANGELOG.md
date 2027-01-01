@@ -20,8 +20,16 @@ user-facing change rather than a single release tag. The companion SDK
   that the package cannot be installed yet.
 - **The list of keys says "about"** for a time that can be up to an hour too old, and stopping a key
   says that browsers can show the theme until their own copy is too old.
+- **An app can read why a theme file was refused,** such as a stopped key. The browser hid the
+  answer before, because errors under `/k/` and `/client/` did not allow other sites to read them.
 - **An error for a theme file is a short JSON answer for browsers too,** under `/k/` and `/client/`.
   A browser got the app's whole error page before. Status codes and messages are the same.
+
+- **The JavaScript client, version 1.1.0,** loads the brand's fonts, shows its logo and follows the
+  visitor's light or dark setting while the page is open. `/client/v1.js` is this version from the
+  next deploy, and the older ones are still served. It asks the Studio it came from, no longer a
+  fixed address, so a copy of the file on another server needs `data-cdn-base`. See
+  [its changelog](./packages/saas-client/CHANGELOG.md).
 
 ### Added
 

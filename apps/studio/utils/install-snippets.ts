@@ -110,7 +110,10 @@ import { grundtone } from '@grundtone/saas-client'
 import App from './App.vue'
 
 createApp(App)
-  .use(grundtone, { apiKey: '${sampleKey}' })
+  .use(grundtone, {
+    apiKey: '${sampleKey}',
+    cdnBase: '${cdnBase}',
+  })
   .mount('#app')`,
     nuxt: `<!-- app.vue — rendered on the server, so the stylesheet is in the
      server-rendered <head> and the brand is there before first paint -->
@@ -128,7 +131,7 @@ useHead({
 </script>
 
 <!-- ${SPA_ONLY_MARKER} (ssr: false): a client plugin in plugins/grundtone.client.ts
-     with nuxtApp.vueApp.use(grundtone, { apiKey }) also works, but the
+     with nuxtApp.vueApp.use(grundtone, { apiKey, cdnBase }) also works, but the
      brand then arrives only after JavaScript has run. -->`,
     next: `// app/layout.tsx — rendered on the server, so the stylesheet is in the
 // server-rendered <head> and the brand is there before first paint
@@ -146,15 +149,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     react: `// src/main.tsx — single-page app
 import { loadByApiKey } from '@grundtone/saas-client'
 
-loadByApiKey({ apiKey: '${sampleKey}' })
-  .catch((err) => console.warn('grundtone init failed', err))
+loadByApiKey({
+  apiKey: '${sampleKey}',
+  cdnBase: '${cdnBase}',
+}).catch((err) => console.warn('grundtone init failed', err))
 
 // then render your app — components inherit the CSS variables
 // from :root automatically`,
     svelte: `// src/app.ts
 import { loadByApiKey } from '@grundtone/saas-client'
 
-loadByApiKey({ apiKey: '${sampleKey}' })`,
+loadByApiKey({
+  apiKey: '${sampleKey}',
+  cdnBase: '${cdnBase}',
+}).catch((err) => console.warn('grundtone init failed', err))`,
     sri: `<script
   src="${cdnBase}/client/v${SDK_CONTRACT_VERSION}.js"
   integrity="sha384-<hash from ${cdnBase}/client/v${SDK_CONTRACT_VERSION}.js.sri>"
@@ -162,7 +170,8 @@ loadByApiKey({ apiKey: '${sampleKey}' })`,
   data-api-key="${sampleKey}"></script>`,
     mode: `app.use(grundtone, {
   apiKey: '${sampleKey}',
-  mode: 'auto',  // 'light' | 'dark' | 'auto' (follows prefers-color-scheme)
+  cdnBase: '${cdnBase}',
+  mode: 'auto',  // 'light' | 'dark' | 'auto' (follows the visitor's device)
 })`,
   }
 }
