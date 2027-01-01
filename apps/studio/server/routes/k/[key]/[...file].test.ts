@@ -22,6 +22,9 @@ let nextSuspensionRows: { cdnGraceUntil: Date }[] = []
 // for each blob key. Missing key → null (handler returns 404).
 const storage = new Map<string, string>()
 
+let cdnBase = ''
+vi.stubGlobal('useRuntimeConfig', () => ({ public: { cdnBase } }))
+
 vi.mock('h3', () => mockH3())
 vi.mock('drizzle-orm', () => ({
   and: () => null,
@@ -412,40 +415,56 @@ describe('GET /k/[key]/[file]', () => {
     expect(event.responseHeaders['x-content-type-options']).toBe('nosniff')
   })
 
-  // ─── SIK-011: fonte kræver Origin ([jura] 2026-08-05) ────────────────────
-  //
-  // Grænsen er LICENS-OMFANG, ikke fortrolighed: kunden erklærer ved upload
-  // at vi må distribuere fonten til "de brugere, der besøger mine brands",
-  // og et header-løst kald er ikke det. Testene under her holder BEGGE sider
-  // af snittet fast — både at fonte afvises, og at tokens/logo bevidst IKKE
-  // gør det. Uden den anden halvdel kunne en fremtidig "konsistens-oprydning"
-  // udvide kravet til hele endpointet og brække build-time-hentning af
-  // tokens.json, uden at noget blev rødt.
-  it('403s a font request with no Origin header (uden for kundens erklæring)', async () => {
-    const { key, projectId, row } = fresh()
+  // The limit is what the customer confirmed when uploading (SIK-011), and it is
+  // for fonts alone: the other files must stay open to servers.
+  const FONT = 'fonts/asp-grotesk-400.woff2'
+  const askFont = (headers: Record<string, string>, allowedOrigins: string[] = []) => {
+    const { key, projectId, row } = fresh({ allowedOrigins })
     nextDbRows = [row]
-    storage.set(`p/${projectId}/current/fonts/asp-grotesk-400.woff2`, 'wOF2....')
-    await expect(
-      handler(fakeEvent({ params: { key, file: 'fonts/asp-grotesk-400.woff2' } })),
-    ).rejects.toMatchObject({ statusCode: 403 })
+    storage.set(`p/${projectId}/current/${FONT}`, 'wOF2....')
+    const event = fakeEvent({ params: { key, file: FONT }, headers })
+    return { event, answer: handler(event) }
+  }
+
+  it.each([
+    ['no headers', {}],
+    ['only a Referer', { referer: 'https://acme.com/' }],
+    ['opened as a page', { 'sec-fetch-dest': 'document', referer: 'https://acme.com/' }],
+  ])('403s a font asked for with %s', async (_name, headers) => {
+    await expect(askFont(headers as Record<string, string>).answer).rejects.toMatchObject({
+      statusCode: 403,
+      statusMessage: 'Fonts are only delivered to browsers',
+    })
   })
 
-  // Beskeden er ikke kosmetik, og den er derfor pinnet. MÅLT: en
-  // `<link rel=preload as=font>` UDEN crossorigin hentes i no-cors-mode og
-  // sender intet Origin — så netop de kunder rammer denne 403. Uden
-  // `crossorigin` i teksten kan de ikke se hvad de skal gøre, og en 403 uden
-  // handlingsanvisning på en offentlig flade bliver en supportsag.
-  it('tells the caller HOW to fix it — the 403 names crossorigin', async () => {
-    const { key, projectId, row } = fresh()
-    nextDbRows = [row]
-    storage.set(`p/${projectId}/current/fonts/asp-grotesk-400.woff2`, 'wOF2....')
-    // Læser property'en direkte: `statusMessage` er ikke enumerable på H3Error,
-    // så toMatchObject ser den ikke og ville bestå uanset indhold.
-    const err = (await handler(
-      fakeEvent({ params: { key, file: 'fonts/asp-grotesk-400.woff2' } }),
-    ).catch((e: unknown) => e)) as { statusCode: number; statusMessage: string }
-    expect(err.statusCode).toBe(403)
-    expect(err.statusMessage).toContain('crossorigin')
+  // What Safari sends. It has no Origin for fonts.
+  const safari = (referer?: string) => ({
+    host: 'studio.example',
+    'sec-fetch-dest': 'font',
+    ...(referer ? { referer } : {}),
+  })
+
+  it('serves a font to Safari, for every site to read', async () => {
+    const { event, answer } = askFont(safari('https://acme.com/'))
+    await expect(answer).resolves.toBeTruthy()
+    expect(event.responseHeaders['access-control-allow-origin']).toBe('*')
+  })
+
+  it.each([
+    ['a page on the list', 'https://acme.com/', true],
+    ['a page not on the list', 'https://evil.example/', false],
+    ['our stylesheet', 'https://studio.example/k/pk/tokens.css', true],
+    ['our stylesheet at the CDN', 'https://cdn.example/', true],
+    ['no page', undefined, true],
+  ])('with a list of domains, Safari and %s', async (_name, referer, served) => {
+    cdnBase = referer?.includes('cdn.') ? 'https://cdn.example' : ''
+    const { answer } = askFont(safari(referer), ['acme.com'])
+    await (served
+      ? expect(answer).resolves.toBeTruthy()
+      : expect(answer).rejects.toMatchObject({
+          statusCode: 403,
+          statusMessage: 'Origin not allowed',
+        }))
   })
 
   it('serves the same font once an Origin is present', async () => {

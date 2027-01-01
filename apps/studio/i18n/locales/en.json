@@ -1193,7 +1193,7 @@
       "pk": "For an app (pk_): reads the published theme. It is made to be seen in your code and in web addresses, and it cannot change anything.",
       "test": "A test key for an app shows the draft as soon as it is saved. With no draft it shows the published theme. Never use it in the app other people use.",
       "sk": "For a server (sk_): can change the theme through the API, for example from a build. Keep it with your other secrets, never in the code.",
-      "domains": "Domains keep other sites from using the key in a browser. They are checked only when the browser sends its address. It does for fonts and scripts, but not for a stylesheet link. So the key is not a secret."
+      "domains": "Domains keep other sites from using the key in a browser. They are checked only when the browser sends its address. It does for scripts and nearly always for fonts, but not for a stylesheet link. So the key is not a secret."
     }
   },
   "legalCookies": {

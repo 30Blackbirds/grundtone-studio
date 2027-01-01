@@ -14,11 +14,13 @@ import { apiKey, orgSuspension, project } from '~~/server/db/schema'
 import { hashApiKey } from '~~/server/lib/api-keys'
 import { countCall, countLoad, kindOfFile } from '~~/server/lib/call-counts'
 import { draftFile } from '~~/server/lib/draft-files'
+import { fontCaller } from '~~/server/lib/font-caller'
 import { callingDomain, recordKeyUse, recordTestKeyUse } from '~~/server/lib/key-usage'
 import { recordCdnGraceCut } from '~~/server/lib/metrics'
 import { servedFile, servedKey } from '~~/server/lib/served'
 import { paths, getObjectAsBuffer, getObjectAsString } from '~~/server/lib/storage'
 import { showsDraft } from '~~/utils/app-key'
+import { resolveCdnBase } from '~~/utils/cdn-base'
 import { TTLCache } from '~~/server/lib/ttl-cache'
 import { SlidingWindowRateLimiter } from '~~/server/lib/rate-limit'
 
@@ -136,10 +138,21 @@ export default defineEventHandler(async (event) => {
   // its limit is a key in USE, and that is exactly the question a leaked-key
   // investigation asks (KH-987). Throttled and fire-and-forget; never awaited.
   const origin = getRequestHeader(event, 'origin')
+  const font = FONT_FILE.test(file)
+    ? fontCaller(
+        {
+          origin,
+          referer: getRequestHeader(event, 'referer'),
+          fetchDest: getRequestHeader(event, 'sec-fetch-dest'),
+        },
+        ownHost(getRequestHeader(event, 'host')),
+      )
+    : undefined
+  const site = font ? font.site : origin
   const refused =
     meta.allowedOrigins.length > 0 &&
-    Boolean(origin) &&
-    !meta.allowedOrigins.some((pattern) => matchOrigin(pattern, origin!))
+    Boolean(site) &&
+    !meta.allowedOrigins.some((pattern) => matchOrigin(pattern, site!))
   if (meta.showsDraft) {
     const domain = callingDomain(origin, getRequestHeader(event, 'referer'))
     recordTestKeyUse(hash, { domain, refused })
@@ -154,52 +167,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 429, statusMessage: 'Rate limit exceeded' })
   }
 
-  // ─── SIK-011: fontfiler leveres kun til browser-kald ([jura] 2026-08-05) ──
-  //
-  // **Dette er IKKE en sikkerhedskontrol.** `Origin` sættes af klienten og kan
-  // forfalskes af enhver, der skriver headeren selv. Det er en god-tros-
-  // foranstaltning, der gør, at vi leverer inden for det omfang, kunden har
-  // erklæret — ikke en spærring, der gør omgåelse umulig. Skriv den ikke om
-  // til noget stærkere, end den er.
-  //
-  // Grænsen her er ikke FORTROLIGHED, men LICENS-OMFANG. En skriftfil er ikke
-  // hemmelig — den kan hentes fra ethvert website, der bruger den — men dens
-  // distribution er retligt begrænset på en måde, en hex-farvekode ikke er:
-  // kommercielle webfont-licenser afgrænses typisk efter domæne og/eller
-  // sidevisninger, og et endpoint uden origin-begrænsning gør begge dele
-  // meningsløse. Kunden erklærer ved upload, at vi må distribuere filen "til
-  // de brugere, der besøger mine brands"; et curl fra en vilkårlig tredjepart
-  // er ikke det. Uden denne linje leverede vi mere, end kunden har indestået
-  // for — så vi tilpasser leveringen til erklæringen, ikke omvendt.
-  //
-  // Bryder ikke rigtige browsere: CSS Fonts-specen kræver, at `src: url()`
-  // hentes i CORS-anonymous mode, så Origin ledsager ALTID et cross-origin
-  // font-kald — og /k er pr. konstruktion cross-origin fra kundens side. Et
-  // SAME-origin kald ville mangle headeren, men den vej findes ikke hos os:
-  // Studios egen preview bygger fonten med FontFace-API'et fra upload-bytes
-  // og rører aldrig /k (verificeret i FontSlotEditor.vue).
-  //
-  // Tokens og logo er bevidst undtaget: de har legitim server-til-server-brug
-  // (fx build-time-hentning af tokens.json), og de bærer ingen licensgrænse.
-  //
-  // Beskeden nævner `crossorigin` med vilje. MÅLT 2026-08-05 (browser-rig,
-  // [sikkerhed]s SIK-011-hypotese): `<link rel=preload as=font>` UDEN
-  // crossorigin-attributten hentes i no-cors-mode og sender INTET Origin —
-  // både same- og cross-origin. Selve @font-face-hentningen er altid cors og
-  // rammes ikke, så kundens font virker stadig; men preloaden bliver en synlig
-  // 403 i deres netværkspanel. Uden forklaring bliver det en supportsag om at
-  // "Grundtone er nede"; med forklaring bliver det en to-tegns rettelse hos
-  // kunden — som samtidig fjerner den dobbelt-hentning, de allerede havde.
-  if (FONT_FILE.test(file) && !origin) {
-    // Ren tekst med vilje: en HTTP reason-phrase er ikke et sted til markup.
-    // h3 sanitizer ikke ved createError, men beskeden passerer header-lag der
-    // gør — så vinkelparenteser og anførselstegn kan forsvinde undervejs og
-    // efterlade en halv sætning. Klartekst overlever hele vejen.
-    throw createError({
-      statusCode: 403,
-      statusMessage:
-        'Origin required for font delivery — add the crossorigin attribute to your font preload link',
-    })
+  // Only fonts. Tokens and logo are also fetched by servers, such as in a build,
+  // and no licence limits them.
+  if (font && !font.browser) {
+    throw createError({ statusCode: 403, statusMessage: 'Fonts are only delivered to browsers' })
   }
 
   if (refused) throw createError({ statusCode: 403, statusMessage: 'Origin not allowed' })
@@ -258,6 +229,12 @@ export default defineEventHandler(async (event) => {
 
   return entry.body
 })
+
+/** The host in the addresses customers get, which is the CDN when there is one. */
+function ownHost(requestHost = ''): string {
+  const base = resolveCdnBase(useRuntimeConfig().public.cdnBase, `http://${requestHost}`)
+  return URL.canParse(base) ? new URL(base).host : requestHost
+}
 
 function matchOrigin(pattern: string, origin: string): boolean {
   const host = origin.replace(/^https?:\/\//, '').replace(/\/$/, '')

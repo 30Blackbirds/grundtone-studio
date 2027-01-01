@@ -6,6 +6,13 @@ user-facing change rather than a single release tag. The companion SDK
 
 ## Unreleased
 
+### Fixed
+
+- **A brand's own fonts show in Safari.** It sends no `Origin` for fonts, and Studio refused them
+  with `403`. A font is now also delivered when the browser says that it fetches a font. A key's
+  domains still apply when Safari says which page it is on. Programs that are not browsers are
+  refused as before.
+
 ### Changed
 
 - **A test key for an app now gets the draft.** It got the published theme before, so an app that

@@ -56,12 +56,14 @@ describe('the CDN host has one source (KH-1178)', () => {
     expect(hits.join('\n')).toContain('public.cdnBase')
   })
 
-  it('names exactly the files allowed to know the host, and why there are two', () => {
+  it('names exactly the files allowed to know the host, and why each may', () => {
     // 🔴 Spelled out rather than counted: an allow-list that grows silently is
     // how a single-source rule stops meaning anything. Each entry has its
     // reason in the guard.
     expect([...HOST_ALLOWED]).toEqual([
       'apps/studio/composables/useCdnBase.ts',
+      // Compares it with a header to know our own stylesheet; renders nothing.
+      'apps/studio/server/routes/k/[key]/[...file].get.ts',
       // Reads the value in order to REFUSE it; renders nothing.
       'apps/studio/server/plugins/assert-cdn-base.ts',
     ])

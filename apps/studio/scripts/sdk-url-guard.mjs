@@ -37,6 +37,8 @@ export const CONFIG_READ = /public\.cdnBase/
 export const HOST_ALLOWED = new Set([
   // The one place the host is resolved for Studio's own screens.
   'apps/studio/composables/useCdnBase.ts',
+  // Compares it with a header and never shows it.
+  'apps/studio/server/routes/k/[key]/[...file].get.ts',
   // The boot refusal reads the same value in order to REFUSE it. It renders
   // nothing and offers no fallback, so it is not a second source — but it must
   // read the produced value rather than the environment variable, or it would
