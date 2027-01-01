@@ -1,7 +1,6 @@
 import { createTheme, type Theme } from '@grundtone/core'
 import type { FontSlot, Tokens } from '~~/server/lib/tokens'
-import { fontChain } from './font-chain'
-import type { FontSlotKey } from './fonts'
+import { fontChain, type FontSlotKey } from '@grundtone-studio/brand-fonts'
 
 /** The theme an app gets for these tokens in light or dark, as the SDK builds it. */
 export function previewTheme(tokens: Tokens, mode: 'base' | 'dark'): Theme {

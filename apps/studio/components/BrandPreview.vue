@@ -3,7 +3,7 @@
   import { useBrandFonts } from '~~/composables/useBrandFonts'
   import type { Tokens } from '~~/server/lib/tokens'
   import { brandFileUrl, pictureOf, type Picture } from '~~/utils/brand-files'
-  import { FONT_SLOTS, SLOT_FAMILY } from '~~/utils/fonts'
+  import { FONT_SLOTS, SLOT_FAMILY } from '@grundtone-studio/brand-fonts'
   import { previewFontFamily, previewTheme } from '~~/utils/preview-theme'
   import { fieldStyle } from '~~/utils/tones'
 

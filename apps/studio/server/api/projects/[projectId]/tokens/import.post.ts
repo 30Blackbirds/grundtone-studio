@@ -11,7 +11,7 @@ import { activeVersion, configVersion } from '~~/server/db/schema'
 import { and, desc, eq } from 'drizzle-orm'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { saveDraft } from '~~/server/lib/save-draft'
-import { FALLBACK_STACKS, usualFallback } from '~~/utils/font-chain'
+import { FALLBACK_STACKS, usualFallback } from '@grundtone-studio/brand-fonts'
 import { CURATED_FONT_WEIGHTS, tokensSchema, type Tokens } from '~~/server/lib/tokens'
 
 // Import of a DTCG 2025.10 file as a DRAFT (riff KH-1044, I1–I4).

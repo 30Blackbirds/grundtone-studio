@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fontChain } from '~~/utils/font-chain'
+import { fontChain } from '@grundtone-studio/brand-fonts'
 import { renderTokensCss } from './css-renderer'
 import { DEFAULT_TOKENS, tokensSchema, type Tokens } from './tokens'
 

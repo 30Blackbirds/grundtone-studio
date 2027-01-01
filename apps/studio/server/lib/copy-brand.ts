@@ -8,7 +8,7 @@ import { openToTeam } from '~~/server/lib/new-brand'
 import { copyObject, paths } from '~~/server/lib/storage'
 import { loadTokenSource } from '~~/server/lib/token-source'
 import type { Tokens } from '~~/server/lib/tokens'
-import { FONT_SLOTS } from '~~/utils/fonts'
+import { FONT_SLOTS } from '@grundtone-studio/brand-fonts'
 
 export interface BrandCopy {
   from: { id: string; organizationId: string; clientId?: string | null }

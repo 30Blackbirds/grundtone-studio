@@ -2,55 +2,57 @@ import { defineConfig, type Plugin } from 'vite'
 import dts from 'vite-plugin-dts'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { version } from './package.json' with { type: 'json' }
+
+const HOSTED = ['hosted.js', 'hosted.mjs']
 
 /**
- * Emit a SHA-384 hash file next to every output bundle, so consumers can
- * pin the script-tag with a Sub-Resource Integrity attribute.
+ * A SHA-384 hash next to each file Studio serves, so a page can lock its script
+ * to one version:
  *
- *   <script src="cdn.grundtone.com/client/v1.0.0.js"
- *           integrity="sha384-<hash from v1.0.0.js.sri>"
+ *   <script src="https://studio.example/client/v1.1.0.js"
+ *           integrity="sha384-<what /client/v1.1.0.js.sri says>"
  *           crossorigin="anonymous"></script>
- *
- * The studio image serves both the bundle and its .sri file from the same
- * dist (apps/studio/server/routes/client), so the CDN serves matching pairs.
  */
 function sriHashes(): Plugin {
   return {
     name: 'sri-hashes',
-    apply: 'build',
     closeBundle() {
-      const dist = resolve(__dirname, 'dist')
-      for (const file of readdirSync(dist)) {
-        if (!/\.(js|mjs)$/.test(file)) continue
-        const body = readFileSync(resolve(dist, file))
-        const hash = createHash('sha384').update(body).digest('base64')
-        writeFileSync(resolve(dist, `${file}.sri`), `sha384-${hash}\n`)
+      for (const file of HOSTED) {
+        const path = resolve(import.meta.dirname, 'dist', file)
+        const hash = createHash('sha384').update(readFileSync(path)).digest('base64')
+        writeFileSync(`${path}.sri`, `sha384-${hash}\n`)
       }
     },
   }
 }
 
-export default defineConfig({
-  plugins: [dts({ rollupTypes: true }), sriHashes()],
-  define: {
-    // Auto-init from <script data-api-key="..."> only fires when document.currentScript
-    // is non-null AND this flag is true. ESM bundlers skip auto-init because
-    // currentScript is null in module scope — this flag is a belt-and-suspenders.
-    __SAAS_CLIENT_AUTO_INIT__: 'true',
-  },
-  build: {
-    lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
-      name: 'GrundtoneSaasClient',
-      fileName: (format) => (format === 'es' ? 'index.mjs' : 'index.umd.js'),
-      formats: ['es', 'umd'],
+// Two builds of the same source. `vite build` makes the npm package, and
+// `vite build --mode hosted` the files Studio serves at /client/.
+// Both have @grundtone/core inside, so neither needs anything else.
+export default defineConfig(({ mode }) => {
+  const hosted = mode === 'hosted'
+  return {
+    plugins: hosted
+      ? [sriHashes()]
+      : [dts({ rollupTypes: true, compilerOptions: { rootDir: 'src' } })],
+    define: { __VERSION__: JSON.stringify(version) },
+    build: {
+      lib: hosted
+        ? {
+            entry: resolve(import.meta.dirname, 'src/hosted.ts'),
+            name: 'GrundtoneSaasClient',
+            fileName: (format) => (format === 'es' ? 'hosted.mjs' : 'hosted.js'),
+            formats: ['es', 'umd'],
+          }
+        : {
+            entry: resolve(import.meta.dirname, 'src/index.ts'),
+            fileName: 'index',
+            formats: ['es'],
+          },
+      emptyOutDir: !hosted,
+      sourcemap: true,
     },
-    // Inline @grundtone/core into the bundle so the script-tag UMD path is
-    // fully standalone. ESM consumers will tree-shake what they don't use.
-    rollupOptions: {
-      external: [],
-    },
-    sourcemap: true,
-  },
+  }
 })

@@ -49,10 +49,10 @@ describe('integration guide: SSR frameworks get the brand in the server-rendered
     expect(snippets.react).not.toMatch(/next\.?js|_app\.tsx/i)
   })
 
-  it('points the script tags at the URLs /client serves: v1.js latest, v1.0.2.js pinned with SRI', () => {
+  it('points the script tags at the URLs /client serves: v1.js latest, v1.1.0.js pinned with SRI', () => {
     expect(snippets.scriptTag).toContain('<script src="https://cdn.example.test/client/v1.js"')
-    expect(snippets.sri).toContain('src="https://cdn.example.test/client/v1.0.2.js"')
-    expect(snippets.sri).toContain('https://cdn.example.test/client/v1.0.2.js.sri')
+    expect(snippets.sri).toContain('src="https://cdn.example.test/client/v1.1.0.js"')
+    expect(snippets.sri).toContain('https://cdn.example.test/client/v1.1.0.js.sri')
   })
 
   it('keeps the tokens.css link a <link>, never inlined as <style> (relative font URLs)', () => {
@@ -105,6 +105,12 @@ describe('the code next to a key', () => {
   it('curl gets the values', () => {
     expect(curlSnippet(input)).toBe('curl https://studio.example/k/pk_live_whole/tokens.json')
   })
+})
+
+it('gives the address of this Studio wherever the package is used: it has none built in', () => {
+  for (const code of [...NEEDS_PACKAGE.map((id) => snippets[id]), snippets.mode]) {
+    expect(code).toContain("cdnBase: 'https://cdn.example.test'")
+  }
 })
 
 it('marks exactly the guide snippets that import the package', () => {

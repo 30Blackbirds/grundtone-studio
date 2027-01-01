@@ -8,7 +8,7 @@ import {
   type Icon,
   type PictureFile,
 } from '~~/utils/brand-files'
-import { FONT_SLOTS, type FontSlotKey } from '~~/utils/fonts'
+import { FONT_SLOTS } from '@grundtone-studio/brand-fonts'
 import { looksLikeSvg, sanitizeSvg } from './svg-sanitize'
 import type { Tokens } from './tokens'
 
@@ -142,20 +142,6 @@ export function fixedAddresses(
     const address = `${PICTURE_NAME[kind]}.${picture.type}`
     return [{ address, file: picture.file, contentType: pictureType(picture) }]
   })
-}
-
-export function fontFileName(family: string, weight: number, slot?: FontSlotKey): string {
-  const slug =
-    family
-      .toLowerCase()
-      .normalize('NFKD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'font'
-  // Slot-præfiks (to-slot-revisionen): samme familie+vægt i begge slots må
-  // aldrig kollidere i storage — uploads er per-slot.
-  return slot ? `fonts/${slot}-${slug}-${weight}.woff2` : `fonts/${slug}-${weight}.woff2`
 }
 
 /**

@@ -10,7 +10,7 @@
     type Mode,
   } from '~~/utils/contrast-pairs'
   import { isCssLength } from '~~/utils/css-values'
-  import { FONT_SLOTS, SLOT_FAMILY, type FontSlotKey } from '~~/utils/fonts'
+  import { FONT_SLOTS, SLOT_FAMILY, type FontSlotKey } from '@grundtone-studio/brand-fonts'
   import { describeTheme, setHandSet, type StoredTheme } from '~~/utils/theme-source'
 
   // Everything that can be changed in a theme, one part at a time. A person who

@@ -64,9 +64,19 @@ PR can be opened, but it waits.
 A semver tag on `main` (`vX.Y.Z`) builds, signs (cosign) and publishes the release image through
 [`build.yml`](./.github/workflows/build.yml). Only maintainers cut `v*` tags.
 
-The SDK (`@grundtone/saas-client`) versions independently, through
-[Changesets](./.changeset/README.md). Add a changeset (`pnpm changeset`) for any user-visible SDK
-change.
+The client (`@grundtone/saas-client`) has its own version. It is the version of the npm package and
+of the file Studio serves at `/client/v<x.y.z>.js`, so both change in the pull request that changes
+the code:
+
+1. Set the new `version` in `packages/saas-client/package.json` and write what changed in its
+   `CHANGELOG.md`.
+2. In `packages/saas-client`: `pnpm build && pnpm contract`. This keeps the built files for good in
+   `apps/studio/sdk-contract/`. Never change the files of an older version.
+3. Set `SDK_CONTRACT_VERSION` in `apps/studio/utils/sdk-contract.ts` to the same version.
+4. `pnpm check:package` installs the package in an empty app and uses it there.
+
+After the merge, [`sdk-release.yml`](./.github/workflows/sdk-release.yml) tags the version. It does
+not publish to npm.
 
 ## Dependabot
 

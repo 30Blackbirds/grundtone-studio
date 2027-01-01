@@ -13,7 +13,7 @@ import {
 } from '@grundtone/vue'
 import { ref } from 'vue'
 import type { FontSlot } from '~~/server/lib/tokens'
-import type { FontSlotKey } from '~~/utils/fonts'
+import type { FontSlotKey } from '@grundtone-studio/brand-fonts'
 import AssetUpload from './AssetUpload.vue'
 import FontLicence from './FontLicence.vue'
 import FontSlotEditor from './FontSlotEditor.vue'

@@ -4,7 +4,7 @@
   import { MAX_FONT_FILES_TOTAL } from '~~/lib/limits'
   import type { FontSlot, Tokens } from '~~/server/lib/tokens'
   import { PICTURES } from '~~/utils/brand-files'
-  import { FONT_SLOTS, type FontSlotKey } from '~~/utils/fonts'
+  import { FONT_SLOTS, type FontSlotKey } from '@grundtone-studio/brand-fonts'
 
   defineProps<{ projectId: string; brandName: string; part: 'logo' | 'fonts' }>()
   const tokens = defineModel<Tokens>({ required: true })

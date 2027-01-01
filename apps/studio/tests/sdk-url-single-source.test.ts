@@ -64,9 +64,6 @@ describe('the CDN host has one source (KH-1178)', () => {
       'apps/studio/composables/useCdnBase.ts',
       // Reads the value in order to REFUSE it; renders nothing.
       'apps/studio/server/plugins/assert-cdn-base.ts',
-      // The published SDK runs where there is no runtime config, so its default
-      // is part of the published contract rather than a second fallback.
-      'packages/saas-client/src/index.ts',
     ])
     expect(scanForHostSources(REPO, [...HOST_ALLOWED])).toEqual([])
   })

@@ -1,12 +1,7 @@
 // What a brand can choose of fonts. Used by the server and the browser, so there
 // is no zod here: it would follow into the browser.
 
-/** The three kinds of text a brand has a font for. */
-export const FONT_SLOTS = ['heading', 'body', 'mono'] as const
-export type FontSlotKey = (typeof FONT_SLOTS)[number]
-
-/** The font token each of them sets, as in `--font-family-base`. */
-export const SLOT_FAMILY = { heading: 'heading', body: 'base', mono: 'mono' } as const
+import type { FontSlotKey } from '@grundtone-studio/brand-fonts'
 
 export const FONT_WEIGHTS = [400, 500, 600, 700, 800] as const
 export type FontWeight = (typeof FONT_WEIGHTS)[number]

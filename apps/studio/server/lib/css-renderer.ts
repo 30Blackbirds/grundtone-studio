@@ -1,6 +1,11 @@
-import { fontFileName } from './asset-upload'
-import { cssFamilyName, fontChain } from '~~/utils/font-chain'
-import { FONT_SLOTS, SLOT_FAMILY, type FontSlotKey } from '~~/utils/fonts'
+import {
+  fontFileName,
+  cssFamilyName,
+  fontChain,
+  FONT_SLOTS,
+  SLOT_FAMILY,
+  type FontSlotKey,
+} from '@grundtone-studio/brand-fonts'
 import type { FontSlot, Tokens } from './tokens'
 
 function camelToKebab(s: string): string {

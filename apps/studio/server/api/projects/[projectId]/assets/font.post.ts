@@ -1,13 +1,14 @@
+import { fontFileName, FONT_SLOTS } from '@grundtone-studio/brand-fonts'
 import { createError, defineEventHandler, getQuery, getRouterParam, readRawBody } from 'h3'
 import { z } from 'zod'
 import { db } from '~~/server/db'
 import { fontLicenceAttestation } from '~~/server/db/schema'
 import { FONT_LICENCE_VERSION } from '~~/lib/legal'
-import { fontFileName, hashedName, validateFontUpload } from '~~/server/lib/asset-upload'
+import { hashedName, validateFontUpload } from '~~/server/lib/asset-upload'
 import { recordAuditEvent } from '~~/server/lib/audit'
 import { requireProjectAccess } from '~~/server/lib/project-access'
 import { paths, putObject } from '~~/server/lib/storage'
-import { FONT_SLOTS, FONT_WEIGHTS } from '~~/utils/fonts'
+import { FONT_WEIGHTS } from '~~/utils/fonts'
 
 // Custom-font-upload til draft-laget: én .woff2 = én vægt (schemaets
 // files-form er singular by design; flere vægte = flere kald). The limit on the

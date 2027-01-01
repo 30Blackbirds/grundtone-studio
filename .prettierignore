@@ -20,3 +20,6 @@ apps/studio/server/db/migrations
 .changeset/*.md
 !.changeset/README.md
 !.changeset/config.json
+
+# Built client files, served byte for byte for as long as somebody has locked a page to them.
+apps/studio/sdk-contract

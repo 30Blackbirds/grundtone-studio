@@ -40,12 +40,12 @@ const CONTENT_TYPES: Record<string, string> = {
 }
 
 const LATEST_SOURCES: Record<string, string> = {
-  js: 'index.umd.js',
-  mjs: 'index.mjs',
-  'js.map': 'index.umd.js.map',
-  'mjs.map': 'index.mjs.map',
-  'js.sri': 'index.umd.js.sri',
-  'mjs.sri': 'index.mjs.sri',
+  js: 'hosted.js',
+  mjs: 'hosted.mjs',
+  'js.map': 'hosted.js.map',
+  'mjs.map': 'hosted.mjs.map',
+  'js.sri': 'hosted.js.sri',
+  'mjs.sri': 'hosted.mjs.sri',
 }
 
 // A committed contract file: v<x.y.z>.<ext>, and nothing else. The request
