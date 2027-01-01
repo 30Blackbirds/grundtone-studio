@@ -1,37 +1,22 @@
 import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
+import { canCreateProjects, canManageBilling, canManageOrgMembers } from '../../lib/org-role'
+import { atLeast, type Role } from '../../utils/roles'
 import { db } from '../db'
 import { project } from '../db/schema'
 import { lookupOrgById } from './org-lookup'
 import { checkOrg, checkProject } from './authorizer'
 
-// Two-layer permissions, Sentry-style — now adjudicated by the central
-// Permissions PDP (Beslutning O). The PDP's OpenFGA model implements the same
-// semantics that used to live here:
-//
-//   organization roles: owner > manager > admin > member > billing
-//   project relations:  viewer < editor < admin, plus computed
-//                        can_view / can_edit / can_admin = max(orgRole, projectRole)
-//
-// This module keeps its EXPORTED SIGNATURES stable so the ~14 endpoint
-// call-sites don't change: requireProjectAccess / requireOrgRole / getProjectRole
-// still return ProjectAccess / OrgAccess, but the decision now comes from
-// pdp.ts (Check) and identity from event.context.auth instead of the member /
-// project_member tables.
+// What a route asks before it does anything: the caller's role in a team, or for one
+// brand. The answer comes from the authorizer (authorizer.ts); who may do what with a
+// brand is written down in local-authorizer.ts. The roles are in utils/roles.ts.
 
-export type ProjectRole = 'viewer' | 'editor' | 'admin'
-export const PROJECT_ROLES = ['viewer', 'editor', 'admin'] as const
-
-export type OrgRole = 'billing' | 'member' | 'admin' | 'manager' | 'owner'
-export const ORG_ROLES = ['billing', 'member', 'admin', 'manager', 'owner'] as const
-
-// PDP project relation per minimum role. The PDP maps action→relation and
-// applies the role hierarchy, so a single Check at the required level answers
+// The authorizer applies the rank, so one question at the required level answers
 // "does the actor meet this bar?".
-const PROJECT_ACTION: Record<ProjectRole, 'can_view' | 'can_edit' | 'can_admin'> = {
+const PROJECT_ACTION: Record<Role, 'can_view' | 'can_edit' | 'can_admin'> = {
   viewer: 'can_view',
   editor: 'can_edit',
-  admin: 'can_admin',
+  owner: 'can_admin',
 }
 
 // Lightweight org shape. We no longer own the organization table — id is the
@@ -59,7 +44,7 @@ export interface ProjectAccess {
   project: typeof project.$inferSelect
   organization: OrgRef
   // Effective role, resolved by probing the PDP from the top down.
-  role: ProjectRole
+  role: Role
 }
 
 /**
@@ -71,11 +56,8 @@ export interface ProjectAccess {
  * (userId, projectId) call for the test surface, but the decision is the
  * PDP's — userId must equal the JWT sub (the PDP scopes by the bearer token).
  */
-export async function resolveProjectRole(
-  event: H3Event,
-  projectId: string,
-): Promise<ProjectRole | null> {
-  for (const role of ['admin', 'editor', 'viewer'] as const) {
+export async function resolveProjectRole(event: H3Event, projectId: string): Promise<Role | null> {
+  for (const role of ['owner', 'editor', 'viewer'] as const) {
     const verdict = await checkProject(event, projectId, PROJECT_ACTION[role])
     if (verdict === 'unavailable') pdpUnavailable()
     if (verdict === 'allowed') return role
@@ -90,7 +72,7 @@ export async function resolveProjectRole(
 export async function requireProjectAccess(
   event: H3Event,
   projectId: string,
-  min: ProjectRole = 'viewer',
+  min: Role = 'viewer',
 ): Promise<ProjectAccess> {
   const actor = event.context.auth
   if (!actor) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
@@ -107,7 +89,7 @@ export async function requireProjectAccess(
 
   // Resolve the precise role for callers that branch on it (and to keep the
   // ProjectAccess shape meaningful). This costs at most two extra Checks above
-  // `min`; admin endpoints (the common write path) already pass min='admin'.
+  // `min`; admin endpoints (the common write path) already pass min='owner'.
   const role = (await resolveProjectRole(event, projectId)) ?? min
 
   const org = await lookupOrgById(event, proj.organizationId)
@@ -123,7 +105,7 @@ export async function requireProjectAccess(
 export interface OrgAccess {
   userId: string
   organizationId: string
-  role: OrgRole
+  role: Role
 }
 
 /**
@@ -135,27 +117,24 @@ export interface OrgAccess {
 export async function requireOrgRole(
   event: H3Event,
   organizationId: string,
-  min: OrgRole = 'member',
+  min: Role = 'viewer',
 ): Promise<OrgAccess> {
   const actor = event.context.auth
   if (!actor) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
 
-  // Resolve the highest-held org role, then compare RANK against the minimum.
-  // Checking the exact `min` relation would wrongly deny higher roles: the PDP
-  // models owner/manager/admin/member/billing as SEPARATE direct relations
-  // (owner does not imply manager), so an owner fails a raw `manager` Check
-  // despite outranking it. ORG_ROLES is rank-ordered (index = rank).
-  const role = await resolveOrgRole(event, organizationId)
-  if (!role || ORG_ROLES.indexOf(role) < ORG_ROLES.indexOf(min)) {
+  // The authorizer answers for one exact role (an owner is not "viewer" to it), so the
+  // role is found first and then compared by rank.
+  const role = await orgRoleOf(event, organizationId)
+  if (!role || !atLeast(role, min)) {
     throw createError({ statusCode: 403, statusMessage: `Requires org:${min}` })
   }
 
   return { userId: actor.sub, organizationId, role }
 }
 
-async function resolveOrgRole(event: H3Event, orgId: string): Promise<OrgRole | null> {
-  // Probe from the top so the highest-held role wins, matching ORG_ROLE_RANK.
-  for (const role of ['owner', 'manager', 'admin', 'member', 'billing'] as const) {
+/** The caller's role in a team; null for someone outside it or with only some of its brands. */
+export async function orgRoleOf(event: H3Event, orgId: string): Promise<Role | null> {
+  for (const role of ['owner', 'editor', 'viewer'] as const) {
     const verdict = await checkOrg(event, orgId, role)
     if (verdict === 'unavailable') pdpUnavailable()
     if (verdict === 'allowed') return role
@@ -164,8 +143,16 @@ async function resolveOrgRole(event: H3Event, orgId: string): Promise<OrgRole | 
 }
 
 export const orgRoleHelpers = {
-  canManageOrgMembers: (role: OrgRole) => role === 'owner' || role === 'manager',
-  canManageBilling: (role: OrgRole) => role === 'owner' || role === 'billing',
-  canCreateProjects: (role: OrgRole) => role === 'owner' || role === 'manager' || role === 'admin',
-  canViewProjects: (role: OrgRole) => role !== 'billing',
+  canManageOrgMembers,
+  canManageBilling,
+  canCreateProjects,
+}
+
+/**
+ * Whether the caller may know who and what else is in the team. Not someone who was given
+ * only a client or a brand. A key may: an owner made it.
+ */
+export async function seesTeam(event: H3Event, orgId: string): Promise<boolean> {
+  if (event.context.auth?.sub.startsWith('machine:')) return true
+  return (await orgRoleOf(event, orgId)) !== null
 }

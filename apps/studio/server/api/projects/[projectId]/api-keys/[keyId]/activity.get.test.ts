@@ -53,7 +53,7 @@ describe('GET …/api-keys/{keyId}/activity', () => {
   it('an editor reads test keys only; an admin all of them', async () => {
     stored = { ...stored, environment: 'live', lastDomain: null, lastRefused: false }
     await expect(read()).rejects.toMatchObject({ statusCode: 403 })
-    role = 'admin'
+    role = 'owner'
     expect(await read()).toEqual({ lastUsedAt: at, domain: null, refused: false })
   })
 

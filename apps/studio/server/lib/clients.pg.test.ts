@@ -9,7 +9,10 @@ const DATABASE_URL = process.env.DATABASE_URL
 if (!DATABASE_URL && process.env.CI) throw new Error('DATABASE_URL is not visible to the tests')
 
 vi.mock('h3', () => mockH3())
-vi.mock('~~/server/lib/audit', () => ({ recordAuditEvent: vi.fn() }))
+vi.mock('~~/server/lib/audit', async (real) => ({
+  ...(await real<typeof import('./audit')>()),
+  recordAuditEvent: vi.fn(),
+}))
 
 describe.skipIf(!DATABASE_URL)('clients', () => {
   let db: typeof import('~~/server/db').db
@@ -36,6 +39,7 @@ describe.skipIf(!DATABASE_URL)('clients', () => {
     ;({ createBrand } = await import('./create-brand'))
   })
   afterAll(async () => {
+    await db.delete(s.auditLog).where(inArray(s.auditLog.organizationId, teams))
     await db.delete(s.project).where(inArray(s.project.organizationId, teams))
     await db.delete(s.client).where(inArray(s.client.organizationId, teams))
   })
@@ -60,7 +64,7 @@ describe.skipIf(!DATABASE_URL)('clients', () => {
     const { project } = await make(id, 'Gasolin')
     await expect(lib.moveBrand(project, { id: theirs.id })).rejects.toMatchObject(gone)
     await expect(lib.renameClient(id, theirs.id, 'Mine')).rejects.toMatchObject(gone)
-    await expect(lib.deleteClient(id, theirs.id)).rejects.toMatchObject(gone)
+    await expect(lib.deleteClient(id, theirs.id, {})).rejects.toMatchObject(gone)
     expect((await make(id, 'Ally', { name: 'Perron Nord' })).client!.id).not.toBe(theirs.id)
   })
 
@@ -123,12 +127,36 @@ describe.skipIf(!DATABASE_URL)('clients', () => {
   it('are deleted only without brands', async () => {
     const id = team()
     const { project, client } = await make(id, 'Volbeat', { name: 'Perron Nord' })
-    await expect(lib.deleteClient(id, client!.id)).rejects.toMatchObject(
+    await expect(lib.deleteClient(id, client!.id, {})).rejects.toMatchObject(
       code(409, 'client_not_empty'),
     )
     await lib.moveBrand(project, null)
-    await expect(lib.deleteClient(id, client!.id)).resolves.toMatchObject({ name: 'Perron Nord' })
+    await expect(lib.deleteClient(id, client!.id, {})).resolves.toMatchObject({
+      name: 'Perron Nord',
+    })
     expect(await clientsOf(id)).toEqual([])
+  })
+
+  it('deleted: the log says who lost access, and who did it', async () => {
+    const id = team()
+    const { project, client } = await make(id, 'Volbeat', { name: 'Perron Nord' })
+    await lib.moveBrand(project, null)
+    await db.insert(s.clientMember).values({
+      clientId: client!.id,
+      userId: 'joan',
+      memberEmail: 'joan@example.com',
+      role: 'editor',
+    })
+    await lib.deleteClient(id, client!.id, { actorUserId: 'lita' })
+    const log = await db.select().from(s.auditLog).where(eq(s.auditLog.organizationId, id))
+    expect(log).toHaveLength(1)
+    expect(log[0]).toMatchObject({
+      action: 'client.access_changed',
+      actorUserId: 'lita',
+      targetLabel: 'Perron Nord',
+      before: { role: 'editor', memberUserId: 'joan', memberEmail: 'joan@example.com' },
+      after: null,
+    })
   })
 
   it('never leave a brand under a client that is deleted at the same time', async () => {
@@ -139,7 +167,7 @@ describe.skipIf(!DATABASE_URL)('clients', () => {
       await lib.moveBrand(project, null)
       const [move, removal] = await Promise.allSettled([
         lib.moveBrand(project, { id: client!.id }),
-        lib.deleteClient(id, client!.id),
+        lib.deleteClient(id, client!.id, {}),
       ])
       expect([move.status, removal.status].toSorted()).toEqual(['fulfilled', 'rejected'])
       const refusal = [move, removal].find((r) => r.status === 'rejected')

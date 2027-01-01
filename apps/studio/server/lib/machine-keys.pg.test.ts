@@ -131,10 +131,10 @@ describe.skipIf(!DATABASE_URL)('machine keys with no other service (real Postgre
 
   it('🔴 a secret key gets no admin, no other project and no org role', async () => {
     const ev = await request((await grantedSecretKey()).plaintext)
-    expect(await status(access.requireProjectAccess(ev, own, 'admin'))).toBe(403)
+    expect(await status(access.requireProjectAccess(ev, own, 'owner'))).toBe(403)
     expect(await status(access.requireProjectAccess(ev, sibling, 'viewer'))).toBe(403)
     expect(await status(access.requireProjectAccess(ev, foreign, 'viewer'))).toBe(403)
-    expect(await status(access.requireOrgRole(ev, org, 'billing'))).toBe(403)
+    expect(await status(access.requireOrgRole(ev, org, 'viewer'))).toBe(403)
   })
 
   it('🔴 a key without its grant opens nothing, so the grant is what decides', async () => {
@@ -162,10 +162,10 @@ describe.skipIf(!DATABASE_URL)('machine keys with no other service (real Postgre
 
   it('🔴 a secret key does not read who the members are', async () => {
     vi.stubGlobal('defineRouteMeta', () => {})
-    vi.stubGlobal('getRouterParam', () => own)
     const members = (await import('~~/server/api/projects/[projectId]/members.get'))
       .default as unknown as (e: H3Event) => Promise<unknown>
     const ev = await request((await grantedSecretKey()).plaintext)
+    ev.context.params = { projectId: own }
     expect(await status(access.requireProjectAccess(ev, own, 'viewer'))).toBe('ok')
     expect(await status(members(ev))).toBe(403)
   })
@@ -184,7 +184,7 @@ describe.skipIf(!DATABASE_URL)('machine keys with no other service (real Postgre
     const ev = await request(key.plaintext)
     expect(ev.context.provisioning).toEqual({ keyId: key.id, organizationId: org })
     expect(await status(access.requireProjectAccess(ev, created, 'editor'))).toBe('ok')
-    expect(await status(access.requireProjectAccess(ev, created, 'admin'))).toBe(403)
+    expect(await status(access.requireProjectAccess(ev, created, 'owner'))).toBe(403)
     expect(await status(access.requireProjectAccess(ev, own, 'viewer'))).toBe(403)
 
     await revoke(key.id)

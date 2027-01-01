@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'projectId and invitationId required' })
   }
 
-  const access = await requireProjectAccess(event, projectId, 'admin')
+  const access = await requireProjectAccess(event, projectId, 'owner')
 
   const [cancelled] = await db
     .update(projectInvitation)

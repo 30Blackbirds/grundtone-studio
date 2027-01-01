@@ -1,5 +1,5 @@
 import { createError, deleteCookie, getCookie, getQuery, readBody, type H3Event } from 'h3'
-import { and, eq, isNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { orgInvitation } from '~~/server/db/schema'
 import { stubKeyFor } from '../dev-auth-stub'
 import { assertSameOrigin } from '../org-membership-input'
@@ -184,7 +184,7 @@ export async function answerAuthPath(event: H3Event): Promise<unknown> {
     const [row] = await db
       .select({ organizationId: orgInvitation.organizationId })
       .from(orgInvitation)
-      .where(and(eq(orgInvitation.id, invitationId), isNull(orgInvitation.acceptedAt)))
+      .where(eq(orgInvitation.id, invitationId))
       .limit(1)
     if (!row) throw createError({ statusCode: 404 })
     try {

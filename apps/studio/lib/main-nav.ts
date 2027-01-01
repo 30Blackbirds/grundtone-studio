@@ -11,28 +11,20 @@ export interface MainNavItem {
 export interface MainNavContext {
   /** The team the menu is for; null for a person with no team. */
   slug: string | null
-  /** False for someone invited to a single brand: they do not see the team. */
+  /** False for someone with only some clients or brands: they do not see the team. */
   isMember: boolean
-  /** Everyone in the team but billing. */
-  canViewProjects: boolean
   canManageOrgMembers: boolean
 }
 
-export function mainNav({
-  slug,
-  isMember,
-  canViewProjects,
-  canManageOrgMembers,
-}: MainNavContext): MainNavItem[] {
+export function mainNav({ slug, isMember, canManageOrgMembers }: MainNavContext): MainNavItem[] {
   const org = `/orgs/${slug}`
   const items: (MainNavItem | false)[] = [
-    slug !== null &&
-      canViewProjects && {
-        id: 'dashboard',
-        to: `${org}/dashboard`,
-        icon: 'layout-grid',
-        labelKey: 'nav.dashboard',
-      },
+    slug !== null && {
+      id: 'dashboard',
+      to: `${org}/dashboard`,
+      icon: 'layout-grid',
+      labelKey: 'nav.dashboard',
+    },
     slug !== null && { id: 'brands', to: org, icon: 'layers', labelKey: 'nav.brands' },
     slug !== null &&
       isMember && { id: 'people', to: `${org}/members`, icon: 'users', labelKey: 'nav.people' },

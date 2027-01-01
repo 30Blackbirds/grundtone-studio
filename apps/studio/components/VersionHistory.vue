@@ -44,7 +44,7 @@
   )
 
   // Names instead of addresses, as on the activity page. A person with access to
-  // this brand only cannot see the team, and gets the address.
+  // this brand only cannot see the team, and is not told who published.
   const { activeOrg } = useOrgContext()
   const { data: names } = await useAsyncData<Record<string, string>>(
     () => `version-names-${activeOrg.value?.id ?? 'none'}`,

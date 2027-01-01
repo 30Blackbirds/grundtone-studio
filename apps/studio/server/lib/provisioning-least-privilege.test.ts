@@ -46,7 +46,7 @@ vi.mock('~~/server/lib/pdp', () => ({
 const { requireProjectAccess } = await import('./project-access')
 
 const MACHINE = { sub: 'machine:key-1', tenant: ORG.id }
-const call = (min: 'viewer' | 'editor' | 'admin') =>
+const call = (min: 'viewer' | 'editor' | 'owner') =>
   requireProjectAccess(
     fakeEvent({ params: { projectId: PROJECT.id }, context: { auth: MACHINE } }) as never,
     PROJECT.id,
@@ -58,16 +58,16 @@ beforeEach(() => {
 })
 
 describe('🔴 AC-D2: a provisioning key is refused project.admin', () => {
-  it('refuses at admin with 403 — the PDP said no, not "no identity"', async () => {
+  it('refuses at owner with 403 — the PDP said no, not "no identity"', async () => {
     // 🔴 THE CODE IS THE MEASUREMENT. requireProjectAccess answers 401 when
     // context.auth is MISSING and 403 when the PDP refuses. A cell that
     // accepted either would pass just as happily on a principal that was never
     // authenticated at all, which is a different and much weaker guarantee —
     // and it is the shape this exact gate produced while the provisioning
     // middleware was not wired in.
-    await expect(call('admin')).rejects.toMatchObject({
+    await expect(call('owner')).rejects.toMatchObject({
       statusCode: 403,
-      statusMessage: 'Requires project:admin',
+      statusMessage: 'Requires project:owner',
     })
     expect(asked).toEqual(['can_admin'])
   })
@@ -84,7 +84,7 @@ describe('🔴 AC-D2: a provisioning key is refused project.admin', () => {
   })
 })
 
-describe('🔴 AC-D2 coverage: every admin operation actually asks for admin', () => {
+describe('🔴 AC-D2 coverage: every owner operation actually asks for owner', () => {
   // The gate cells above prove the MECHANISM. This one proves the SET — that
   // the member-management and key-administration endpoints route through that
   // bar rather than a lower one.
@@ -113,18 +113,18 @@ describe('🔴 AC-D2 coverage: every admin operation actually asks for admin', (
     expect(hits.length).toBeGreaterThanOrEqual(12)
   })
 
-  it("every WRITE under those names requires 'admin'", () => {
+  it("every WRITE under those names requires 'owner'", () => {
     const offenders: string[] = []
     for (const p of walk(API)) {
       const rel = p.replace(API, '')
       if (!ADMIN_OPS.test(rel)) continue
       const src = readFileSync(p, 'utf8')
-      if (!src.includes('requireProjectAccess')) continue
+      if (!/^import .*requireProjectAccess/m.test(src)) continue
       // A read gated at viewer is deliberate and out of AC-D2's scope as
       // recorded; see the member-list cell below, which measures it rather
       // than assuming it.
       if (/\.get\.ts$/.test(rel)) continue
-      if (!/requireProjectAccess\([^)]*'admin'/s.test(src)) offenders.push(rel)
+      if (!/requireProjectAccess\([^)]*'owner'/s.test(src)) offenders.push(rel)
     }
     expect(offenders).toEqual([])
   })

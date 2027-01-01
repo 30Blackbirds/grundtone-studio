@@ -20,6 +20,14 @@ vi.mock('~~/lib/auth-client', () => ({
 const request = vi.fn()
 const mode = ref('local')
 const signedIn = { data: { session: {}, user: { email: 'nick@example.com' } } }
+const team = {
+  organizationName: 'Sort Sol',
+  organizationSlug: 'sort-sol',
+  role: 'editor',
+  invitedBy: 'Knud Odde',
+  clients: [],
+  brands: [],
+}
 const brand = { status: 'pending', expired: false, projectName: 'Goo', role: 'editor' }
 
 enableAutoUnmount(afterEach)
@@ -68,14 +76,29 @@ const press = async (w: Awaited<ReturnType<typeof open>>, text: string) => {
 }
 
 describe('an invitation to a team', () => {
-  it('says who is signed in, joins on a press, and goes on into Studio', async () => {
+  beforeEach(() => void request.mockResolvedValueOnce(team))
+
+  it('says who is signed in, joins on a press, and goes on to the team', async () => {
     const w = await open(TeamInvitation, '/invitations/abc')
     expect(w.text()).toContain('invitation.signedInAs{"email":"nick@example.com"}')
-    expect(request).not.toHaveBeenCalled()
+    expect(request.mock.calls).toEqual([['/api/org-invitations/abc']])
     request.mockResolvedValueOnce({})
     await press(w, 'invitation.accept')
     expect(request).toHaveBeenCalledWith('/api/org-invitations/abc/accept', { method: 'POST' })
-    expect(navigateTo).toHaveBeenCalledWith('/dashboard')
+    expect(navigateTo).toHaveBeenCalledWith('/orgs/sort-sol')
+  })
+
+  it('says the team, the role, who invited, and what it is for', async () => {
+    request.mockReset().mockResolvedValueOnce({ ...team, clients: ['Goo'], brands: ['Dirty'] })
+    const text = (await open(TeamInvitation, '/invitations/abc')).text()
+    for (const part of [
+      'invitation.body{"org":"Sort Sol"}',
+      'members.roles.editor',
+      'invitation.by{"name":"Knud Odde"}',
+      'invitation.reach{"names":"Goo, Dirty"}',
+    ]) {
+      expect(text).toContain(part)
+    }
   })
 
   it('the wrong account is told so in our words, and can be changed', async () => {
@@ -89,10 +112,23 @@ describe('an invitation to a team', () => {
     expect(navigateTo).toHaveBeenCalledWith('/login?redirect=/invitations/abc')
   })
 
-  it('offers no "decline" where Studio cannot decline', async () => {
+  it('declines, and stays with the reason when that fails', async () => {
     const w = await open(TeamInvitation, '/invitations/abc')
-    expect(w.text()).toContain('invitation.later')
-    expect(w.text()).not.toContain('invitation.reject')
+    request.mockRejectedValueOnce({ statusCode: 404 })
+    await press(w, 'invitation.reject')
+    expect(request).toHaveBeenLastCalledWith('/api/org-invitations/abc/decline', { method: 'POST' })
+    expect(w.text()).toContain('invitation.errors.invalid')
+    expect(navigateTo).not.toHaveBeenCalled()
+    request.mockResolvedValueOnce(team).mockResolvedValueOnce({ ok: true })
+    await press(await open(TeamInvitation, '/invitations/abc'), 'invitation.reject')
+    expect(navigateTo).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('says so when there is no such invitation, and offers nothing to press', async () => {
+    request.mockReset().mockRejectedValueOnce({ statusCode: 404 })
+    const w = await open(TeamInvitation, '/invitations/abc')
+    expect(w.text()).toContain('invitation.notFound')
+    expect(w.find('button').exists()).toBe(false)
   })
 
   it('separate sign-in service: signed out is asked to sign in, not shown an empty page', async () => {
@@ -112,7 +148,7 @@ describe('an invitation to a brand', () => {
     request.mockResolvedValueOnce({ ...brand, email: 'lydia@example.com' })
     const text = (await open(BrandInvitation, path)).text()
     expect(text).toContain('"project":"Goo"')
-    expect(text).toContain('projectMembers.roles.editor')
+    expect(text).toContain('members.roles.editor')
     expect(text).not.toContain('lydia@example.com')
   })
 

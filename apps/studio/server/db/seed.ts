@@ -108,9 +108,9 @@ async function seedDesignReviewRows(orgId: string, actorId: string, projectId: s
       userId: actorId,
       memberEmail: DEV_BYPASS_USER.email,
       memberName: DEV_BYPASS_USER.name,
-      role: 'admin',
+      role: 'owner',
     })
-    console.log('✓ project membership (admin) for the local review user')
+    console.log('✓ project membership (owner) for the local review user')
   }
 
   const audit = await db

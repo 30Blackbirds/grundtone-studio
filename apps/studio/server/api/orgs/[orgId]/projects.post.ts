@@ -198,7 +198,7 @@ export default defineEventHandler(async (event) => {
   // Wire the new project into the PDP, then roll the row back if that fails —
   // an orphan project no principal can act in is worse than no project.
   try {
-    await linkProjectToOrg(event, inserted.id, orgId)
+    await linkProjectToOrg(event, inserted.id, orgId, null)
     await grantMachineProjectRole(event, inserted.id, principal.keyId, 'editor')
   } catch (err) {
     await db.delete(project).where(eq(project.id, inserted.id))

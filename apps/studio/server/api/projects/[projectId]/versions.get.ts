@@ -3,7 +3,7 @@ import { db } from '~~/server/db'
 import { activeVersion, configVersion } from '~~/server/db/schema'
 import { resolveMachineActors } from '~~/server/lib/audit-actors'
 import { keyLabel } from '~~/utils/app-key'
-import { requireProjectAccess } from '~~/server/lib/project-access'
+import { requireProjectAccess, seesTeam } from '~~/server/lib/project-access'
 
 defineRouteMeta({
   openAPI: {
@@ -50,10 +50,16 @@ export default defineEventHandler(async (event) => {
     versions.map((v) => v.publishedBy),
   )
 
+  const named = await seesTeam(event, access.organization.id)
   return {
     versions: versions.map((v) => {
       const key = keys.get(v.publishedBy ?? '')
-      return { ...v, publishedByKey: key ? keyLabel(key) : null }
+      const shown = named || v.publishedBy === access.userId
+      return {
+        ...v,
+        ...(!shown && { publishedBy: null, publishedByEmail: null }),
+        publishedByKey: key ? keyLabel(key) : null,
+      }
     }),
     activeVersionId: activePtr?.configVersionId ?? null,
   }

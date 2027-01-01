@@ -16,7 +16,7 @@ vi.mock('~~/server/lib/org-membership', () => ({
 let orgRole: string | null = 'owner'
 const requireOrgRole = vi.fn()
 vi.mock('~~/server/lib/project-access', () => {
-  const ORG_ROLES = ['billing', 'member', 'admin', 'manager', 'owner'] as const
+  const ORG_ROLES = ['viewer', 'editor', 'owner'] as const
   return {
     ORG_ROLES,
     requireOrgRole: (...a: unknown[]) => {
@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('POST /api/orgs/:orgId/invitations', () => {
   it('hands the caller’s role and the body to the operation', async () => {
-    const body = { email: 'a@example.test', role: 'member' }
+    const body = { email: 'a@example.test', role: 'viewer' }
     const event = fakeEvent({
       headers: SAME_ORIGIN,
       params: { orgId: 'org-1' },
@@ -56,26 +56,46 @@ describe('POST /api/orgs/:orgId/invitations', () => {
     expect(op).toHaveBeenCalledWith('DEPS', event, 'owner', 'org-1', body)
   })
 
-  it('owner cannot be given by invitation: 400', async () => {
-    const body = { email: 'a@example.test', role: 'owner' }
-    const event = fakeEvent({
-      headers: SAME_ORIGIN,
-      params: { orgId: 'org-1' },
-      body,
-      context: { auth: { sub: 'u-1', tenant: 'org-1' } },
+  const ID = '00000000-0000-4000-8000-00000000000a'
+  const send = (body: unknown) =>
+    handler(
+      fakeEvent({
+        headers: SAME_ORIGIN,
+        params: { orgId: 'org-1' },
+        body,
+        context: { auth: { sub: 'u-1', tenant: 'org-1' } },
+      }) as never,
+    )
+
+  it.each([
+    { role: 'owner' },
+    { role: 'editor', clientIds: [ID] },
+    { role: 'owner', projectIds: [ID] },
+  ])('takes %j', async (what) => {
+    const body = { email: 'a@example.test', ...what }
+    await send(body)
+    expect(op.mock.calls[0]![4]).toEqual(body)
+  })
+
+  it.each([
+    { role: 'manager' },
+    { role: 'editor', clientIds: [] },
+    { role: 'editor', clientIds: ['x'] },
+  ])('refuses %j', async (what) => {
+    await expect(send({ email: 'a@example.test', ...what })).rejects.toMatchObject({
+      statusCode: 400,
     })
-    await expect(handler(event as never)).rejects.toMatchObject({ statusCode: 400 })
     expect(op).not.toHaveBeenCalled()
   })
 
-  it('below org admin: 403, and the operation is never called', async () => {
-    orgRole = 'member'
+  it.each(['viewer', 'editor'])('%s: 403, and the operation is never called', async (role) => {
+    orgRole = role
     await expect(
       handler(
         fakeEvent({
           headers: SAME_ORIGIN,
           params: { orgId: 'org-1' },
-          body: { email: 'a@example.test', role: 'member' },
+          body: { email: 'a@example.test', role: 'viewer' },
           context: { auth: { sub: 'u-1', tenant: 'org-1' } },
         }) as never,
       ),
@@ -89,7 +109,7 @@ describe('POST /api/orgs/:orgId/invitations', () => {
     const event = fakeEvent({
       headers: { origin: 'https://evil.test', host: 'studio.test', 'x-forwarded-proto': 'https' },
       params: { orgId: 'org-1' },
-      body: { email: 'a@example.test', role: 'member' },
+      body: { email: 'a@example.test', role: 'viewer' },
       context: { auth: { sub: 'u-1', tenant: 'org-1' } },
     })
     await expect(handler(event as never)).rejects.toMatchObject({
@@ -103,7 +123,7 @@ describe('POST /api/orgs/:orgId/invitations', () => {
     const event = fakeEvent({
       headers: { host: 'studio.test' },
       params: { orgId: 'org-1' },
-      body: { email: 'a@example.test', role: 'member' },
+      body: { email: 'a@example.test', role: 'viewer' },
       context: { auth: { sub: 'u-1', tenant: 'org-1' } },
     })
     await expect(handler(event as never)).rejects.toMatchObject({ statusCode: 403 })

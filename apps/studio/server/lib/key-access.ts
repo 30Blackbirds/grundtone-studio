@@ -23,21 +23,21 @@ export interface KeyAccess extends ProjectAccess {
 
 /**
  * Who may see, make, change and stop keys: an editor the test keys, which show
- * the draft they can already see, and an admin all of them. Never a key: a
+ * the draft they can already see, and an owner all of them. Never a key: a
  * secret key is an editor too, and could then make keys that outlive it.
  */
 export async function requireKeyAccess(event: H3Event, projectId: string): Promise<KeyAccess> {
   requirePerson(event)
   const access = await requireProjectAccess(event, projectId, 'editor')
-  return { ...access, mayHandle: (key) => access.role === 'admin' || showsDraft(key) }
+  return { ...access, mayHandle: (key) => access.role === 'owner' || showsDraft(key) }
 }
 
 export function assertMayHandle(access: KeyAccess, key: KeyKind): void {
   if (access.mayHandle(key)) return
   throw createError({
     statusCode: 403,
-    statusMessage: 'Only an admin of the brand handles keys other than test keys',
-    data: { code: 'admin_required' },
+    statusMessage: 'Only an owner handles keys other than test keys',
+    data: { code: 'owner_required' },
   })
 }
 

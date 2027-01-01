@@ -35,7 +35,7 @@ const harbour = { id: '00000000-0000-4000-8000-00000000000b', name: 'Havnekompag
 
 beforeEach(() => {
   vi.clearAllMocks()
-  members = [{ userId: 'user-1', role: 'member' }]
+  members = [{ userId: 'user-1', role: 'editor' }]
   requireProjectAccess.mockResolvedValue({ organization: ORG, project: PROJECT, userId: 'user-1' })
   moveBrand.mockResolvedValue({ previous: north, client: { ...harbour, created: false } })
 })

@@ -7,6 +7,8 @@
     canCopy: boolean
     /** In the team, so its clients are there to choose from. */
     canMove: boolean
+    /** The answer tells if another brand has the name, so it takes a role in the team. */
+    canRename: boolean
     canDelete: boolean
   }>()
   const emit = defineEmits<{ renamed: []; moved: []; copied: [slug: string]; deleted: [] }>()
@@ -14,7 +16,7 @@
 
   const open = ref<string>()
   const items = computed(() => [
-    { label: t('brandMenu.rename.action'), value: 'rename' },
+    ...(props.canRename ? [{ label: t('brandMenu.rename.action'), value: 'rename' }] : []),
     ...(props.canMove ? [{ label: t('brandMenu.client.action'), value: 'client' }] : []),
     ...(props.canCopy ? [{ label: t('brandMenu.copy.action'), value: 'copy' }] : []),
     ...(props.canDelete
@@ -24,7 +26,7 @@
 </script>
 
 <template>
-  <GTOverflowMenu :items="items" align="left" @select="open = $event.value">
+  <GTOverflowMenu v-if="items.length" :items="items" align="left" @select="open = $event.value">
     <template #trigger>
       <span>{{ t('brandMenu.open') }}</span>
       <GTIcon name="chevron-down" size="sm" />

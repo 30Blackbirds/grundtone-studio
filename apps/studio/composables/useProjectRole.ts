@@ -1,14 +1,9 @@
-// Project-scoped effective role for the current session. The decision now comes
-// from the central Permissions PDP via /api/projects/[id]/access, so UI gates
-// match exactly what the server enforces (no more client-side max(orgRole,
-// projectRole) re-derivation — the PDP owns that logic).
+import { atLeast, type Role } from '~~/utils/roles'
 
-export type ProjectRole = 'viewer' | 'editor' | 'admin'
-
-const ROLE_RANK: Record<ProjectRole, number> = { viewer: 0, editor: 1, admin: 2 }
+// The caller's role on a brand, as the server decides it (/api/projects/[id]/access).
 
 interface AccessResponse {
-  role: ProjectRole | null
+  role: Role | null
 }
 
 export const useProjectRole = (projectId: Ref<string | null | undefined>) => {
@@ -24,15 +19,14 @@ export const useProjectRole = (projectId: Ref<string | null | undefined>) => {
     { default: () => null, watch: [projectId] },
   )
 
-  const role = computed<ProjectRole | null>(() => data.value?.role ?? null)
+  const role = computed<Role | null>(() => data.value?.role ?? null)
 
-  const can = (min: ProjectRole) =>
-    computed(() => Boolean(role.value && ROLE_RANK[role.value] >= ROLE_RANK[min]))
+  const can = (min: Role) => computed(() => Boolean(role.value && atLeast(role.value, min)))
 
   return {
     role,
     canView: can('viewer'),
     canEdit: can('editor'),
-    canManage: can('admin'),
+    canManage: can('owner'),
   }
 }

@@ -17,9 +17,9 @@ const PAGE_SIZE = 50
 defineRouteMeta({
   openAPI: {
     summary:
-      'Cursor-pagineret audit-log for org (kun manager/owner); filtrerbar på action, actor, fritekst (q) og periode (after).',
+      'Cursor-pagineret audit-log for org (kun owner); filtrerbar på action, actor, fritekst (q) og periode (after).',
     description:
-      'Returnerer en cursor-pagineret audit-log for en org. Kræver manager- eller owner-rolle og kan filtreres på action, actor, fritekst (q, over hele historikken) og periode (after).',
+      'Returnerer en cursor-pagineret audit-log for en org. Kræver rollen owner og kan filtreres på action, actor, fritekst (q, over hele historikken) og periode (after).',
     tags: ['Org'],
   },
 })
@@ -30,7 +30,7 @@ export default defineEventHandler(async (event) => {
 
   // Manager and owner can audit; admins below them cannot. Mirrors Sentry's
   // "only managers/owners can see member-management history".
-  await requireOrgRole(event, orgId, 'manager')
+  await requireOrgRole(event, orgId, 'owner')
 
   const parsed = auditFilterSchema.safeParse(getQuery(event))
   if (!parsed.success) {

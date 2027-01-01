@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
-import { appUser, localUser, projectMember } from '../../db/schema'
+import { appUser, clientMember, localUser, projectMember } from '../../db/schema'
 import { refuse } from './http'
 import { findLinkUser, type FoundUser, type Tx } from './links'
 
@@ -59,8 +59,7 @@ export async function updatePerson(
     .update(localUser)
     .set({ ...change, updatedAt: new Date() })
     .where(eq(localUser.id, id))
-  await tx
-    .update(projectMember)
-    .set('name' in change ? { memberName: change.name } : { memberEmail: change.email })
-    .where(eq(projectMember.userId, id))
+  const shown = 'name' in change ? { memberName: change.name } : { memberEmail: change.email }
+  await tx.update(projectMember).set(shown).where(eq(projectMember.userId, id))
+  await tx.update(clientMember).set(shown).where(eq(clientMember.userId, id))
 }

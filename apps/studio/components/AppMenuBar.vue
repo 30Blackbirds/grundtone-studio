@@ -5,7 +5,7 @@
   import { isCurrentNavItem, mainNav } from '~~/lib/main-nav'
 
   const { t, locale, locales, setLocale } = useI18n()
-  const { orgs, activeOrg, activeSlug, canManageOrgMembers, canManageBilling, canViewProjects } =
+  const { orgs, activeOrg, activeSlug, role, canManageOrgMembers, canManageBilling } =
     useOrgContext()
   const route = useRoute()
   const { billingEnabled, canCreateOrgs } = useFeatures()
@@ -15,8 +15,7 @@
   const nav = computed(() =>
     mainNav({
       slug: activeSlug.value,
-      isMember: Boolean(activeOrg.value),
-      canViewProjects: canViewProjects.value,
+      isMember: role.value !== null,
       canManageOrgMembers: canManageOrgMembers.value,
     }).map((item) => ({ ...item, current: isCurrentNavItem(item, route.path) })),
   )

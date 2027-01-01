@@ -184,7 +184,7 @@ describe.skipIf(!DATABASE_URL)('owner bootstrap (real Postgres)', () => {
       const plain = await user()
       await db
         .insert(schema.orgMember)
-        .values({ organizationId: r.organizationId, userId: plain.id, role: 'admin' })
+        .values({ organizationId: r.organizationId, userId: plain.id, role: 'editor' })
       expect(await sessions.disableUser(db, plain.id)).toBe(true)
     })
   })

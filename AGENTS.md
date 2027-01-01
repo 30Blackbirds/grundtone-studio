@@ -53,14 +53,16 @@ containers → migrate → seed → dev server.
 
 `apps/studio/.env` is created from `.env.example`; its dev defaults already point at these services.
 
-### Full authenticated E2E needs an auth service
+### Signing in
 
-Studio delegates sign-in to an external auth service that is **not in this repo** (`AUTH_ISSUER`,
-dev default `http://localhost:3001`). Authorization is decided by Studio's own database with
-`AUTHORIZER=local`, or by an external permissions service with `AUTHORIZER=pdp` (`PERMISSIONS_URL`,
-dev default `http://localhost:8080`). Without an auth service, only public pages (`/login`),
-`/api/healthz`, and the CDN routes (`/k/<key>/<file>`) work; any authenticated route fails on the
-first request.
+Accounts are in Studio itself unless `AUTH_MODE` says otherwise: set `AUTH_SECRET` (at least 32
+characters) and `AUTHORIZER=local` in `apps/studio/.env`, and make an owner with
+`pnpm --filter @grundtone-studio/studio bootstrap:owner --email <address> --org acme --name "Acme"`,
+which prints a link for choosing a password. To look around without an account, use the
+development-only bypass in the README's quickstart.
+
+`AUTH_MODE=better-auth` delegates sign-in to a service that is **not in this repo** (`AUTH_ISSUER`),
+and `AUTHORIZER=pdp` asks a permissions service (`PERMISSIONS_URL`) that is not either.
 
 ### Hooks
 

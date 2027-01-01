@@ -1,4 +1,5 @@
-import type { H3Event } from 'h3'
+import { getRequestHeader, type H3Event } from 'h3'
+import type { Role } from '../../utils/roles'
 
 // Server-side email templates, locale-aware. Lives in TypeScript instead of
 // JSON/Vue-i18n because mails are rendered far from a Vue context — the
@@ -226,18 +227,38 @@ export function orgInviteEmail(
       )
 }
 
+/** To the person a team is handed over to. */
+export function newOwnerEmail(
+  { url, orgName }: { url: string; orgName: string },
+  locale: Locale = DEFAULT_LOCALE,
+): RenderedEmail {
+  return locale === 'da'
+    ? linkEmail(
+        `Du ejer nu ${orgName} i Grundtone Studio`,
+        `${orgName} er givet videre til dig i Grundtone Studio. Du bestemmer nu, hvem der er i teamet, og hvad der er live. Åbn teamet her:`,
+        url,
+        'Kender du ikke teamet, så skriv til den, der passer jeres Studio.',
+      )
+    : linkEmail(
+        `You now own ${orgName} in Grundtone Studio`,
+        `${orgName} has been handed over to you in Grundtone Studio. You now decide who is in the team and what is live. Open the team here:`,
+        url,
+        'If you do not know the team, write to whoever looks after your Studio.',
+      )
+}
+
 export interface ProjectInviteArgs {
   acceptUrl: string
   projectName: string
   orgName: string
-  role: 'viewer' | 'editor' | 'admin'
+  role: Role
   expiresInDays: number
 }
 
-// The same names as on the page of the invitation (projectMembers.roles).
+// The same names as on the pages (members.roles.*).
 const PROJECT_ROLE_LABEL: Record<Locale, Record<ProjectInviteArgs['role'], string>> = {
-  da: { viewer: 'Læser', editor: 'Redigerer', admin: 'Administrator' },
-  en: { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' },
+  da: { viewer: 'Læser', editor: 'Redaktør', owner: 'Ejer' },
+  en: { viewer: 'Viewer', editor: 'Editor', owner: 'Owner' },
 }
 
 export function projectInviteEmail(
@@ -248,13 +269,13 @@ export function projectInviteEmail(
   return locale === 'da'
     ? linkEmail(
         `Du er inviteret til ${projectName} i Grundtone Studio`,
-        `${orgName} har inviteret dig til brandet ${projectName} i Grundtone Studio. Din rolle bliver ${roleLabel}. Åbn linket for at svare:`,
+        `${orgName} har inviteret dig til brandet ${projectName} i Grundtone Studio. Din rolle: ${roleLabel}. Åbn linket for at svare:`,
         acceptUrl,
         `Linket udløber om ${expiresInDays} dage. Kender du ikke teamet, kan du ignorere e-mailen.`,
       )
     : linkEmail(
         `You are invited to ${projectName} in Grundtone Studio`,
-        `${orgName} has invited you to the brand ${projectName} in Grundtone Studio. Your role will be ${roleLabel}. Open the link to answer:`,
+        `${orgName} has invited you to the brand ${projectName} in Grundtone Studio. Your role: ${roleLabel}. Open the link to answer:`,
         acceptUrl,
         `The link expires in ${expiresInDays} days. If you do not know the team, ignore this email.`,
       )

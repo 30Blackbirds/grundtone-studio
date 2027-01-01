@@ -2,6 +2,8 @@ import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../db'
 import {
   appUser,
+  client,
+  clientMember,
   fontLicenceAttestation,
   localAccount,
   localLink,
@@ -62,7 +64,20 @@ export async function ownIdentityExport(db: Db, userId: string, sessionIdleMs: n
   }
   // An unconfirmed address may be someone else's, and so may what was sent to it.
   const address = user?.emailVerified ? user.email?.toLowerCase() : undefined
-  const [sent, received, receivedToProjects, changes, fontLicences] = await Promise.all([
+  const [clients, sent, received, receivedToProjects, changes, fontLicences] = await Promise.all([
+    db
+      .select({
+        id: client.id,
+        name: client.name,
+        organizationId: client.organizationId,
+        role: clientMember.role,
+        memberEmail: clientMember.memberEmail,
+        memberName: clientMember.memberName,
+        createdAt: clientMember.createdAt,
+      })
+      .from(clientMember)
+      .innerJoin(client, eq(client.id, clientMember.clientId))
+      .where(eq(clientMember.userId, userId)),
     db.select(orgInvitationView).from(orgInvitation).where(eq(orgInvitation.invitedBy, userId)),
     address
       ? db.select(orgInvitationView).from(orgInvitation).where(eq(orgInvitation.email, address))
@@ -106,6 +121,7 @@ export async function ownIdentityExport(db: Db, userId: string, sessionIdleMs: n
       ...identities.map((i) => ({ type: 'oidc', ...i })),
     ],
     organizations,
+    clients,
     sessions: sessions.map(({ current: _, ...s }) => s),
     organizationInvitationsSent: sent,
     organizationInvitationsReceived: received,

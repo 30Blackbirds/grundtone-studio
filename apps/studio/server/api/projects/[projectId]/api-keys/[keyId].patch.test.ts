@@ -74,7 +74,7 @@ const change = (body: object, context?: FakeEvent['context']) =>
   )
 
 beforeEach(() => {
-  role = 'admin'
+  role = 'owner'
   cleared.length = 0
   auditEvents.length = 0
   stored = {

@@ -3,9 +3,8 @@
 Studio can keep its own accounts, with an e-mail address and a password, so an installation needs
 nothing but PostgreSQL and object storage. Company sign-in with OpenID Connect stays an option.
 
-**Status:** complete, but not the default yet: the mode is off unless it is chosen. The first owner,
-invitations, sign-up, signing in and out, links by e-mail, the account page and company sign-in next
-to own accounts work.
+**Status:** complete, and the default when `AUTH_MODE` is not set. An installation from before that,
+which has `AUTH_ISSUER`, keeps its separate service until a mode is chosen.
 
 ## How it works
 
@@ -162,6 +161,26 @@ With a company account, in either mode, the page has the sessions, the download 
 Name, address and password belong to the identity provider. Deletion asks for no password, because
 Studio has none, and the company account stays: signing in again makes a new person, with nothing
 but the roles the provider's claims give (`OIDC_ROLE_MAP`).
+
+## Moving from a separate service
+
+`move:accounts` (`server/lib/own-accounts/move-accounts.ts`) reads the database of a Better Auth
+service and writes people, passwords, organisations, roles and open invitations into Studio. How to
+run it is in the README.
+
+- **Ids are kept.** Everything in Studio points at a person or a team by id, so nothing else has to
+  change. An invitation that was sent still opens: its link holds its old id.
+- **Passwords move as they are.** It is the same library with the same hash. A hash of another kind
+  would never match, so it is left behind and the person is listed as having none.
+- **The old database is read in one transaction that cannot write**, so a change in the middle does
+  not give half a picture.
+- **All or nothing.** The dry run does the real work and takes it back, so it finds what the real
+  run would.
+- **The service decides once.** For a team that moves, its roles replace Studio's copy. A team that
+  has moved is Studio's own, and a later run does not touch it.
+- **Two people with one address stop the move.** Studio never joins people by address.
+- A banned person is disabled. An address that was not confirmed stays so.
+- Each team gets one line in its activity log. The output has ids and counts only.
 
 ## Rules
 

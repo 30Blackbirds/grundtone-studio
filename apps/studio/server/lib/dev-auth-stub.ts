@@ -1,3 +1,4 @@
+import type { Role } from '../../utils/roles'
 import { DEV_BYPASS_ORG, DEV_BYPASS_USER } from './dev-auth-bypass'
 
 // The answers the local bypass gives in place of the central auth service.
@@ -17,18 +18,16 @@ import { DEV_BYPASS_ORG, DEV_BYPASS_USER } from './dev-auth-bypass'
 // one seam both halves already pass through, and gating it covers client and
 // server at once instead of in two places that can drift apart.
 
-type MemberRole = 'owner' | 'admin' | 'member'
-
 // Synthetic co-members so a members list has more than one row to judge. The
 // names are obviously fictional; no production data is copied here.
 const OTHER_MEMBERS = [
-  { id: 'dev-bypass-member-2', name: 'Bo Lindholm', email: 'bo@localhost.invalid', role: 'admin' },
-  { id: 'dev-bypass-member-3', name: 'Sine Krag', email: 'sine@localhost.invalid', role: 'member' },
+  { id: 'dev-bypass-member-2', name: 'Bo Lindholm', email: 'bo@localhost.invalid', role: 'editor' },
+  { id: 'dev-bypass-member-3', name: 'Sine Krag', email: 'sine@localhost.invalid', role: 'viewer' },
 ] as const
 
 const createdAt = new Date('2026-01-15T10:00:00Z')
 
-function member(id: string, user: { id: string; name: string; email: string }, role: MemberRole) {
+function member(id: string, user: { id: string; name: string; email: string }, role: Role) {
   return {
     id,
     organizationId: DEV_BYPASS_ORG.id,
@@ -63,7 +62,7 @@ const invitations = [
     id: 'dev-bypass-invitation-1',
     organizationId: DEV_BYPASS_ORG.id,
     email: 'ny.kollega@localhost.invalid',
-    role: 'member',
+    role: 'viewer',
     status: 'pending',
     inviterId: DEV_BYPASS_USER.id,
     // The R5 table has an "Invited" column. Better Auth's invitation really

@@ -8,9 +8,11 @@ const renameBrand = vi.fn()
 vi.mock('~~/server/lib/rename-brand', () => ({
   renameBrand: (...a: unknown[]) => renameBrand(...a),
 }))
+let inTeam = true
 const requireProjectAccess = vi.fn()
 vi.mock('~~/server/lib/project-access', () => ({
   requireProjectAccess: (...a: unknown[]) => requireProjectAccess(...a),
+  seesTeam: async () => inTeam,
 }))
 const audited = vi.fn()
 vi.mock('~~/server/lib/audit', () => ({
@@ -43,6 +45,13 @@ describe('PATCH /api/projects/[projectId]', () => {
       expect(renameBrand).not.toHaveBeenCalled()
     },
   )
+
+  it('🔴 is not told whether a name is taken by someone with only this brand', async () => {
+    inTeam = false
+    await expect(run({ name: 'Volbeat' })).rejects.toMatchObject({ statusCode: 403 })
+    inTeam = true
+    expect(renameBrand).not.toHaveBeenCalled()
+  })
 
   it('writes both names in the log', async () => {
     await expect(run({ name: ' Volbeat ' })).resolves.toMatchObject({ name: 'Volbeat' })

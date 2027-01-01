@@ -32,7 +32,7 @@ describe('DELETE /api/projects/[projectId]', () => {
   it('needs an admin, and deletes nothing for anybody else', async () => {
     requireProjectAccess.mockRejectedValue(Object.assign(new Error('no'), { statusCode: 403 }))
     await expect(run({ name: PROJECT.name })).rejects.toMatchObject({ statusCode: 403 })
-    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'admin')
+    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT.id, 'owner')
     expect(deleteBrand).not.toHaveBeenCalled()
   })
 

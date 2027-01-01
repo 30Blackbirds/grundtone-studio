@@ -215,7 +215,7 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     const o = await newOrg(owner)
     await db
       .insert(schema.orgMember)
-      .values({ organizationId: o.id, userId: member.id, role: 'member' })
+      .values({ organizationId: o.id, userId: member.id, role: 'viewer' })
     expect(
       await status(
         compat.answerAuthPath(
@@ -235,10 +235,10 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     const o = await newOrg(owner)
     await db
       .insert(schema.orgMember)
-      .values({ organizationId: o.id, userId: member.id, role: 'member' })
+      .values({ organizationId: o.id, userId: member.id, role: 'viewer' })
     const inv = await orgs.createInvitation(db, { id: owner.id, email: owner.email }, o.id, {
       email: 'x@example.com',
-      role: 'member',
+      role: 'viewer',
     })
     const cancel = (u: { id: string; email: string }, id: string) =>
       compat.answerAuthPath(

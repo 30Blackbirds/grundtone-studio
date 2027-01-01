@@ -8,7 +8,11 @@ import { fakeEvent, mockH3, type FakeEvent } from '~~/tests/helpers/endpoint-fix
 // svækkede én af dem kunne overleve, så længe hvert endepunkt tilfældigvis
 // ramte en anden gren.
 
-let nextOrg: { id: string; members?: { userId: string; role: string }[] } | null = null
+let nextOrg: {
+  id: string
+  members?: { userId: string; role: string }[]
+  reachOnly?: boolean
+} | null = null
 
 vi.mock('h3', () => mockH3())
 vi.mock('~~/server/lib/org-lookup', () => ({
@@ -73,22 +77,36 @@ describe('requireOrg', () => {
   })
 
   it('lookup-only: opslaget ER gaten, ingen rolle kræves', async () => {
-    nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role: 'member' }] }
+    nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role: 'viewer' }] }
     await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'lookup-only')).resolves.toMatchObject({
       id: 'org-1',
     })
   })
 
-  it('member: slipper et faktisk medlem igennem', async () => {
-    nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role: 'member' }] }
-    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'member')).resolves.toMatchObject({
-      id: 'org-1',
-    })
+  const gates = ['lookup-only', 'editor', 'billing'] as const
+
+  it.each([
+    ['viewer', 'editor', false],
+    ['editor', 'editor', true],
+    ['owner', 'editor', true],
+    ['viewer', 'billing', false],
+    ['editor', 'billing', false],
+    ['owner', 'billing', true],
+  ] as const)('rollen %s ved gaten %s: %s', async (role, gate, passes) => {
+    nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role }] }
+    const answer = requireOrg(ev(authed()), ACTOR, 'acme', gate)
+    if (passes) await expect(answer).resolves.toMatchObject({ id: 'org-1' })
+    else {
+      await expect(answer).rejects.toMatchObject({
+        statusCode: 403,
+        data: { code: 'org_role_rule' },
+      })
+    }
   })
 
-  it('member: 403er en kalder der ikke står i medlemslisten', async () => {
+  it('403er en kalder der ikke står i medlemslisten', async () => {
     nextOrg = { id: 'org-1', members: [{ userId: 'someone-else', role: 'owner' }] }
-    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'member')).rejects.toMatchObject({
+    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'editor')).rejects.toMatchObject({
       statusCode: 403,
       statusMessage: 'Not a member of this organization',
     })
@@ -97,32 +115,20 @@ describe('requireOrg', () => {
   // 🔴 SIK-003. Mangler medlemslisten helt, ved vi ikke om kalderen er medlem —
   // og så er svaret nej. `?? true` ville give adgang præcis i det tilfælde hvor
   // vi vidste mindst. Uden denne test er defaulten frit omflyttelig.
-  it('member: 403er når medlemslisten mangler helt (SIK-003)', async () => {
-    nextOrg = { id: 'org-1' }
-    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'member')).rejects.toMatchObject({
-      statusCode: 403,
-    })
-  })
+  it.each(['editor', 'billing'] as const)(
+    '%s: 403er når medlemslisten mangler helt (SIK-003)',
+    async (gate) => {
+      nextOrg = { id: 'org-1' }
+      await expect(requireOrg(ev(authed()), ACTOR, 'acme', gate)).rejects.toMatchObject({
+        statusCode: 403,
+      })
+    },
+  )
 
-  it.each(['owner', 'billing'])('billing: slipper rollen %s igennem', async (role) => {
-    nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role }] }
-    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'billing')).resolves.toMatchObject({
-      id: 'org-1',
-    })
-  })
-
-  it.each(['member', 'admin', 'manager'])('billing: 403er rollen %s', async (role) => {
-    nextOrg = { id: 'org-1', members: [{ userId: 'user-1', role }] }
-    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'billing')).rejects.toMatchObject({
-      statusCode: 403,
-      statusMessage: 'Requires the owner or billing role',
-    })
-  })
-
-  it('billing: 403er når medlemslisten mangler helt', async () => {
-    nextOrg = { id: 'org-1' }
-    await expect(requireOrg(ev(authed()), ACTOR, 'acme', 'billing')).rejects.toMatchObject({
-      statusCode: 403,
+  it.each(gates)('%s: den, der kun når et brand, får svaret for et ukendt team', async (gate) => {
+    nextOrg = { id: 'org-1', members: [], reachOnly: true }
+    await expect(requireOrg(ev(authed()), ACTOR, 'acme', gate)).rejects.toMatchObject({
+      statusCode: 404,
     })
   })
 })

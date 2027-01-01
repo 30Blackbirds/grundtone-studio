@@ -141,7 +141,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: links by e-mail (real Postgres)', 
     const p = await account()
     const org = randomUUID()
     orgIds.push(org)
-    await db.insert(schema.orgMember).values({ organizationId: org, userId: p.id, role: 'member' })
+    await db.insert(schema.orgMember).values({ organizationId: org, userId: p.id, role: 'viewer' })
     const open = await signIn(p.email, PASSWORD)
     await ask('sign-in/magic-link', p.email)
     const other = await linkFor(p.email)

@@ -5,7 +5,7 @@ import { assertSameOrigin } from '~~/server/lib/org-membership-input'
 
 defineRouteMeta({
   openAPI: {
-    summary: 'Removes a member from the organization; requires org admin or higher.',
+    summary: 'Removes a member from the organization; requires owner.',
     tags: ['Org'],
   },
 })
@@ -18,6 +18,6 @@ export default defineEventHandler(async (event) => {
   if (!orgId || !memberId) {
     throw createError({ statusCode: 400, statusMessage: 'orgId and memberId required' })
   }
-  const access = await requireOrgRole(event, orgId, 'admin')
+  const access = await requireOrgRole(event, orgId, 'owner')
   return removeMember(await membershipDeps(event), event, access.role, orgId, memberId)
 })

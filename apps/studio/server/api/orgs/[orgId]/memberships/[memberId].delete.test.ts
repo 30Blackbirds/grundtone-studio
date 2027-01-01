@@ -16,7 +16,7 @@ vi.mock('~~/server/lib/org-membership', () => ({
 let orgRole: string | null = 'owner'
 const requireOrgRole = vi.fn()
 vi.mock('~~/server/lib/project-access', () => {
-  const ORG_ROLES = ['billing', 'member', 'admin', 'manager', 'owner'] as const
+  const ORG_ROLES = ['viewer', 'editor', 'owner'] as const
   return {
     ORG_ROLES,
     requireOrgRole: (...a: unknown[]) => {
@@ -55,7 +55,7 @@ describe('DELETE /api/orgs/:orgId/memberships/:memberId', () => {
   })
 
   it('below org admin: 403, and the operation is never called', async () => {
-    orgRole = 'member'
+    orgRole = 'viewer'
     await expect(
       handler(
         fakeEvent({

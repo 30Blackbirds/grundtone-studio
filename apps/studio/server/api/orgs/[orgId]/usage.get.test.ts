@@ -33,13 +33,10 @@ let may: Record<string, Record<string, string>>
 vi.mock('~~/server/lib/authorizer', () => ({
   batchCheckProjects: async (_e: unknown, _ids: string[], action: string) => may[action],
 }))
-let role = 'member'
+let role: string | null = 'viewer'
 vi.mock('~~/server/lib/project-access', async (original) => ({
   orgRoleHelpers: (await original<typeof import('~~/server/lib/project-access')>()).orgRoleHelpers,
-  requireOrgRole: async (_e: unknown, _org: string, min: string) => {
-    if (role === 'none') throw Object.assign(new Error(`Requires org:${min}`), { statusCode: 403 })
-    return { role }
-  },
+  orgRoleOf: async () => role,
 }))
 vi.mock('~~/server/lib/org-lookup', () => ({
   lookupOrgById: async () => ({ members: [{}, {}, {}] }),
@@ -69,7 +66,7 @@ const scope = () => asked.at(-1)!.scope
 
 beforeEach(() => {
   asked.length = wheres.length = 0
-  role = 'member'
+  role = 'viewer'
   may = {
     can_view: { [BASALT]: 'allowed', [GRANIT]: 'allowed', [SKIFER]: 'denied' },
     can_edit: { [BASALT]: 'allowed', [GRANIT]: 'allowed', [SKIFER]: 'denied' },
@@ -78,7 +75,7 @@ beforeEach(() => {
 })
 
 describe('GET /api/orgs/[orgId]/usage', () => {
-  it('🔴 gives sums for what the caller may see, apps for what they may edit, and all keys as an admin', async () => {
+  it('🔴 gives sums for what the caller may see, apps for what they may edit, and all keys as an owner', async () => {
     const answer = await get()
     expect(wheres).toEqual([{ col: 'org', val: 'org-1' }])
     expect(scope()).toEqual({
@@ -94,7 +91,10 @@ describe('GET /api/orgs/[orgId]/usage', () => {
   })
 
   it('lists the keys that make brands only for those who may make them', async () => {
-    role = 'admin'
+    role = 'editor'
+    await get()
+    expect(scope().teamKeys).toBe('sums')
+    role = 'owner'
     await get()
     expect(scope().teamKeys).toBe('listed')
   })
@@ -131,8 +131,16 @@ describe('GET /api/orgs/[orgId]/usage', () => {
     await expect(get({ brand: 'x' })).rejects.toMatchObject({ statusCode: 400 })
   })
 
-  it('refuses who is not in the team, and keys', async () => {
-    role = 'none'
+  it('🔴 gives someone with only chosen brands those, and nothing of the team', async () => {
+    role = null
+    const answer = await get()
+    expect(scope()).toMatchObject({ brandIds: [BASALT, GRANIT], teamKeys: 'none' })
+    expect(answer).toMatchObject({ team: null, cdnClearedAt: null })
+  })
+
+  it('refuses who can see nothing in the team, and keys', async () => {
+    role = null
+    may.can_view = { [BASALT]: 'denied', [GRANIT]: 'denied', [SKIFER]: 'denied' }
     await expect(get()).rejects.toMatchObject({ statusCode: 403 })
     role = 'owner'
     await expect(get({}, 'machine:k1')).rejects.toMatchObject({ statusCode: 403 })

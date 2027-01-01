@@ -10,12 +10,9 @@ vi.mock('drizzle-orm', () => ({ eq: () => null }))
 let orgRole: string | null = 'owner'
 let pdpDown = false
 vi.mock('~~/server/lib/project-access', async () => {
-  const ORG_ROLES = ['billing', 'member', 'admin', 'manager', 'owner'] as const
+  const ORG_ROLES = ['viewer', 'editor', 'owner'] as const
   return {
     ORG_ROLES,
-    orgRoleHelpers: {
-      canCreateProjects: (r: string) => r === 'owner' || r === 'manager' || r === 'admin',
-    },
     requireOrgRole: (_e: unknown, organizationId: string, min: string) => {
       if (pdpDown) throw Object.assign(new Error('PDP unavailable'), { statusCode: 503 })
       if (!orgRole || ORG_ROLES.indexOf(orgRole as never) < ORG_ROLES.indexOf(min as never)) {
@@ -90,8 +87,7 @@ beforeEach(() => {
 describe('AC-A1: who may mint one — the ACCEPT set', () => {
   // 🔴 The accept set is run, not only the refusal set. A gate that refuses
   // everyone looks like working security until someone needs a key.
-  it.each(['owner', 'manager', 'admin'])('%s can mint', async (role) => {
-    orgRole = role
+  it('an owner can mint', async () => {
     const res = await call()
     expect(res.keyType).toBe('provisioning')
     expect(inserted).toHaveLength(1)
@@ -99,13 +95,7 @@ describe('AC-A1: who may mint one — the ACCEPT set', () => {
 })
 
 describe('AC-A2: the REFUSE set', () => {
-  // 🔴 THE TWO REFUSALS COME FROM TWO DIFFERENT MECHANISMS, measured by
-  // mutation: removing the canCreateProjects predicate turns ONE of these red,
-  // not both. `billing` ranks below `member` and is refused by
-  // requireOrgRole's floor; `member` passes the floor and is refused by the
-  // predicate. Reading this as "one cell covers both" would leave the
-  // predicate half-unmeasured.
-  it.each(['member', 'billing'])('%s is refused with 403, and nothing is written', async (role) => {
+  it.each(['editor', 'viewer'])('%s is refused with 403, and nothing is written', async (role) => {
     orgRole = role
     await expect(call()).rejects.toMatchObject({ statusCode: 403 })
     expect(inserted).toEqual([])
@@ -185,8 +175,8 @@ describe('🔴 AC-E1: an org without the provisioning API cannot mint a key', ()
     expect(gateAsked).toEqual(['org-1'])
   })
 
-  it('the role check answers before the plan — a member hears 403 for the role, not the plan', async () => {
-    orgRole = 'member'
+  it('the role check answers before the plan — an editor hears 403 for the role, not the plan', async () => {
+    orgRole = 'editor'
     await expect(call()).rejects.toMatchObject({ statusCode: 403 })
     expect(gateAsked).toHaveLength(0)
   })

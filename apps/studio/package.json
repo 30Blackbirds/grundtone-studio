@@ -24,6 +24,8 @@
     "bootstrap:owner": "tsx --env-file=.env server/db/bootstrap-owner.ts",
     "user:disable": "tsx --env-file=.env server/db/user-access.ts disable",
     "user:enable": "tsx --env-file=.env server/db/user-access.ts enable",
+    "move:accounts": "tsx --env-file=.env server/db/move-accounts.ts",
+    "roles:preview": "tsx --env-file=.env server/db/roles-preview.ts",
     "account:link": "tsx --env-file=.env server/db/account-link.ts",
     "db:seed": "tsx --env-file=.env server/db/seed.ts",
     "bundle:size": "node scripts/bundle-size.mjs"
@@ -69,6 +71,7 @@
     "tsx": "^4.23.15",
     "vue": "^3.5.45",
     "vue-router": "^4.5.1",
+    "woff2-encoder": "^2.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

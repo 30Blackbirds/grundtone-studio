@@ -82,7 +82,7 @@ async function team() {
   return { id, email, orgId: made.organizationId }
 }
 const invite = (t: { id: string; orgId: string }, email: string, now?: Date) =>
-  orgs.createInvitation(db, { id: t.id }, t.orgId, { email, role: 'member' }, now)
+  orgs.createInvitation(db, { id: t.id }, t.orgId, { email, role: 'viewer' }, now)
 async function projectInvite(t: { id: string; orgId: string }, email: string, over: object = {}) {
   const [project] = await db
     .insert(schema.project)
@@ -146,7 +146,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: making them (real Postgres)', SLOW
     const request = await send('GET', 'get-session', { cookie: kimSignIn.token })
     const invited = await membership.inviteMemberLocal(db, request.event, kim.orgId, {
       email,
-      role: 'member',
+      role: 'viewer',
     })
     expect(invited.emailSent).toBe(true)
     const page = (await mailTo(email)).url.pathname
@@ -336,7 +336,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: making them (real Postgres)', SLOW
     const { event } = await send('GET', 'get-session', { cookie: (await signIn(kim.email)).token })
     const invited = await membership.inviteMemberLocal(db, event, kim.orgId, {
       email,
-      role: 'member',
+      role: 'viewer',
     })
     expect(invited.emailSent).toBe(false)
     expect(log).not.toHaveBeenCalled()

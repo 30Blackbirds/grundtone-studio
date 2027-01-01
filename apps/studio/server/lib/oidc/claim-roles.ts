@@ -3,8 +3,8 @@ import type { Db } from '../../db'
 import { auditLog, orgMember, orgMemberClaim, organization } from '../../db/schema'
 import { auditRow, type AuditEventInput } from '../audit'
 import { holdPerson } from '../hold-person'
-import { ORG_RANK } from '../org-membership-input'
-import type { ClaimRole, RoleMapping } from './config'
+import { atLeast, type GivenRole } from '../../../utils/roles'
+import type { RoleMapping } from './config'
 
 // Org roles granted from an IdP claim at login (OIDC_ROLE_CLAIM + OIDC_ROLE_MAP).
 // OFF unless both are set. See docs/design/standalone-oidc.md.
@@ -22,15 +22,13 @@ import type { ClaimRole, RoleMapping } from './config'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
-const rank = (r: string) => ORG_RANK.indexOf(r as ClaimRole)
-
 /** org slug -> the highest role any of the values grants there. */
-export function desiredRoles(mapping: RoleMapping, values: string[]): Map<string, ClaimRole> {
-  const out = new Map<string, ClaimRole>()
+export function desiredRoles(mapping: RoleMapping, values: string[]): Map<string, GivenRole> {
+  const out = new Map<string, GivenRole>()
   for (const v of new Set(values)) {
     for (const g of mapping.grants.get(v) ?? []) {
       const cur = out.get(g.orgSlug)
-      if (!cur || rank(g.role) > rank(cur)) out.set(g.orgSlug, g.role)
+      if (!cur || !atLeast(cur, g.role)) out.set(g.orgSlug, g.role)
     }
   }
   return out

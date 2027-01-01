@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { assertSameOrigin, parseBody } from '~~/server/lib/org-membership-input'
 import { membershipDeps, transferOwnership } from '~~/server/lib/org-membership'
 import { ownsIdentity } from '~~/server/lib/oidc/config'
+import { GIVEN_ROLES } from '~~/utils/roles'
 
 defineRouteMeta({
   openAPI: {
@@ -13,7 +14,7 @@ defineRouteMeta({
 
 const bodySchema = z.object({
   userId: z.string().min(1).max(200),
-  stepDownTo: z.enum(['billing', 'member', 'admin', 'manager']).optional(),
+  stepDownTo: z.enum(GIVEN_ROLES).optional(),
 })
 
 export default defineEventHandler(async (event) => {

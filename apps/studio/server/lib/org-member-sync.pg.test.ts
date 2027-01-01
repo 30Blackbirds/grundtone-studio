@@ -93,10 +93,14 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
   describe('heldRole: only roles actually held, the highest by rank', () => {
     it.each([
-      ['member', 'member'],
-      ['admin,member', 'admin'],
+      ['member', 'viewer'],
+      ['billing', 'viewer'],
+      ['admin,member', 'editor'],
+      ['manager', 'owner'],
       ['billing, owner', 'owner'],
-      ['member,root', 'member'],
+      ['member,root', 'viewer'],
+      // The sign-in service may already use the new names.
+      ['editor', 'editor'],
       ['root', null],
       ['', null],
     ])('%j → %j', (raw, held) => {
@@ -106,9 +110,9 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
   describe('compare (report only)', () => {
     it('names every kind of difference and changes nothing', async () => {
-      await put(a, 'same', 'admin')
-      await put(a, 'stale', 'member')
-      await put(a, 'higher', 'manager')
+      await put(a, 'same', 'editor')
+      await put(a, 'stale', 'viewer')
+      await put(a, 'higher', 'owner')
       authOrgs = [
         {
           orgId: a,
@@ -134,10 +138,10 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
   describe('repair: only what makes studio hold LESS', () => {
     it('deletes a stale row and a role above auth’s; inserts and raises nothing', async () => {
-      await put(a, 'stale', 'member')
-      await put(a, 'higher', 'manager')
-      await put(a, 'lower', 'member')
-      await put(a, 'same', 'admin')
+      await put(a, 'stale', 'viewer')
+      await put(a, 'higher', 'owner')
+      await put(a, 'lower', 'viewer')
+      await put(a, 'same', 'editor')
       authOrgs = [
         {
           orgId: a,
@@ -155,18 +159,16 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
         maxDeletions: 50,
       })
       expect(r.deleted.map((d) => d.userId).sort()).toEqual(['higher', 'stale'])
-      // `lower` stays member (raising it would grant), `new` stays absent.
+      // `lower` stays viewer (raising it would grant), `new` stays absent.
       expect(await rows(a)).toEqual([
-        { userId: 'lower', role: 'member' },
-        { userId: 'same', role: 'admin' },
+        { userId: 'lower', role: 'viewer' },
+        { userId: 'same', role: 'editor' },
       ])
     })
 
-    // billing ranks lowest but holds the billing right no other role below
-    // owner has: billing next to member must go, member next to billing too.
-    it('billing against member exceeds in both directions', async () => {
-      await put(a, 'u1', 'billing')
-      await put(a, 'u2', 'member')
+    it('a viewer here may be member or billing in auth: nothing to repair', async () => {
+      await put(a, 'u1', 'viewer')
+      await put(a, 'u2', 'viewer')
       authOrgs = [
         {
           orgId: a,
@@ -177,7 +179,10 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
         },
       ]
       await lib.compareOrgMembers(db, source, { repair: true, scope: ours, maxDeletions: 50 })
-      expect(await rows(a)).toEqual([])
+      expect(await rows(a)).toEqual([
+        { userId: 'u1', role: 'viewer' },
+        { userId: 'u2', role: 'viewer' },
+      ])
     })
 
     it('an org studio has rows for but auth does not list: deleted when the listing is complete', async () => {
@@ -234,7 +239,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
     it('a missing org with a proven-complete listing UNDER the cap: deleted', async () => {
       await put(gone, 'u1', 'owner')
-      await put(gone, 'u2', 'member')
+      await put(gone, 'u2', 'viewer')
       authOrgs = []
       const r = await lib.compareOrgMembers(db, source, {
         repair: true,
@@ -247,7 +252,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
     it('the same OVER the cap: refuses, deletes nothing, reports what it would have', async () => {
       await put(gone, 'u1', 'owner')
-      await put(gone, 'u2', 'member')
+      await put(gone, 'u2', 'viewer')
       authOrgs = []
       const r = await lib.compareOrgMembers(db, source, {
         repair: true,
@@ -277,7 +282,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     // The repair re-reads auth under the org's lock: a member a route added
     // after the listing is not deleted as stale.
     it('judges by auth as it is under the lock, not by the earlier listing', async () => {
-      await put(a, 'late', 'member')
+      await put(a, 'late', 'viewer')
       authOrgs = [{ orgId: a, members: [] }]
       reread = () => ({ orgId: a, members: [{ userId: 'late', role: 'member' }] })
       const r = await lib.compareOrgMembers(db, source, {
@@ -286,7 +291,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
         maxDeletions: 50,
       })
       expect(r.deleted).toEqual([])
-      expect(await rows(a)).toEqual([{ userId: 'late', role: 'member' }])
+      expect(await rows(a)).toEqual([{ userId: 'late', role: 'viewer' }])
     })
   })
 
@@ -307,7 +312,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     })
 
     it('a dry run writes nothing and counts what it would do', async () => {
-      await put(a, 'u-have', 'member')
+      await put(a, 'u-have', 'viewer')
       const c = await lib.backfillOrgMembers(db, source, { dryRun: true, maxAgeMinutes: 60 })
       expect(c).toEqual({
         dryRun: true,
@@ -323,19 +328,19 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
         unproven: [],
         fenced: [],
       })
-      expect(await rows(a)).toEqual([{ userId: 'u-have', role: 'member' }])
+      expect(await rows(a)).toEqual([{ userId: 'u-have', role: 'viewer' }])
       expect(await rows(b)).toEqual([])
     })
 
     it('a real run inserts held roles only and never overwrites a row', async () => {
-      await put(a, 'u-have', 'member')
+      await put(a, 'u-have', 'viewer')
       await lib.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
       expect(await rows(a)).toEqual([
-        { userId: 'u-have', role: 'member' },
-        { userId: 'u-multi', role: 'admin' },
+        { userId: 'u-have', role: 'viewer' },
+        { userId: 'u-multi', role: 'editor' },
         { userId: 'u-owner', role: 'owner' },
       ])
-      expect(await rows(b)).toEqual([{ userId: 'u-b', role: 'billing' }])
+      expect(await rows(b)).toEqual([{ userId: 'u-b', role: 'viewer' }])
     })
 
     it('is idempotent: a second run inserts nothing', async () => {
@@ -361,7 +366,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
       const c = await lib.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
       expect(c.removedAfterReread).toBe(2)
       // u-owner gone from auth, u-multi demoted to member: neither is kept.
-      expect(await rows(a)).toEqual([{ userId: 'u-have', role: 'admin' }])
+      expect(await rows(a)).toEqual([{ userId: 'u-have', role: 'editor' }])
     })
 
     it.each([
@@ -406,7 +411,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
       const c = await lib.backfillOrgMembers(db, source, { dryRun: false, maxAgeMinutes: 60 })
       expect(c.unproven).toEqual([a])
       expect(await rows(a)).toEqual([])
-      expect(await rows(b)).toEqual([{ userId: 'u-b', role: 'billing' }])
+      expect(await rows(b)).toEqual([{ userId: 'u-b', role: 'viewer' }])
     })
 
     it('a second read that fails removes what was just inserted for that org, and stops', async () => {
@@ -425,7 +430,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
   // be able to empty the pool either.
   it('pool size + 1 concurrent repair runs: an unrelated query is answered, all settle', async () => {
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-    await put(a, 'u1', 'member')
+    await put(a, 'u1', 'viewer')
     authOrgs = [{ orgId: a, members: [{ userId: 'u1', role: 'member' }] }]
     reread = () => sleep(150).then(() => authOrgs[0]!)
     const runs = Array.from({ length: 11 }, () =>
@@ -446,7 +451,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
         expect(r).toMatchObject({ complete: true })
       }
     }
-    expect(await rows(a)).toEqual([{ userId: 'u1', role: 'member' }])
+    expect(await rows(a)).toEqual([{ userId: 'u1', role: 'viewer' }])
   })
 
   // 🔴 SIKKERHED C1 on #391 (their probe T): the org LISTING is complete but one
@@ -456,8 +461,8 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
       lib.compareOrgMembers(db, source, { repair: true, scope: ours, maxDeletions: max })
 
     it('membersComplete missing: the member auth did not list is NOT deleted', async () => {
-      await put(a, 'listed', 'member')
-      await put(a, 'b', 'member')
+      await put(a, 'listed', 'viewer')
+      await put(a, 'b', 'viewer')
       authOrgs = [
         {
           orgId: a,
@@ -473,8 +478,8 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     })
 
     it('a member count that does not match the list: NOT deleted', async () => {
-      await put(a, 'listed', 'member')
-      await put(a, 'b', 'member')
+      await put(a, 'listed', 'viewer')
+      await put(a, 'b', 'viewer')
       authOrgs = [{ orgId: a, members: [{ userId: 'listed', role: 'member' }], memberCount: 2 }]
       const r = await repair()
       expect(r.deleted).toEqual([])
@@ -482,7 +487,7 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     })
 
     it('a list that loses its proof between the passes: NOT deleted (checked under the lock)', async () => {
-      await put(a, 'b', 'member')
+      await put(a, 'b', 'viewer')
       authOrgs = [{ orgId: a, members: [] }]
       reread = () => ({ orgId: a, members: [], membersComplete: false })
       const r = await repair()
@@ -492,8 +497,8 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
   })
 
   // Sikkerhed A1 on #391 (their probe M): auth may hold several roles.
-  it('studio billing against auth "billing,member": the same, nothing deleted', async () => {
-    await put(a, 'c', 'billing')
+  it('studio viewer against auth "billing,member": the same, nothing deleted', async () => {
+    await put(a, 'c', 'viewer')
     authOrgs = [{ orgId: a, members: [{ userId: 'c', role: 'billing,member' }] }]
     const r = await lib.compareOrgMembers(db, source, {
       repair: true,
@@ -502,11 +507,11 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     })
     expect(r.differences).toEqual([])
     expect(r.deleted).toEqual([])
-    expect(await rows(a)).toEqual([{ userId: 'c', role: 'billing' }])
+    expect(await rows(a)).toEqual([{ userId: 'c', role: 'viewer' }])
   })
 
-  it('studio admin against auth "billing,member": exceeds every one of them, deleted', async () => {
-    await put(a, 'c', 'admin')
+  it('studio editor against auth "billing,member": exceeds every one of them, deleted', async () => {
+    await put(a, 'c', 'editor')
     authOrgs = [{ orgId: a, members: [{ userId: 'c', role: 'billing,member' }] }]
     const r = await lib.compareOrgMembers(db, source, {
       repair: true,
@@ -518,8 +523,8 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
   // Sikkerhed A3 on #391: over the cap NOTHING is deleted, across orgs too.
   it('one deletion in each of two orgs with a cap of 1: refused, nothing deleted anywhere', async () => {
-    await put(a, 'x', 'member')
-    await put(b, 'y', 'member')
+    await put(a, 'x', 'viewer')
+    await put(b, 'y', 'viewer')
     authOrgs = [
       { orgId: a, members: [] },
       { orgId: b, members: [] },
@@ -531,13 +536,13 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     })
     expect(r.refused).toEqual({ planned: 2, maxDeletions: 1 })
     expect(r.deleted).toEqual([])
-    expect(await rows(a)).toEqual([{ userId: 'x', role: 'member' }])
-    expect(await rows(b)).toEqual([{ userId: 'y', role: 'member' }])
+    expect(await rows(a)).toEqual([{ userId: 'x', role: 'viewer' }])
+    expect(await rows(b)).toEqual([{ userId: 'y', role: 'viewer' }])
   })
 
   // Sikkerhed A2 on #391: every change the sync makes leaves an audit row.
   it('repair and backfill write audit rows in the same transaction as the change', async () => {
-    await put(a, 'stale', 'member')
+    await put(a, 'stale', 'viewer')
     authOrgs = [{ orgId: a, members: [] }]
     await lib.compareOrgMembers(db, source, { repair: true, scope: ours, maxDeletions: 50 })
     authOrgs = [{ orgId: b, members: [{ userId: 'new', role: 'admin' }] }]
@@ -558,8 +563,8 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
 
   // A busy org must not end the run and lose the report.
   it('an org busy with another write is named in the report; the other org is repaired', async () => {
-    await put(a, 'x', 'member')
-    await put(b, 'y', 'member')
+    await put(a, 'x', 'viewer')
+    await put(b, 'y', 'viewer')
     authOrgs = [
       { orgId: a, members: [] },
       { orgId: b, members: [] },
@@ -579,6 +584,6 @@ describe.skipIf(!DATABASE_URL)('org member sync (real Postgres)', () => {
     expect(r.busy).toEqual([a])
     expect(r.deleted.map((d) => d.userId)).toEqual(['y'])
     expect(r.differences.map((d) => `${d.kind}:${d.userId}`).sort()).toEqual(['stale:x', 'stale:y'])
-    expect(await rows(a)).toEqual([{ userId: 'x', role: 'member' }])
+    expect(await rows(a)).toEqual([{ userId: 'x', role: 'viewer' }])
   }, 15_000)
 })

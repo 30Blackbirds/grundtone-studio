@@ -21,6 +21,20 @@ import FontSlotEditor from './FontSlotEditor.vue'
 // The real Grundtone fields, because what is measured is what a person can press.
 // Not measured: how it looks, and that a file reaches the storage.
 
+// Packing has its own test, with a real font. Here a file is what its name says.
+const packed = new Blob(['packed'], { type: 'font/woff2' })
+vi.mock('~~/lib/font-to-woff2', async (original) => {
+  const { FontFileError } = await original<typeof import('~~/lib/font-to-woff2')>()
+  return {
+    FontFileError,
+    toWoff2: async (file: File) => {
+      if (file.name.startsWith('broken')) throw new FontFileError('unsupported_format')
+      if (file.name.startsWith('huge')) throw new FontFileError('too_large')
+      return file.name.endsWith('.woff2') ? file : packed
+    },
+  }
+})
+
 const send = vi.fn()
 vi.stubGlobal('$fetch', (...args: unknown[]) => send(...args))
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale: ref('en') }))
@@ -106,6 +120,29 @@ describe('FontSlotEditor', () => {
     })
   })
 
+  it('sends a TTF or OTF packed for the web, and still shows the name the person knows', async () => {
+    send.mockImplementation(store)
+    const w = open(null)
+    await w.getComponent(GTRadioGroup).findAll('input')[2]!.setValue(true)
+    await w.getComponent(GTInput).get('input').setValue('Bad Reputation')
+    await licence(w).setValue(true)
+    await choose(w, ['joan-bold.ttf', 'joan-regular.otf'])
+    expect(send.mock.calls.map(([, options]) => options.body)).toEqual([packed, packed])
+    expect(w.text()).toContain('joan-bold.ttf')
+    expect(slots(w).at(-1)).toMatchObject({ weights: [400, 700] })
+  })
+
+  it('names a file that could not be packed, and keeps the others', async () => {
+    send.mockImplementation(store)
+    const w = open(OWN)
+    await licence(w).setValue(true)
+    await choose(w, ['broken-bold.ttf', 'huge-medium.otf', 'joan-semibold.ttf'])
+    expect(send).toHaveBeenCalledOnce()
+    expect(message(w)).toContain('broken-bold.ttf: brandAssets.errFontFormat')
+    expect(message(w)).toContain('huge-medium.otf: brandAssets.errFontTooLarge')
+    expect(slots(w).at(-1)).toMatchObject({ weights: [400, 600] })
+  })
+
   it('says that the file is wrong only when the server said so', async () => {
     const w = open(OWN)
     await licence(w).setValue(true)
@@ -167,7 +204,7 @@ describe('FontSlotEditor', () => {
     expect(slots(w).at(-1)).toMatchObject({ weights: [400, 700] })
     expect(message(w)).toBe(
       [
-        'huge.woff2: brandAssets.errTooLarge',
+        'huge.woff2: brandAssets.errFontTooLarge',
         'a-700.woff2: brandAssets.errSameWeight',
         'a-medium.woff2: brandAssets.errFontFormat',
       ].join(' '),
@@ -243,14 +280,14 @@ describe('FontSlotEditor', () => {
     await licence(w).setValue(true)
     await choose(w, ['a-bold.woff2'], ['huge.woff2'])
     await w.setProps({ remainingBudget: 0 })
-    expect(w.get('[role=alert]').text()).toBe('huge.woff2: brandAssets.errTooLarge')
+    expect(w.get('[role=alert]').text()).toBe('huge.woff2: brandAssets.errFontTooLarge')
   })
 
   it('says a file is too large when it is the only one', async () => {
     const w = open(OWN)
     await licence(w).setValue(true)
     await choose(w, [], ['huge.woff2'])
-    expect(message(w)).toBe('huge.woff2: brandAssets.errTooLarge')
+    expect(message(w)).toBe('huge.woff2: brandAssets.errFontTooLarge')
     expect(send).not.toHaveBeenCalled()
     expect(slots(w)).toEqual([])
   })

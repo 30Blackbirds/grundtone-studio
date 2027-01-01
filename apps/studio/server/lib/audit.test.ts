@@ -271,7 +271,20 @@ describe('🔴 AC-G completeness: the call sites, and what proves they FIRE', ()
   // The org-membership routes delegate too: lib/org-membership.ts writes the
   // audit row inside the same transaction as org_member, so the route file has
   // no recordAuditEvent of its own.
-  const ORG_MEMBERSHIP_IMPORT = "from '~~/server/lib/org-membership'"
+  // Who can reach what is written the same way, in lib/people.ts.
+  const DELEGATES = [
+    { from: "from '~~/server/lib/org-membership'", provenIn: 'org-membership.pg.test.ts' },
+    { from: "from '~~/server/lib/people'", provenIn: 'reach.pg.test.ts' },
+  ].map(({ from, provenIn }) => {
+    const file = join(import.meta.dirname, provenIn)
+    // 🔴 A REAL-POSTGRES FILE: without DATABASE_URL its cells are skipped while
+    // this regex still finds them. CI has the database (the .pg suites throw
+    // when it is missing there), so the proof runs where it counts.
+    const proven =
+      existsSync(file) &&
+      /expect\(\s*\(?\s*(?:await\s+)?a(?:udit|ction)/i.test(readFileSync(file, 'utf8'))
+    return { from, proven }
+  })
 
   function walk(dir: string): string[] {
     return readdirSync(dir).flatMap((e) => {
@@ -288,7 +301,7 @@ describe('🔴 AC-G completeness: the call sites, and what proves they FIRE', ()
       // Accepting an org invitation changes an org role, though its path names
       // no org: it belongs in the denominator too.
       if (rel.startsWith('/org-invitations/')) return true
-      return /requireProjectAccess\(event, projectId, '(editor|admin)'\)/.test(
+      return /requireProjectAccess\(event, projectId, '(editor|owner)'\)/.test(
         readFileSync(p, 'utf8'),
       )
     })
@@ -305,7 +318,7 @@ describe('🔴 AC-G completeness: the call sites, and what proves they FIRE', ()
       return (
         !src.includes('recordAuditEvent(') &&
         !src.includes('saveDraft(') &&
-        !src.includes(ORG_MEMBERSHIP_IMPORT)
+        !DELEGATES.some((d) => src.includes(d.from))
       )
     })
     expect(gaps.map((p) => p.replace(API, ''))).toEqual([])
@@ -346,14 +359,6 @@ describe('🔴 AC-G completeness: the call sites, and what proves they FIRE', ()
         ? readFileSync(join(import.meta.dirname, 'save-draft.test.ts'), 'utf8')
         : '',
     )
-    // 🔴 A REAL-POSTGRES FILE: without DATABASE_URL its cells are skipped while
-    // this regex still finds them. CI has the database (the .pg suites throw
-    // when it is missing there), so the proof runs where it counts.
-    const ORG_MEMBERSHIP_PROVEN = /expect\(\s*(?:await\s+)?audit\w*/i.test(
-      existsSync(join(import.meta.dirname, 'org-membership.pg.test.ts'))
-        ? readFileSync(join(import.meta.dirname, 'org-membership.pg.test.ts'), 'utf8')
-        : '',
-    )
     const unproven = reachable()
       .filter((p) => {
         const src = readFileSync(p, 'utf8')
@@ -362,13 +367,9 @@ describe('🔴 AC-G completeness: the call sites, and what proves they FIRE', ()
         if (own) return false
         // Delegates to saveDraft AND has cells of its own proving it delegates.
         if (src.includes('saveDraft(') && existsSync(t) && DELEGATE_PROVEN) return false
-        // Same shortcut, same condition, for the org-membership delegates: the
-        // event is asserted in org-membership.pg.test.ts, and the route has its
-        // own cells proving it calls the operation.
-        if (src.includes(ORG_MEMBERSHIP_IMPORT) && existsSync(t) && ORG_MEMBERSHIP_PROVEN) {
-          return false
-        }
-        return true
+        // Same shortcut, same condition, for the other delegates: the event is asserted
+        // in the library's own file, and the route has cells proving it calls it.
+        return !(existsSync(t) && DELEGATES.some((d) => d.proven && src.includes(d.from)))
       })
       .map((p) => p.replace(API, ''))
       .sort()

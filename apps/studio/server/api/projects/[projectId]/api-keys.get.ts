@@ -2,12 +2,13 @@ import { desc, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
 import { requireKeyAccess } from '~~/server/lib/key-access'
+import { seesTeam } from '~~/server/lib/project-access'
 
 defineRouteMeta({
   openAPI: {
     summary: 'Lister projektets API-nøgler (metadata, ikke plaintext); kræver projekt-editor.',
     description:
-      'Returnerer metadata for projektets API-nøgler (aldrig plaintext). En editor ser testnøglerne, en admin dem alle.',
+      'Returnerer metadata for projektets API-nøgler (aldrig plaintext). En editor ser testnøglerne, en owner dem alle.',
     tags: ['API-keys'],
   },
 })
@@ -38,5 +39,10 @@ export default defineEventHandler(async (event) => {
     .where(eq(apiKey.projectId, projectId))
     .orderBy(desc(apiKey.createdAt))
 
-  return keys.filter(access.mayHandle)
+  const named = await seesTeam(event, access.organization.id)
+  return keys
+    .filter(access.mayHandle)
+    .map((k) =>
+      named || k.createdBy === access.userId ? k : { ...k, createdBy: null, createdByEmail: null },
+    )
 })

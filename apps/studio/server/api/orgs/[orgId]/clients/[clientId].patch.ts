@@ -9,7 +9,7 @@ const bodySchema = z.object({ name: clientName })
 
 defineRouteMeta({
   openAPI: {
-    summary: 'Renames a client. Needs manager of the team.',
+    summary: 'Renames a client. Needs owner of the team.',
     description:
       'Its brands stay under it. `409` (client_name_taken) when another client in the team has the name, whatever ' +
       'the case. `404` (client_gone) when the team has no such client.',
@@ -19,7 +19,7 @@ defineRouteMeta({
 
 export default defineEventHandler(async (event) => {
   const { orgId, clientId } = clientParams(event)
-  await requireOrgRole(event, orgId, 'manager')
+  await requireOrgRole(event, orgId, 'owner')
   const { data } = requireAuthedRequest(event, bodySchema, await readBody(event))
 
   const { previous, ...renamed } = await renameClient(orgId, clientId, data.name)

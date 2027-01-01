@@ -26,11 +26,11 @@ repository is the code you can run yourself.
 
 ## Features
 
-- **Sign in with any OpenID Connect provider** (Keycloak, Authentik, Zitadel, Entra ID, Google, …)
-  or connect a central [Better Auth](https://better-auth.com) service instead.
-- **Roles owned by Studio**: organisation roles (owner, manager, admin, member, billing) and project
-  roles (admin, editor, viewer) are stored and assigned in Studio, with invitations. The identity
-  provider proves who someone is; it decides nothing about access unless you opt in.
+- **Accounts in Studio itself**, with any OpenID Connect provider (Keycloak, Authentik, Zitadel,
+  Entra ID, Google, …) next to them or instead of them.
+- **Three roles owned by Studio**: viewer, editor and owner, for a team, for chosen clients or for a
+  single brand, with invitations. An identity provider proves who someone is; it decides nothing
+  about access unless you opt in.
 - **Token editor** for colours, typography, spacing, logos and icons, with draft, publish and
   activate.
 - **CDN-style delivery**: published tokens are served at `/k/<key>/tokens.json` and
@@ -84,7 +84,7 @@ cp apps/studio/.env.example apps/studio/.env
 Edit `apps/studio/.env` and set:
 
 ```bash
-AUTHORIZER=local
+AUTH_MODE=better-auth
 STUDIO_DEV_AUTH_BYPASS=1
 ```
 
@@ -113,14 +113,14 @@ deliberately thin on identity and access:
 
 | Concern              | How Studio does it                                                                                                                                                                                                                                                                                                                                                                           | Self-hoster's choice                                                                                       |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Authentication**   | Chosen with `AUTH_MODE`. `oidc`: Studio signs people in with any OpenID Connect provider and keeps its own users, sessions and organisations. `better-auth` (the default): a separate Better Auth service owns users and organisations, and Studio verifies its tokens. `local`: accounts in Studio itself, with company sign-in as an option. See [Authentication](#authentication).        | Use `AUTH_MODE=oidc` with the identity provider you already run.                                           |
-| **Permissions**      | Every access decision goes through one interface (`server/lib/authorizer.ts`). `AUTHORIZER=local` decides from Studio's own database (`org_member`, `project_member`, `project_machine_grant`). `AUTHORIZER=pdp` asks an external permissions service over Connect-RPC (`PERMISSIONS_URL`, `PDP_S2S_TOKEN`). See [Permissions](#permissions).                                                | Use `AUTHORIZER=local`. It needs nothing beyond PostgreSQL, and `AUTH_MODE` `oidc` and `local` require it. |
+| **Authentication**   | Chosen with `AUTH_MODE`. `local` (the default): accounts in Studio itself, with company sign-in as an option. `oidc`: Studio signs people in with any OpenID Connect provider and keeps its own users, sessions and organisations. `better-auth`: a separate Better Auth service owns users and organisations, and Studio verifies its tokens. See [Authentication](#authentication).        | Keep the default, or use `AUTH_MODE=oidc` with the identity provider you already run.                      |
+| **Permissions**      | Every access decision goes through one interface (`server/lib/authorizer.ts`). `AUTHORIZER=local` decides from Studio's own database (`org_member`, `client_member`, `project_member`, `project_machine_grant`). `AUTHORIZER=pdp` asks an external permissions service over Connect-RPC (`PERMISSIONS_URL`, `PDP_S2S_TOKEN`). See [Permissions](#permissions).                               | Use `AUTHORIZER=local`. It needs nothing beyond PostgreSQL, and `AUTH_MODE` `oidc` and `local` require it. |
 | **Notifications**    | Studio sends invitations to organisations and projects, over SMTP with nodemailer. With `SMTP_HOST` empty, they are printed to the server log instead of sent. Account e-mails (verification, password reset) are the identity provider's or auth service's job. With `AUTH_MODE=local` Studio sends those too, and prints no links to the log: the operator makes them with `account:link`. | Point `SMTP_*` at any SMTP relay, or leave it empty and copy invitation links from the log.                |
 | **Plans and limits** | Studio has no billing. Every organisation has every feature; `STUDIO_LIMIT_BRANDS` and `STUDIO_LIMIT_PROJECTS` cap active brands and projects per organisation (unset = unlimited). A Nuxt layer can install its own entitlements provider (`server/lib/entitlements.ts`).                                                                                                                   | Leave the limits unset, or set them to cap usage.                                                          |
 | **CDN**              | Studio serves published tokens itself under `/k/...` and `/client/...`. If `BUNNY_PURGE_API_KEY` is set it purges a Bunny.net CDN on publish, and an owner can clear it on the dashboard; empty disables this.                                                                                                                                                                               | Leave `BUNNY_PURGE_API_KEY` empty, or put your own CDN in front and set `NUXT_PUBLIC_CDN_BASE` to it.      |
 
-> **Fully self-contained:** `AUTH_MODE=oidc` and `AUTHORIZER=local` need nothing beyond PostgreSQL,
-> S3-compatible storage and an OpenID Connect provider. SMTP is optional.
+> **Fully self-contained:** with own accounts (the default) and `AUTHORIZER=local`, Studio needs
+> nothing beyond PostgreSQL and S3-compatible storage. SMTP is optional.
 
 ### 1. Build the image
 
@@ -151,7 +151,8 @@ Environment variables (defaults and full commentary live in
 | `DATABASE_URL`                                 | yes                   | PostgreSQL connection string. Use `?sslmode=require` for managed databases.                              |
 | `AUTHORIZER`                                   | yes                   | `local` or `pdp`. No default; Studio refuses to start without it.                                        |
 | `STUDIO_LIMIT_BRANDS`, `STUDIO_LIMIT_PROJECTS` | no                    | Per-organisation caps on active brands and projects. Unset means unlimited.                              |
-| `AUTH_MODE`                                    | no                    | `local`, `oidc` or `better-auth` (default). See [Authentication](#authentication).                       |
+| `AUTH_MODE`                                    | no                    | `local` (default), `oidc` or `better-auth`. See [Authentication](#authentication).                       |
+| `AUTH_SECRET`                                  | with `local`          | At least 32 characters, for Studio's own accounts.                                                       |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`                | with `oidc`           | Your identity provider and the client registered there. Optional with `local`.                           |
 | `OIDC_CLIENT_SECRET`, other `OIDC_*`           | no                    | Client secret (omit for a public client) and the options listed under [Authentication](#authentication). |
 | `AUTH_ISSUER`                                  | with `better-auth`    | Base URL of the auth service. Also the JWT issuer and JWKS source.                                       |
@@ -215,7 +216,12 @@ Restore by loading the dump into an empty database and restoring the bucket.
 `AUTH_MODE` picks where people sign in. In `oidc` and `local` mode Studio checks its settings at
 startup and refuses to start when one is missing or invalid.
 
-### Studio's own accounts (`AUTH_MODE=local`)
+When `AUTH_MODE` is not set, people have accounts in Studio. One exception keeps an older
+installation working: where `AUTH_ISSUER` is set, Studio goes on using that separate service and
+says so in the log. Set `AUTH_MODE=better-auth` to keep it, or
+[move the accounts](#moving-accounts-into-studio).
+
+### Studio's own accounts (`AUTH_MODE=local`, the default)
 
 People sign in with an e-mail address and a password that Studio keeps itself; no other service is
 needed. They can also sign in, confirm their address or choose a new password with a link by e-mail.
@@ -273,6 +279,33 @@ two separate people. Make someone with a company account owner with
 `account:link --email <address> --for company-invitation` prints the page of an open invitation for
 someone with a company account. Turning company sign-in off, or changing `OIDC_ISSUER`, signs
 everyone with a company account out at once.
+
+### Moving accounts into Studio
+
+People, passwords, organisations, roles and open invitations can move from a separate Better Auth
+service into Studio. Ids are kept, so access to single brands, keys and the activity log follow
+along, and people sign in with the password they have.
+
+1. Stop sign-ups and changes at the old service, and back up both databases.
+2. Try it. Nothing is saved, and the old database is only ever read:
+
+   ```bash
+   docker compose -f docker-compose.production.yml --env-file .env.production exec \
+     -e OLD_AUTH_DATABASE_URL=postgres://… app \
+     node --import tsx server/db/move-accounts.ts --dry-run
+   ```
+
+3. Run it again without `--dry-run`. Everything is moved or nothing is. It prints counts and ids, no
+   names or addresses: how many moved, who has no password to move (they ask for a link on the
+   sign-in page, or you make one with `account:link`), and organisations without an owner.
+4. Set `AUTH_MODE=local`, `AUTHORIZER=local` and `AUTH_SECRET`, take out the `AUTH_*` settings of
+   the old service, and restart. Everyone signs in again.
+
+It stops, and names the ids, when two people have the same e-mail address, when an organisation with
+the same short name is in Studio already, or when a role is not one Studio knows. It can run again:
+people and organisations that are in Studio are left as they are. Accounts without a password at the
+old service, such as those of a social sign-in, move without one. A person whose address was not
+confirmed must confirm it before signing in.
 
 ### Standalone: any OpenID Connect provider (`AUTH_MODE=oidc`)
 
@@ -373,8 +406,11 @@ and `OIDC_ROLE_MAP`, a comma-separated list of `value=org-slug:role`:
 
 ```bash
 OIDC_ROLE_CLAIM=groups
-OIDC_ROLE_MAP=studio-admins=acme:admin,acme-billing=acme:billing
+OIDC_ROLE_MAP=studio-editors=acme:editor,acme-everyone=acme:viewer
 ```
+
+The role is `editor` or `viewer`. The names from before there were three roles are refused at start,
+with the name to write instead.
 
 At every sign-in, each value the person carries grants its role in that organisation where they have
 no role yet, and roles granted this way follow the claim: raised, lowered, or withdrawn when the
@@ -388,7 +424,7 @@ value is gone. The limits:
 - **Between sign-ins a granted role stands.** Taking a value away at the IdP withdraws the role at
   the next sign-in, not before. To cut access at once, disable the user (above).
 
-### Central auth service (`AUTH_MODE=better-auth`, the default)
+### Separate auth service (`AUTH_MODE=better-auth`)
 
 Studio can instead use a separate [Better Auth](https://better-auth.com) service with the JWT and
 organization plugins, for example one shared by several products. Studio then stores no users: it
@@ -410,29 +446,44 @@ mode.
 Roles live in Studio's database and are assigned in Studio. With `AUTHORIZER=local` every decision
 is read from them on each request, so a change applies to the next one.
 
-**Organisation roles**, from lowest to highest:
+There are three roles, and each one includes what the one before it may:
 
-| Role      | May                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `billing` | Manage billing. **No access to projects.**                                                                |
-| `member`  | View every project in the organisation.                                                                   |
-| `admin`   | Create projects, and view every project.                                                                  |
-| `manager` | Manage members and invitations, create projects, and administer every project.                            |
-| `owner`   | Everything, including changing other owners and handing ownership over. An organisation can have several. |
+| Role     | May                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| `viewer` | See brands, and who is in the team.                                                                       |
+| `editor` | Edit brands, publish, make brands and clients, and make test keys.                                        |
+| `owner`  | Everything: people, live keys, settings, activity, deleting. A team can have several, and always has one. |
 
-- You can assign or change only roles below your own. Only an owner can make or change an owner, and
-  only in `oidc` mode.
-- **Owner transfer** (`oidc` mode): an owner can make another member owner and step down in one
-  action, from the member's page (`POST /api/orgs/:orgId/ownership-transfer`).
+A role can be given in three places. **For the team** it counts for every brand in it. **For a
+client** it counts for that client's brands, also those made later, and is `editor` or `viewer`.
+**For a brand** it counts for that brand. Someone with several has the highest of them on a brand.
+
+- **Someone with chosen clients or brands only** sees the name of the team and those brands, and not
+  the people, the settings or the activity. Owners see them on the People page.
+- Giving access to a client, and inviting someone to chosen clients or brands, needs own accounts or
+  `oidc` mode, and `AUTHORIZER=local`.
+- **Owner transfer** (own accounts and `oidc` mode): an owner can make another person owner and step
+  down in one action (`POST /api/orgs/:orgId/ownership-transfer`).
 - **Last owner**: demoting, removing or leaving as the last owner is refused. A disabled owner does
   not count as an owner.
-- **Isolation**: a role in one organisation never answers a question about another. To someone who
-  is not a member, an organisation looks as if it does not exist.
+- **Removing someone from a team**, or leaving it, also ends their access to its clients and brands.
+- **Isolation**: a role in one team never answers a question about another. To someone with no
+  access in a team, it looks as if it does not exist.
 
-**Project roles**: `viewer` < `editor` (edit tokens, publish, activate) < `admin` (API keys and
-members). A person's role on a project is the highest of their direct project role and what their
-organisation role gives: owner and manager give `admin`, admin and member give `viewer`, billing
-gives nothing.
+**Separate services.** A separate sign-in or permissions service keeps its own, older names. Studio
+translates them: `owner` and `manager` are owner, `admin` is editor, `member` and `billing` are
+viewer. With `AUTHORIZER=pdp` that service's answer about a brand stands.
+
+**Coming from five roles.** Starting this version changes the roles of everyone with the table
+above, and writes each change in the activity log. An `admin` of a single brand becomes its owner. A
+`manager` whose role came from company sign-in becomes `editor`: a sign-in never makes an owner.
+`admin` and `billing` can do more than before, so see who it is first, and whether a team is left
+without an owner. This changes nothing, and must run before the new version has started:
+
+```bash
+docker compose -f docker-compose.production.yml --env-file .env.production run --rm \
+  --entrypoint node app --import tsx server/db/roles-preview.ts
+```
 
 **Machine keys** (`sk_…`) belong to one project and are at most `editor`. They never hold an
 organisation role and cannot raise their own rights. With `AUTHORIZER=local` Studio checks them

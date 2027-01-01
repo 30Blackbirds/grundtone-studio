@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   authMode,
+  usesServiceByDefault,
   hasCompanySignIn,
   isSafeNext,
   oidcSessionCookie,
@@ -19,11 +20,20 @@ const base = {
 }
 
 describe('authMode', () => {
-  it('defaults to better-auth so existing deployments are unchanged', () => {
-    expect(authMode({})).toBe('better-auth')
-    expect(authMode({ AUTH_MODE: '' })).toBe('better-auth')
-    expect(authMode({ AUTH_ISSUER: 'https://auth.example.com' })).toBe('better-auth')
+  it('is own accounts when nothing is set', () => {
+    expect(authMode({})).toBe('local')
+    expect(authMode({ AUTH_MODE: ' ' })).toBe('local')
+    expect(usesServiceByDefault({})).toBe(false)
   })
+
+  it('stays at the separate service where AUTH_ISSUER names one, until a mode is chosen', () => {
+    const env = { AUTH_ISSUER: 'https://auth.example.com' }
+    expect(authMode(env)).toBe('better-auth')
+    expect(usesServiceByDefault(env)).toBe(true)
+    expect(authMode({ ...env, AUTH_MODE: 'local' })).toBe('local')
+    expect(usesServiceByDefault({ ...env, AUTH_MODE: 'better-auth' })).toBe(false)
+  })
+
   it('accepts the three modes and refuses anything else', () => {
     expect(authMode({ AUTH_MODE: 'oidc' })).toBe('oidc')
     expect(authMode({ AUTH_MODE: 'better-auth' })).toBe('better-auth')
@@ -173,7 +183,7 @@ describe('company sign-in', () => {
     expect(hasCompanySignIn({ ...base, AUTH_MODE: 'oidc' })).toBe(true)
     expect(hasCompanySignIn(local)).toBe(true)
     expect(hasCompanySignIn({ AUTH_MODE: 'local' })).toBe(false)
-    expect(hasCompanySignIn(base)).toBe(false)
+    expect(hasCompanySignIn({ ...base, AUTH_MODE: 'better-auth' })).toBe(false)
     expect(readCompanyConfig({ AUTH_MODE: 'local' })).toBeNull()
     expect(readCompanyConfig(local)).toMatchObject({ clientId: 'studio' })
   })
@@ -182,7 +192,11 @@ describe('company sign-in', () => {
     expect(() => readCompanyConfig({ ...local, OIDC_ISSUER: '' })).toThrow(/OIDC_ISSUER/)
     expect(() => readCompanyConfig({ ...local, OIDC_CLIENT_ID: '' })).toThrow(/OIDC_CLIENT_ID/)
     expect(() =>
-      readCompanyConfig({ AUTHORIZER: 'local', AUTH_MODE: 'local', OIDC_ROLE_MAP: 'a=acme:admin' }),
+      readCompanyConfig({
+        AUTHORIZER: 'local',
+        AUTH_MODE: 'local',
+        OIDC_ROLE_MAP: 'a=acme:editor',
+      }),
     ).toThrow(/OIDC_ISSUER/)
   })
 
@@ -209,27 +223,38 @@ describe('parseRoleMapping (OIDC_ROLE_CLAIM + OIDC_ROLE_MAP)', () => {
     expect(parseRoleMapping(undefined, undefined)).toBeNull()
     expect(parseRoleMapping('', '  ')).toBeNull()
     expect(() => parseRoleMapping('groups', undefined)).toThrow(/together/)
-    expect(() => parseRoleMapping(undefined, 'a=acme:admin')).toThrow(/together/)
+    expect(() => parseRoleMapping(undefined, 'a=acme:editor')).toThrow(/together/)
   })
 
   it('never maps to owner, and refuses an unknown role or a malformed entry', () => {
     expect(() => parseRoleMapping('groups', 'admins=acme:owner')).toThrow(/never owner/)
     expect(() => parseRoleMapping('groups', 'admins=acme:superuser')).toThrow(/must be one of/)
-    expect(() => parseRoleMapping('groups', 'admins=Acme Corp:admin')).toThrow(
+    expect(() => parseRoleMapping('groups', 'admins=Acme Corp:editor')).toThrow(
       /value=org-slug:role/,
     )
     expect(() => parseRoleMapping('groups', 'admins')).toThrow(/value=org-slug:role/)
-    expect(() => parseRoleMapping('bad claim!', 'a=acme:admin')).toThrow(/claim name/)
+    expect(() => parseRoleMapping('bad claim!', 'a=acme:editor')).toThrow(/claim name/)
+  })
+
+  it.each([
+    ['manager', 'editor'],
+    ['admin', 'editor'],
+    ['member', 'viewer'],
+    ['billing', 'viewer'],
+  ])('says what to write instead of the old name %s', (old, now) => {
+    expect(() => parseRoleMapping('groups', `a=acme:${old}`)).toThrow(
+      `write ${now} instead of ${old}`,
+    )
   })
 
   it('parses several grants, including two per value', () => {
-    const m = parseRoleMapping('groups', 'admins=acme:admin, admins=beta:member,pay=acme:billing')!
+    const m = parseRoleMapping('groups', 'admins=acme:editor, admins=beta:viewer,pay=acme:viewer')!
     expect(m.claim).toBe('groups')
     expect(m.grants.get('admins')).toEqual([
-      { orgSlug: 'acme', role: 'admin' },
-      { orgSlug: 'beta', role: 'member' },
+      { orgSlug: 'acme', role: 'editor' },
+      { orgSlug: 'beta', role: 'viewer' },
     ])
-    expect(m.grants.get('pay')).toEqual([{ orgSlug: 'acme', role: 'billing' }])
+    expect(m.grants.get('pay')).toEqual([{ orgSlug: 'acme', role: 'viewer' }])
   })
 
   it('readOidcConfig carries it, and leaves it null by default', () => {
@@ -241,7 +266,7 @@ describe('parseRoleMapping (OIDC_ROLE_CLAIM + OIDC_ROLE_MAP)', () => {
     }
     expect(readOidcConfig(base).roleMapping).toBeNull()
     expect(
-      readOidcConfig({ ...base, OIDC_ROLE_CLAIM: 'groups', OIDC_ROLE_MAP: 'a=acme:admin' })
+      readOidcConfig({ ...base, OIDC_ROLE_CLAIM: 'groups', OIDC_ROLE_MAP: 'a=acme:editor' })
         .roleMapping?.claim,
     ).toBe('groups')
   })

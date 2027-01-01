@@ -46,9 +46,9 @@ no Better Auth organization API behind it.
 
 | Value         | Meaning                                                                                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `better-auth` | Today's behaviour, unchanged. **Default when `AUTH_MODE` is unset and `AUTH_ISSUER` is set**, so existing deployments need no change.                            |
+| `better-auth` | A separate service. Also what an unset `AUTH_MODE` means when `AUTH_ISSUER` is set, so existing deployments need no change.                                      |
 | `oidc`        | Generic OIDC login, Studio-owned sessions, Studio-owned organisations and membership. Requires `AUTHORIZER=local` (Studio refuses to start with `pdp` + `oidc`). |
-| `local`       | Accounts in Studio itself. Being built; see [own-accounts.md](own-accounts.md).                                                                                  |
+| `local`       | Accounts in Studio itself. **The default.** See [own-accounts.md](own-accounts.md).                                                                              |
 
 `AUTH_MODE=oidc` does not touch the Better Auth code path; the two are selected at boot and covered
 by separate tests. Cost of keeping Better Auth as a provider: low for login (the code is not
@@ -194,27 +194,13 @@ IdP's job and Studio trusts the `email_verified` claim:
 
 ## Roles and permissions (from the code)
 
-Roles are stored in `org_member` (one role per user per organisation), `project_member`, and
-`project_machine_grant`. Verified against `server/lib/local-authorizer.ts`,
-`server/lib/project-access.ts`, `composables/useOrgRoles.ts`.
+Roles are stored in `org_member`, `client_member` and `project_member`, and a key's in
+`project_machine_grant`. What a person may do with a brand is decided in
+`server/lib/local-authorizer.ts` and nowhere else.
 
-**Organisation roles**, rank `billing < member < admin < manager < owner` (relations are separate:
-owner does not _imply_ manager in the authorizer; `requireOrgRole` compares rank):
-
-| Role      | May                                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------------------- |
-| `owner`   | Everything below, plus change other owners (in `oidc` mode in Studio; in `better-auth` mode out of band only).    |
-| `manager` | Manage org members (`canManageOrgMembers`), create projects, project **admin** on every project in the org.       |
-| `admin`   | Create projects (`canCreateProjects`), **view** every project in the org. Not project admin/editor by role alone. |
-| `member`  | **View** every project in the org.                                                                                |
-| `billing` | Billing (`canManageBilling`, with owner). **No project access** (`canViewProjects` is false).                     |
-
-Assignment rules today (`canAssignRole`/`canManageMember`): you may assign or change to a role
-strictly below your own; only an owner may touch an owner or assign a peer rank.
-
-**Project roles** (`project_member`): `viewer` < `editor` < `admin`. Computed access: `can_admin` =
-project admin, or org owner/manager; `can_edit` = project editor, or `can_admin`; `can_view` =
-project viewer, or `can_edit`, or org admin/member. Effective role is the maximum.
+There are three roles, `viewer < editor < owner` (`utils/roles.ts`), for a team, a client (never
+owner) and a brand. What each may do is in the README under Permissions. The role on a brand is the
+highest of the three. Only an owner changes anybody's role.
 
 **Machine principals** (`project_machine_grant`): per-project secret keys, **editor only** (database
 check constraint); never an org role; cannot raise their own rights. Studio looks the key up on
@@ -239,9 +225,9 @@ constraint), a malformed project id is denied, a database error is `unavailable`
 
 - An owner promotes another member to owner by changing their role. **Owner transfer** is one step:
   `POST /api/orgs/:orgId/ownership-transfer` with `{ userId, stepDownTo? }` makes the target owner
-  and steps the caller down (default `manager`). Only an owner may do it, the target must be an
-  enabled member of the same organisation, and both changes are audited. The member page offers it.
-  `GET /api/orgs/:orgId/my-roles` tells the UI which roles the caller may assign.
+  and steps the caller down (default `editor`). Only an owner may do it, the target must be an
+  enabled member of the same organisation, and both changes are audited. The person's page offers
+  it.
 - Last-owner protection is in the store and in `disableUser`, which refuses to disable the only
   enabled owner of any organisation.
 - Isolation is tested at each layer and along the whole request chain (all under `server/lib/`):
@@ -254,7 +240,7 @@ constraint), a malformed project id is denied, a database error is `unavailable`
   - `org-membership-local.pg.test.ts`: the routes' entry points and the statuses they return.
   - `local-authorizer.pg.test.ts`: project access from org and project roles, machine keys.
   - `oidc/auth-compat.pg.test.ts`: what `/api/auth/**` answers in `oidc` mode.
-  - `ownership-transfer.pg.test.ts`: owner transfer and `my-roles`.
+  - `ownership-transfer.pg.test.ts`: owner transfer.
   - `oidc/sessions.pg.test.ts`: expiry, disabled users, logout.
   - `oidc/identity.pg.test.ts`: `(issuer, sub)`, no merge by e-mail, JIT grants nothing.
 
@@ -300,13 +286,13 @@ account create organisations on someone else's instance. `better-auth` mode keep
 ### Optional IdP claim → role mapping (off by default)
 
 Configured with `OIDC_ROLE_CLAIM` (e.g. `groups`) and an explicit map `OIDC_ROLE_MAP` =
-`{"studio-admins": {"org": "acme", "role": "admin"}}`. Safest precedence:
+`{"studio-editors": {"org": "acme", "role": "editor"}}`. Safest precedence:
 
 1. **Local assignment always wins.** Every `org_member` row carries `source` = `local` | `claim`.
    Claims never create, change or delete a `local` row.
 2. A claim may only **grant** where the user has no local row, creating a `claim` row, and only for
    organisations and roles named in the map. `owner` can never be granted by claim (config
-   validation rejects it); a claim can reach at most `manager`.
+   validation rejects it); a claim can reach at most `editor`.
 3. A `claim` row is removed on the next login that no longer carries the claim (claims can only
    _reduce_ their own grants). If a Studio admin later assigns the same user a role locally, the row
    becomes `local` and the claim no longer affects it.
@@ -316,9 +302,9 @@ Configured with `OIDC_ROLE_CLAIM` (e.g. `groups`) and an explicit map `OIDC_ROLE
 
 **As built** (`server/lib/oidc/claim-roles.ts`; tests: `server/lib/oidc/claim-roles.pg.test.ts`):
 
-- Configuration: `OIDC_ROLE_CLAIM=groups` and `OIDC_ROLE_MAP=studio-admins=acme:admin,…`, a
+- Configuration: `OIDC_ROLE_CLAIM=groups` and `OIDC_ROLE_MAP=studio-editors=acme:editor,…`, a
   comma-separated list of `value=org-slug:role`, not JSON. Both or neither must be set, or Studio
-  refuses to start. Roles are `billing`, `member`, `admin` or `manager`; `owner` is refused.
+  refuses to start. Roles are `viewer` or `editor`; `owner` and the older names are refused.
 - Storage: `org_member` is unchanged. A row the claim created is marked in a separate table,
   `org_member_claim`, instead of a `source` column. Only marked rows are changed or withdrawn by the
   claim.

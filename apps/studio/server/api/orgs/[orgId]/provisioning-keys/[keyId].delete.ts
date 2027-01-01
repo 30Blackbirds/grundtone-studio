@@ -3,7 +3,7 @@ import { createError, defineEventHandler, getRouterParam } from 'h3'
 import { db } from '~~/server/db'
 import { apiKey } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
-import { orgRoleHelpers, requireOrgRole } from '~~/server/lib/project-access'
+import { requireOrgRole } from '~~/server/lib/project-access'
 
 // Revoke an org-scoped provisioning key (KH-964 AC-A3).
 //
@@ -20,9 +20,9 @@ import { orgRoleHelpers, requireOrgRole } from '~~/server/lib/project-access'
 
 defineRouteMeta({
   openAPI: {
-    summary: 'Tilbagekalder (soft-revoke) en provisioning-nøgle; kræver org-admin eller højere.',
+    summary: 'Tilbagekalder (soft-revoke) en provisioning-nøgle; kræver ejer.',
     description:
-      'Soft-revoker en org-scopet provisioning-nøgle. Næste request med nøglen afvises med 401. Kræver den samme rolle som projekt-oprettelse.',
+      'Soft-revoker en org-scopet provisioning-nøgle. Næste request med nøglen afvises med 401. Kræver rollen ejer.',
     tags: ['Org', 'API-keys'],
   },
 })
@@ -34,13 +34,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'orgId and keyId required' })
   }
 
-  const access = await requireOrgRole(event, orgId, 'member')
-  if (!orgRoleHelpers.canCreateProjects(access.role)) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Requires an org role that can create projects (owner, manager or admin)',
-    })
-  }
+  await requireOrgRole(event, orgId, 'owner')
 
   const [updated] = await db
     .update(apiKey)

@@ -6,10 +6,9 @@ import { lookupOrgBySlug } from '~~/server/lib/org-lookup'
 
 defineRouteMeta({
   openAPI: {
-    summary:
-      'Lister projekter for en org (slug→id via central auth, scoped til kalderens medlemskab).',
+    summary: 'Lister de projekter i en org, som kalderen må se.',
     description:
-      'Lister projekter for en org. Slug oversættes til org-id via den centrale auth-org-API og er scoped til kalderens medlemskab.',
+      'Lister de projekter i en org, som kalderen må se. 404, når kalderen intet kan åbne i den.',
     tags: ['Projects'],
   },
 })
@@ -34,16 +33,18 @@ export default defineEventHandler(async (event) => {
     .leftJoin(client, eq(project.clientId, client.id))
     .where(eq(project.organizationId, org.id))
 
-  // The rule of GET /api/brands: billing gets the name of a client only with a brand
-  // they may see.
-  const role = org.members?.find((m) => m.userId === actor.sub)?.role
-  if (role && role !== 'billing') return projects
   const view = await batchCheckProjects(
     event,
-    projects.filter((p) => p.client).map((p) => p.id),
+    projects.map((p) => p.id),
     'can_view',
   )
-  return projects.map((p) =>
-    view[p.id] === 'allowed' ? p : { ...p, clientId: null, client: null },
-  )
+  // An outage must not look like a team without brands.
+  if (Object.values(view).includes('unavailable')) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Permission service unavailable',
+      data: { code: 'pdp_unavailable' },
+    })
+  }
+  return projects.filter((p) => view[p.id] === 'allowed')
 })

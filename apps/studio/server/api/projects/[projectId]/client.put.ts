@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
   const access = await requireProjectAccess(event, projectId, 'editor')
   const { actor, data } = requireAuthedRequest(event, bodySchema, await readBody(event))
   // Clients belong to the team: access to one brand alone is not enough.
-  await requireOrg(event, actor, access.organization.slug, 'member')
+  await requireOrg(event, actor, access.organization.slug, 'editor')
 
   const organizationId = access.organization.id
   const moved = await moveBrand({ id: projectId, organizationId }, data.client)

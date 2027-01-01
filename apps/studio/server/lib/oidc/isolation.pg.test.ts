@@ -136,7 +136,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       orgB = await newOrg(b)
       await db
         .insert(schema.orgMember)
-        .values({ organizationId: orgA.id, userId: m.id, role: 'member' })
+        .values({ organizationId: orgA.id, userId: m.id, role: 'viewer' })
       projA = await project(orgA.id)
       projB = await project(orgB.id)
     })
@@ -160,11 +160,11 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       const ev = await request(a.cookie)
       expect(ev.context.auth?.sub).toBe(a.id)
 
-      expect((await access.requireProjectAccess(ev, projA, 'admin')).role).toBe('admin')
+      expect((await access.requireProjectAccess(ev, projA, 'owner')).role).toBe('owner')
       expect((await access.requireOrgRole(ev, orgA.id, 'owner')).role).toBe('owner')
 
       expect(await status(access.requireProjectAccess(ev, projB, 'viewer'))).toBe(403)
-      expect(await status(access.requireOrgRole(ev, orgB.id, 'billing'))).toBe(403)
+      expect(await status(access.requireOrgRole(ev, orgB.id, 'viewer'))).toBe(403)
       expect(await lookup.lookupOrgById(ev, orgB.id)).toBeNull()
       expect(await lookup.lookupOrgBySlug(ev, orgB.slug)).toBeNull()
       expect((await lookup.listCallerOrgs(ev)).map((o) => o.id)).toEqual([orgA.id])
@@ -181,7 +181,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       expect(ev.context.auth?.tenant).toBe(orgB.id)
 
       expect(await status(access.requireProjectAccess(ev, projB, 'viewer'))).toBe(403)
-      expect(await status(access.requireOrgRole(ev, orgB.id, 'billing'))).toBe(403)
+      expect(await status(access.requireOrgRole(ev, orgB.id, 'viewer'))).toBe(403)
       expect(await lookup.lookupOrgById(ev, orgB.id)).toBeNull()
       expect((await lookup.listCallerOrgs(ev)).map((o) => o.id)).toEqual([orgA.id])
     })
@@ -190,7 +190,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       const ev = await request(m.cookie)
       expect((await access.requireProjectAccess(ev, projA, 'viewer')).role).toBe('viewer')
       expect(await status(access.requireProjectAccess(ev, projA, 'editor'))).toBe(403)
-      expect(await status(access.requireOrgRole(ev, orgA.id, 'admin'))).toBe(403)
+      expect(await status(access.requireOrgRole(ev, orgA.id, 'editor'))).toBe(403)
       expect(await status(access.requireProjectAccess(ev, projB, 'viewer'))).toBe(403)
     })
 
@@ -203,7 +203,7 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       // Still signed in: removal from an organisation is not a sign-out.
       expect(ev.context.auth?.sub).toBe(m.id)
       expect(await status(access.requireProjectAccess(ev, projA))).toBe(403)
-      expect(await status(access.requireOrgRole(ev, orgA.id, 'billing'))).toBe(403)
+      expect(await status(access.requireOrgRole(ev, orgA.id, 'viewer'))).toBe(403)
       expect(await lookup.lookupOrgById(ev, orgA.id)).toBeNull()
       expect(await lookup.listCallerOrgs(ev)).toEqual([])
     })
@@ -212,12 +212,12 @@ describe.skipIf(!DATABASE_URL).each(['oidc', 'local'] as const)(
       const x = await person()
       await orgs.createInvitation(db, { id: a.id, email: a.email }, orgA.id, {
         email: x.email,
-        role: 'manager',
+        role: 'owner',
       })
       const ev = await request(x.cookie)
       expect(ev.context.auth?.sub).toBe(x.id)
       expect(await status(access.requireProjectAccess(ev, projA))).toBe(403)
-      expect(await status(access.requireOrgRole(ev, orgA.id, 'billing'))).toBe(403)
+      expect(await status(access.requireOrgRole(ev, orgA.id, 'viewer'))).toBe(403)
       expect(await lookup.lookupOrgById(ev, orgA.id)).toBeNull()
     })
 

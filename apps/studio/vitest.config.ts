@@ -13,6 +13,7 @@ export default defineConfig({
     // themselves.
     env: {
       AUTHORIZER: 'pdp',
+      AUTH_MODE: 'better-auth',
     },
     // Some cells start a server or fill a real Postgres. They take about 5 seconds on
     // a free machine, which is the standard limit, so a busy one failed them.

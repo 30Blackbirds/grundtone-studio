@@ -3,7 +3,8 @@ import { and, eq } from 'drizzle-orm'
 import { db } from '~~/server/db'
 import { projectInvitation } from '~~/server/db/schema'
 import { recordAuditEvent } from '~~/server/lib/audit'
-import { PROJECT_ROLES, requireProjectAccess } from '~~/server/lib/project-access'
+import { requireProjectAccess } from '~~/server/lib/project-access'
+import { ROLES } from '~~/utils/roles'
 import { sendInvitation } from '~~/server/lib/send-invitation'
 import { localeFromEvent, projectInviteEmail } from '~~/server/lib/email-templates'
 
@@ -11,15 +12,15 @@ const INVITE_TTL_DAYS = 7
 
 const bodySchema = z.object({
   email: z.email().max(200),
-  role: z.enum(PROJECT_ROLES),
+  role: z.enum(ROLES),
 })
 
 defineRouteMeta({
   openAPI: {
     summary:
-      'Inviterer (idempotent) et projektmedlem via email og sender invite-mail; kræver projekt-admin.',
+      'Inviterer (idempotent) et projektmedlem via email og sender invite-mail; kræver ejer.',
     description:
-      'Inviterer idempotent et projektmedlem via email og sender en invite-mail. Kræver projekt-admin.',
+      'Inviterer idempotent et projektmedlem via email og sender en invite-mail. Kræver rollen ejer.',
     tags: ['Members'],
   },
 })
@@ -28,7 +29,7 @@ export default defineEventHandler(async (event) => {
   const projectId = getRouterParam(event, 'projectId')
   if (!projectId) throw createError({ statusCode: 400, statusMessage: 'projectId required' })
 
-  const access = await requireProjectAccess(event, projectId, 'admin')
+  const access = await requireProjectAccess(event, projectId, 'owner')
 
   const parsed = bodySchema.safeParse(await readBody(event))
   if (!parsed.success) {

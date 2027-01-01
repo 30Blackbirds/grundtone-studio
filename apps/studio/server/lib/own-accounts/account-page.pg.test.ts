@@ -427,7 +427,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: the account page (real Postgres)',
     it('removes the person and their access, and leaves the brand and its versions', async () => {
       const p = await account()
       const owner = await account('Nick Cave')
-      const team = await org([owner.id, 'owner'], [p.id, 'admin'])
+      const team = await org([owner.id, 'owner'], [p.id, 'editor'])
       const projectId = await brand(team, p.id, p.email)
       await db.insert(schema.configVersion).values({
         projectId,
@@ -540,7 +540,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: the account page (real Postgres)',
       const team = await org([owner.id, 'owner'])
       const { createInvitation } = await import('../local-orgs')
       for (const email of [p.email, 'nick@example.com'])
-        await createInvitation(db, owner, team, { email, role: 'member' })
+        await createInvitation(db, owner, team, { email, role: 'viewer' })
       expect((await remove(p.cookie)).status).toBe(200)
       const left = await db
         .select({ email: schema.orgInvitation.email })
@@ -554,7 +554,7 @@ describe.skipIf(!DATABASE_URL)('own accounts: the account page (real Postgres)',
       const team = await org([owner.id, 'owner'])
       const { createInvitation } = await import('../local-orgs')
       const { forgetAddress } = await import('../forget-person')
-      await createInvitation(db, owner, team, { email: p.email, role: 'member' })
+      await createInvitation(db, owner, team, { email: p.email, role: 'viewer' })
       const left = () =>
         db.select().from(schema.orgInvitation).where(eq(schema.orgInvitation.organizationId, team))
       await forgetAddress(db, p.id, p.email, { onlyOver: true })
