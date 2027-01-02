@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -169,6 +169,38 @@ describe.skipIf(!DATABASE_URL)('oidc-mode /api/auth answers (real Postgres)', ()
     const elsewhere = { origin: 'https://evil.example.com', host: 'studio.example.com' }
     expect(await visit(mine.id, { headers: elsewhere })).toBe(403)
     expect(await remembered()).toBe(mine.id)
+  })
+
+  it('a new sign-in starts in the team last visited, while the person can still open it', async () => {
+    const person = await user()
+    await newOrg(person)
+    const last = await newOrg(person)
+    const { readSessionConfig } = await import('../session-config')
+    const cfg = readSessionConfig()
+    const signIn = async (who = person) => {
+      const { token } = await sessions.createSession(
+        db,
+        { sessionMaxMs: 60_000 },
+        { userId: who.id, idToken: null },
+      )
+      return { token, team: (await sessions.resolveSession(db, cfg, token))?.activeOrganizationId }
+    }
+
+    const first = await signIn()
+    expect(first.team).toBeNull()
+    expect(await sessions.rememberOrganization(db, first.token, person.id, last.id)).toBe(true)
+    await sessions.destroySession(db, first.token)
+    expect((await signIn()).team).toBe(last.id)
+
+    // Someone else's session token changes nothing for either of them.
+    const other = await user()
+    const theirs = await newOrg(other)
+    const mine = await signIn()
+    expect(await sessions.rememberOrganization(db, mine.token, other.id, theirs.id)).toBe(false)
+    expect((await signIn(other)).team).toBeNull()
+
+    await db.delete(schema.orgMember).where(eq(schema.orgMember.organizationId, last.id))
+    expect((await signIn()).team).toBeNull()
   })
 
   it('members read their org; an outsider gets 404 and an empty list', async () => {

@@ -26,6 +26,7 @@ export async function ownIdentityExport(db: Db, userId: string, sessionIdleMs: n
         name: appUser.name,
         createdAt: appUser.createdAt,
         lastLoginAt: appUser.lastLoginAt,
+        lastOrganizationId: appUser.lastOrganizationId,
       })
       .from(appUser)
       .where(eq(appUser.id, userId)),
