@@ -11,7 +11,11 @@ if (!DATABASE_URL && process.env.CI) {
   throw new Error('DATABASE_URL is not visible to the test process in CI')
 }
 
-vi.mock('./email', () => ({ email: { send: async () => {} } }))
+const send = vi.fn()
+vi.mock('./email', () => ({
+  email: { send: (m: unknown) => send(m) },
+  mailErrorCode: () => 'EFAIL',
+}))
 
 type Db = typeof import('~~/server/db').db
 let db: Db
@@ -139,6 +143,29 @@ describe.skipIf(!DATABASE_URL)('ownership transfer (real Postgres)', () => {
     expect(auditRows).toHaveLength(2)
     // The previous owner no longer can.
     expect(await status(transfer(owner, orgId, m.id))).toBe(403)
+  })
+
+  it('writes to the new owner only, and the team is handed over also when the mail fails', async () => {
+    const { owner, orgId, add } = await setup()
+    const m = await add('editor')
+    const [org] = await db
+      .select()
+      .from(schema.organization)
+      .where(eq(schema.organization.id, orgId))
+    send.mockClear()
+    expect(await status(transfer(m, orgId, owner.id))).toBe(403)
+    expect(send).not.toHaveBeenCalled()
+
+    await transfer(owner, orgId, m.id)
+    expect(send).toHaveBeenCalledTimes(1)
+    const mail = send.mock.calls[0]![0] as { to: string; subject: string; text: string }
+    expect(mail.to).toBe(m.email)
+    expect(mail.subject).toContain('Acme')
+    expect(mail.text).toContain(`/orgs/${org!.slug}`)
+
+    send.mockRejectedValueOnce(new Error('down'))
+    expect(await transfer(m, orgId, owner.id)).toEqual({ ok: true, emailSent: false })
+    expect((await roles(orgId))[owner.id]).toBe('owner')
   })
 
   it('an existing co-owner keeps owner; the caller may step down to viewer', async () => {

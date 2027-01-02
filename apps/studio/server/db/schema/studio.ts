@@ -529,6 +529,8 @@ export const appUser = pgTable('app_user', {
   disabledAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   lastLoginAt: timestamp({ withTimezone: true }),
+  // The team last opened, which the next session starts with. A preference, never access.
+  lastOrganizationId: text(),
 })
 
 // (issuer, subject) -> user. Two identities are never merged because their

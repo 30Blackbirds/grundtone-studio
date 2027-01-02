@@ -50,9 +50,15 @@ export async function createSession(
   await purgeExpiredSessions(db, now)
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(now.getTime() + cfg.sessionMaxMs)
+  const [person] = await db
+    .select({ last: appUser.lastOrganizationId })
+    .from(appUser)
+    .where(eq(appUser.id, input.userId))
+  const team = person?.last ? await getOrganization(db, input.userId, { id: person.last }) : null
   await db.insert(appSession).values({
     tokenHash: hash(token),
     userId: input.userId,
+    activeOrganizationId: team?.id,
     idToken: input.idToken,
     userAgent: input.userAgent?.slice(0, MAX_USER_AGENT),
     createdAt: now,
@@ -120,7 +126,7 @@ export async function resolveSession(
 }
 
 /**
- * Remembers the team last visited, so the next visit opens on it. A preference,
+ * Remembers the team last visited, so the next visit and the next sign-in open on it. A preference,
  * never a grant: access is always read from the roles. False when the person
  * cannot open that team; then nothing changes.
  */
@@ -132,12 +138,19 @@ export async function rememberOrganization(
 ): Promise<boolean> {
   if (!token || token.length > 256) return false
   if (!(await getOrganization(db, userId, { id: organizationId }))) return false
-  const updated = await db
-    .update(appSession)
-    .set({ activeOrganizationId: organizationId })
-    .where(and(eq(appSession.tokenHash, hash(token)), eq(appSession.userId, userId)))
-    .returning({ id: appSession.id })
-  return updated.length > 0
+  return db.transaction(async (tx) => {
+    const updated = await tx
+      .update(appSession)
+      .set({ activeOrganizationId: organizationId })
+      .where(and(eq(appSession.tokenHash, hash(token)), eq(appSession.userId, userId)))
+      .returning({ id: appSession.id })
+    if (updated.length === 0) return false
+    await tx
+      .update(appUser)
+      .set({ lastOrganizationId: organizationId })
+      .where(eq(appUser.id, userId))
+    return true
+  })
 }
 
 /** Ends one session; returns its id_token (the logout hint) when it existed. */

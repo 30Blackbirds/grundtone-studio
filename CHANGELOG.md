@@ -30,6 +30,7 @@ user-facing change rather than a single release tag. The companion SDK
 - **Invite to chosen clients or brands,** and say no to an invitation. An owner sees that in the
   activity.
 - **A team can be renamed** in its settings, by an owner. The address stays.
+- **Signing in opens the team you used last,** with accounts in Studio and company sign-in.
 - **Your teams on the account page,** with your role in each, and a way to leave.
 - **`move:accounts`** moves people, passwords, teams and roles from a separate Better Auth service
   into Studio. See "Moving accounts into Studio" in the README.
